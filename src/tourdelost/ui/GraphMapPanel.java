@@ -1,0 +1,616 @@
+package tourdelost.ui;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.Serial;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.Consumer;
+import javax.swing.JPanel;
+import javax.swing.Timer;
+import tourdelost.world.Edge;
+import tourdelost.world.Graph;
+import tourdelost.world.Node;
+
+/** วาดกราฟแบบอ่านอย่างเดียวและส่งรหัสโหนดเมื่อผู้ใช้คลิก */
+final class GraphMapPanel extends JPanel {
+    @Serial
+    private static final long serialVersionUID = 1L;
+    private static final int MAP_HORIZONTAL_PADDING = 76;
+    private static final int MAP_VERTICAL_PADDING = 165;
+    private static final double NODE_RADIUS = 25.0;
+    private static final double NODE_HIT_RADIUS = 32.0;
+    private static final long CHARACTER_MOVE_DURATION_NANOS = 1_350_000_000L;
+    private static final long WALK_FRAME_DURATION_NANOS = 140_000_000L;
+    private static final int CHARACTER_WIDTH = 118;
+    private static final int CHARACTER_HEIGHT = 132;
+
+    private final transient Graph graph;
+    private final transient Consumer<String> nodeSelectedAction;
+    private final transient Map<String, Point2D.Double> nodeCenters = new LinkedHashMap<>();
+    private final transient PlayerSpriteSet playerSprites;
+    private final transient Timer characterTimer;
+    private String currentNodeId;
+    private String characterNodeId;
+    private String hoveredNodeId;
+    private String selectedNodeId;
+    private transient CharacterMotion characterMotion;
+    private transient Runnable characterCompletion;
+
+    GraphMapPanel(
+        Graph graph,
+        String currentNodeId,
+        Consumer<String> nodeSelectedAction
+    ) {
+        this.graph = Objects.requireNonNull(graph, "graph");
+        this.nodeSelectedAction = Objects.requireNonNull(
+            nodeSelectedAction,
+            "nodeSelectedAction"
+        );
+        validateNodeId(currentNodeId);
+        this.currentNodeId = currentNodeId;
+        characterNodeId = currentNodeId;
+        playerSprites = PlayerSpriteSet.load();
+        characterTimer = new Timer(16, this::advanceCharacterAnimation);
+        characterTimer.setCoalesce(true);
+        setOpaque(false);
+        setPreferredSize(new Dimension(900, 500));
+        setFocusable(true);
+        getAccessibleContext().setAccessibleName("แผนที่กราฟของด่าน");
+        installMouseInteraction();
+    }
+
+    void resetView(String nodeId) {
+        validateNodeId(nodeId);
+        cancelCharacterAnimation();
+        currentNodeId = nodeId;
+        characterNodeId = nodeId;
+        selectedNodeId = null;
+        setHoveredNode(null);
+        repaint();
+    }
+
+    void animateCharacter(String fromNodeId, String toNodeId, Runnable completion) {
+        validateNodeId(fromNodeId);
+        validateNodeId(toNodeId);
+        Objects.requireNonNull(completion, "completion");
+        cancelCharacterAnimation();
+        characterNodeId = fromNodeId;
+        characterCompletion = completion;
+        characterMotion = new CharacterMotion(
+            fromNodeId,
+            toNodeId,
+            System.nanoTime(),
+            CHARACTER_MOVE_DURATION_NANOS
+        );
+        characterTimer.start();
+        repaint();
+    }
+
+    void cancelCharacterAnimation() {
+        characterTimer.stop();
+        characterMotion = null;
+        characterCompletion = null;
+        characterNodeId = currentNodeId;
+        repaint();
+    }
+
+    @Override
+    public void removeNotify() {
+        cancelCharacterAnimation();
+        super.removeNotify();
+    }
+
+    private void validateNodeId(String nodeId) {
+        if (graph.findNode(nodeId).isEmpty()) {
+            throw new IllegalArgumentException("Unknown map node: " + nodeId);
+        }
+    }
+
+    private void advanceCharacterAnimation(ActionEvent event) {
+        Objects.requireNonNull(event, "event");
+        CharacterMotion motion = characterMotion;
+        if (motion == null) {
+            characterTimer.stop();
+            return;
+        }
+        long now = System.nanoTime();
+        if (!motion.isFinished(now)) {
+            repaint();
+            return;
+        }
+
+        characterTimer.stop();
+        characterNodeId = motion.toNodeId();
+        characterMotion = null;
+        Runnable completion = characterCompletion;
+        characterCompletion = null;
+        repaint();
+        if (completion != null) {
+            completion.run();
+        }
+    }
+
+    private void installMouseInteraction() {
+        addMouseMotionListener(new MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                updateHoveredNode(event.getPoint());
+            }
+        });
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseExited(MouseEvent event) {
+                setHoveredNode(null);
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                findNodeAt(event.getPoint()).ifPresent(nodeId -> {
+                    selectedNodeId = nodeId;
+                    nodeSelectedAction.accept(nodeId);
+                    repaint();
+                    requestFocusInWindow();
+                });
+            }
+        });
+    }
+
+    private void updateHoveredNode(Point point) {
+        setHoveredNode(findNodeAt(point).orElse(null));
+    }
+
+    private void setHoveredNode(String nodeId) {
+        if (Objects.equals(hoveredNodeId, nodeId)) {
+            return;
+        }
+        hoveredNodeId = nodeId;
+        setCursor(nodeId == null
+            ? Cursor.getDefaultCursor()
+            : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        repaint();
+    }
+
+    private Optional<String> findNodeAt(Point point) {
+        return nodeCenters.entrySet().stream()
+            .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
+            .map(Map.Entry::getKey)
+            .findFirst();
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        try {
+            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+            copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            paintMapBackground(copy);
+            MapProjection projection = MapProjection.create(
+                graph.nodes(),
+                getWidth(),
+                getHeight(),
+                MAP_HORIZONTAL_PADDING,
+                MAP_VERTICAL_PADDING
+            );
+            updateNodeCenters(projection);
+            paintEdges(copy);
+            paintNodes(copy);
+            paintCharacter(copy, projection);
+            paintLegend(copy);
+        } finally {
+            copy.dispose();
+        }
+    }
+
+    private void paintMapBackground(Graphics2D graphics) {
+        graphics.setColor(new Color(255, 250, 237, 238));
+        graphics.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 34, 34);
+        graphics.setColor(new Color(11, 40, 67, 175));
+        graphics.setStroke(new BasicStroke(3.0f));
+        graphics.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 34, 34);
+
+        graphics.setColor(new Color(11, 40, 67, 18));
+        graphics.setStroke(new BasicStroke(1.0f));
+        int gridSpacing = 42;
+        for (int x = gridSpacing; x < getWidth(); x += gridSpacing) {
+            graphics.drawLine(x, 0, x, getHeight());
+        }
+        for (int y = gridSpacing; y < getHeight(); y += gridSpacing) {
+            graphics.drawLine(0, y, getWidth(), y);
+        }
+    }
+
+    private void updateNodeCenters(MapProjection projection) {
+        nodeCenters.clear();
+        for (Node node : graph.nodes()) {
+            nodeCenters.put(node.id(), projection.project(node));
+        }
+    }
+
+    private void paintEdges(Graphics2D graphics) {
+        for (Edge edge : graph.edges()) {
+            Point2D.Double from = requireNodeCenter(edge.fromNodeId());
+            Point2D.Double to = requireNodeCenter(edge.toNodeId());
+            EdgeStyle style = EdgeStyle.from(edge.type());
+            graphics.setColor(style.color());
+            graphics.setStroke(style.stroke());
+            graphics.draw(new Line2D.Double(from, to));
+            if (edge.direction() == Edge.Direction.DIRECTED) {
+                paintArrowHead(graphics, from, to, style.color());
+            }
+            paintEdgeLabel(graphics, edge, from, to);
+        }
+    }
+
+    private Point2D.Double requireNodeCenter(String nodeId) {
+        Point2D.Double center = nodeCenters.get(nodeId);
+        if (center == null) {
+            throw new IllegalStateException("Missing projected node: " + nodeId);
+        }
+        return center;
+    }
+
+    private static void paintArrowHead(
+        Graphics2D graphics,
+        Point2D.Double from,
+        Point2D.Double to,
+        Color color
+    ) {
+        double deltaX = to.x - from.x;
+        double deltaY = to.y - from.y;
+        double length = Math.hypot(deltaX, deltaY);
+        if (length < 1.0) {
+            return;
+        }
+        double directionX = deltaX / length;
+        double directionY = deltaY / length;
+        double centerX = from.x + (deltaX * 0.62);
+        double centerY = from.y + (deltaY * 0.62);
+        double arrowLength = 15.0;
+        double arrowWidth = 8.0;
+        double baseX = centerX - (directionX * arrowLength);
+        double baseY = centerY - (directionY * arrowLength);
+        double perpendicularX = -directionY;
+        double perpendicularY = directionX;
+
+        Path2D arrow = new Path2D.Double();
+        arrow.moveTo(centerX, centerY);
+        arrow.lineTo(
+            baseX + (perpendicularX * arrowWidth),
+            baseY + (perpendicularY * arrowWidth)
+        );
+        arrow.lineTo(
+            baseX - (perpendicularX * arrowWidth),
+            baseY - (perpendicularY * arrowWidth)
+        );
+        arrow.closePath();
+        graphics.setColor(color);
+        graphics.fill(arrow);
+    }
+
+    private static void paintEdgeLabel(
+        Graphics2D graphics,
+        Edge edge,
+        Point2D.Double from,
+        Point2D.Double to
+    ) {
+        String text = edgeLabel(edge.cost(), edge.capacity());
+        FontMetrics metrics = graphics.getFontMetrics(UiFonts.create(java.awt.Font.BOLD, 14));
+        graphics.setFont(metrics.getFont());
+        int textWidth = metrics.stringWidth(text);
+        int x = (int) Math.round((from.x + to.x) / 2.0) - (textWidth / 2);
+        int y = (int) Math.round((from.y + to.y) / 2.0);
+        graphics.setColor(new Color(255, 250, 237, 235));
+        graphics.fillRoundRect(x - 6, y - 16, textWidth + 12, 22, 12, 12);
+        graphics.setColor(new Color(11, 40, 67));
+        graphics.drawString(text, x, y);
+    }
+
+    private static String edgeLabel(int cost, OptionalInt capacity) {
+        return capacity.isPresent()
+            ? cost + " / " + capacity.getAsInt()
+            : Integer.toString(cost);
+    }
+
+    private void paintNodes(Graphics2D graphics) {
+        graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 18));
+        for (Node node : graph.nodes()) {
+            Point2D.Double center = requireNodeCenter(node.id());
+            paintNode(graphics, node, center);
+        }
+    }
+
+    private void paintNode(Graphics2D graphics, Node node, Point2D.Double center) {
+        boolean current = node.id().equals(currentNodeId);
+        boolean hovered = node.id().equals(hoveredNodeId);
+        boolean selected = node.id().equals(selectedNodeId);
+        double radius = hovered ? NODE_RADIUS + 3.0 : NODE_RADIUS;
+        Ellipse2D circle = new Ellipse2D.Double(
+            center.x - radius,
+            center.y - radius,
+            radius * 2.0,
+            radius * 2.0
+        );
+
+        graphics.setColor(new Color(11, 40, 67, 55));
+        graphics.fill(new Ellipse2D.Double(
+            circle.getX() + 3.0,
+            circle.getY() + 5.0,
+            circle.getWidth(),
+            circle.getHeight()
+        ));
+        graphics.setColor(nodeFillColor(current, selected));
+        graphics.fill(circle);
+        graphics.setColor(hovered ? new Color(255, 151, 64) : new Color(11, 40, 67));
+        graphics.setStroke(new BasicStroke(hovered ? 4.0f : 3.0f));
+        graphics.draw(circle);
+
+        FontMetrics metrics = graphics.getFontMetrics();
+        int textWidth = metrics.stringWidth(node.id());
+        int textX = (int) Math.round(center.x) - (textWidth / 2);
+        int textY = (int) Math.round(center.y)
+            + ((metrics.getAscent() - metrics.getDescent()) / 2);
+        graphics.setColor(new Color(11, 40, 67));
+        graphics.drawString(node.id(), textX, textY);
+
+        if (!node.activityIds().isEmpty()) {
+            graphics.setColor(new Color(230, 91, 128));
+            graphics.fill(new Ellipse2D.Double(center.x + 15.0, center.y - 25.0, 12.0, 12.0));
+        }
+    }
+
+    private static Color nodeFillColor(boolean current, boolean selected) {
+        if (current) {
+            return new Color(255, 207, 52);
+        }
+        if (selected) {
+            return new Color(255, 177, 197);
+        }
+        return new Color(255, 250, 237);
+    }
+
+    private void paintCharacter(Graphics2D graphics, MapProjection projection) {
+        CharacterMotion motion = characterMotion;
+        Point2D.Double position;
+        CharacterPose pose;
+        double bounce = 0.0;
+        if (motion == null) {
+            Node node = graph.findNode(characterNodeId).orElseThrow();
+            position = projection.project(node);
+            pose = new CharacterPose(0, false);
+        } else {
+            long now = System.nanoTime();
+            double progress = motion.progress(now);
+            double easedProgress = smootherStep(progress);
+            Point2D.Double from = projection.project(
+                graph.findNode(motion.fromNodeId()).orElseThrow()
+            );
+            Point2D.Double to = projection.project(
+                graph.findNode(motion.toNodeId()).orElseThrow()
+            );
+            position = new Point2D.Double(
+                interpolate(from.x, to.x, easedProgress),
+                interpolate(from.y, to.y, easedProgress)
+            );
+            bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
+            pose = walkingPose(from, to, motion.elapsedNanos(now));
+        }
+        paintCharacterShadow(graphics, position);
+        paintCharacterSprite(graphics, position, pose, bounce);
+    }
+
+    private static CharacterPose walkingPose(
+        Point2D.Double from,
+        Point2D.Double to,
+        long elapsedNanos
+    ) {
+        int step = (int) ((elapsedNanos / WALK_FRAME_DURATION_NANOS) % 2L);
+        double deltaX = to.x - from.x;
+        double deltaY = to.y - from.y;
+        if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+            return new CharacterPose(4 + step, deltaX < 0.0);
+        }
+        if (deltaY < 0.0) {
+            return new CharacterPose(6 + step, false);
+        }
+        return new CharacterPose(step == 0 ? 0 : 2, false);
+    }
+
+    private static void paintCharacterShadow(Graphics2D graphics, Point2D.Double position) {
+        graphics.setColor(new Color(11, 40, 67, 65));
+        graphics.fill(new Ellipse2D.Double(
+            position.x - 27.0,
+            position.y + 10.0,
+            54.0,
+            14.0
+        ));
+    }
+
+    private void paintCharacterSprite(
+        Graphics2D graphics,
+        Point2D.Double position,
+        CharacterPose pose,
+        double bounce
+    ) {
+        BufferedImage image = playerSprites.frame(pose.frameIndex());
+        double x = position.x - (CHARACTER_WIDTH / 2.0);
+        double y = position.y - CHARACTER_HEIGHT + 23.0 + bounce;
+        AffineTransform transform = new AffineTransform();
+        if (pose.flippedHorizontally()) {
+            transform.translate(x + CHARACTER_WIDTH, y);
+            transform.scale(
+                -CHARACTER_WIDTH / (double) image.getWidth(),
+                CHARACTER_HEIGHT / (double) image.getHeight()
+            );
+        } else {
+            transform.translate(x, y);
+            transform.scale(
+                CHARACTER_WIDTH / (double) image.getWidth(),
+                CHARACTER_HEIGHT / (double) image.getHeight()
+            );
+        }
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING,
+            RenderingHints.VALUE_RENDER_QUALITY);
+        graphics.drawImage(image, transform, null);
+    }
+
+    private static double interpolate(double start, double end, double progress) {
+        return start + ((end - start) * progress);
+    }
+
+    private static double smootherStep(double progress) {
+        double clamped = Math.max(0.0, Math.min(1.0, progress));
+        return clamped * clamped * clamped
+            * ((clamped * ((clamped * 6.0) - 15.0)) + 10.0);
+    }
+
+    private static void paintLegend(Graphics2D graphics) {
+        graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 13));
+        int x = 24;
+        int y = 32;
+        for (Edge.Type type : Edge.Type.values()) {
+            EdgeStyle style = EdgeStyle.from(type);
+            graphics.setColor(style.color());
+            graphics.setStroke(style.stroke());
+            graphics.drawLine(x, y, x + 28, y);
+            graphics.setColor(new Color(11, 40, 67));
+            graphics.drawString(edgeTypeName(type), x + 38, y + 5);
+            x += 145;
+        }
+    }
+
+    private static String edgeTypeName(Edge.Type type) {
+        return switch (type) {
+            case ROAD -> "ถนน";
+            case POWER_LINE -> "สายไฟ";
+            case PIPE -> "ท่อ";
+        };
+    }
+
+    private record EdgeStyle(Color color, BasicStroke stroke) {
+        EdgeStyle {
+            Objects.requireNonNull(color, "color");
+            Objects.requireNonNull(stroke, "stroke");
+        }
+
+        static EdgeStyle from(Edge.Type type) {
+            return switch (Objects.requireNonNull(type, "type")) {
+                case ROAD -> new EdgeStyle(
+                    new Color(43, 64, 80),
+                    new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                );
+                case POWER_LINE -> new EdgeStyle(
+                    new Color(225, 143, 31),
+                    new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                );
+                case PIPE -> new EdgeStyle(
+                    new Color(27, 151, 190),
+                    new BasicStroke(
+                        3.5f,
+                        BasicStroke.CAP_ROUND,
+                        BasicStroke.JOIN_ROUND,
+                        10.0f,
+                        new float[] {10.0f, 7.0f},
+                        0.0f
+                    )
+                );
+            };
+        }
+    }
+
+    private record CharacterPose(int frameIndex, boolean flippedHorizontally) {
+    }
+
+    private record CharacterMotion(
+        String fromNodeId,
+        String toNodeId,
+        long startedNanos,
+        long durationNanos
+    ) {
+        CharacterMotion {
+            Objects.requireNonNull(fromNodeId, "fromNodeId");
+            Objects.requireNonNull(toNodeId, "toNodeId");
+            if (durationNanos <= 0L) {
+                throw new IllegalArgumentException("Character motion duration must be positive.");
+            }
+        }
+
+        long elapsedNanos(long nowNanos) {
+            return Math.max(0L, nowNanos - startedNanos);
+        }
+
+        double progress(long nowNanos) {
+            return Math.min(1.0, elapsedNanos(nowNanos) / (double) durationNanos);
+        }
+
+        boolean isFinished(long nowNanos) {
+            return elapsedNanos(nowNanos) >= durationNanos;
+        }
+    }
+
+    private record MapProjection(
+        double minimumX,
+        double minimumY,
+        double scale,
+        double offsetX,
+        double offsetY
+    ) {
+        static MapProjection create(
+            Collection<Node> nodes,
+            int width,
+            int height,
+            int horizontalPadding,
+            int verticalPadding
+        ) {
+            if (nodes.isEmpty()) {
+                throw new IllegalArgumentException("Cannot project an empty graph.");
+            }
+            int minimumX = nodes.stream().mapToInt(Node::x).min().orElseThrow();
+            int maximumX = nodes.stream().mapToInt(Node::x).max().orElseThrow();
+            int minimumY = nodes.stream().mapToInt(Node::y).min().orElseThrow();
+            int maximumY = nodes.stream().mapToInt(Node::y).max().orElseThrow();
+            double spanX = Math.max(1.0, maximumX - minimumX);
+            double spanY = Math.max(1.0, maximumY - minimumY);
+            double usableWidth = Math.max(1.0, width - (horizontalPadding * 2.0));
+            double usableHeight = Math.max(1.0, height - (verticalPadding * 2.0));
+            double scale = Math.min(usableWidth / spanX, usableHeight / spanY);
+            double projectedWidth = (maximumX - minimumX) * scale;
+            double projectedHeight = (maximumY - minimumY) * scale;
+            double offsetX = (width - projectedWidth) / 2.0;
+            double offsetY = (height - projectedHeight) / 2.0;
+            return new MapProjection(minimumX, minimumY, scale, offsetX, offsetY);
+        }
+
+        Point2D.Double project(Node node) {
+            return new Point2D.Double(
+                offsetX + ((node.x() - minimumX) * scale),
+                offsetY + ((node.y() - minimumY) * scale)
+            );
+        }
+    }
+}

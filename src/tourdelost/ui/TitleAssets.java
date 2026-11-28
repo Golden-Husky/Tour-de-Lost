@@ -9,7 +9,6 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import javax.imageio.ImageIO;
@@ -108,7 +107,7 @@ record TitleAssets(
             createClouds(read("clouds.png")),
             readScaled("windmill-body.png", 180, 165, BufferedImage.TYPE_INT_ARGB_PRE),
             readScaled("windmill-blades.png", 156, 156, BufferedImage.TYPE_INT_ARGB_PRE),
-            createTravelerFrames(read("traveler-sprites.png")),
+            PlayerSpriteSet.load().frames(),
             foreground,
             createBushMotionLayer(leftBush),
             createBushMotionLayer(rightBush),
@@ -132,38 +131,6 @@ record TitleAssets(
             graphics.dispose();
         }
         return foreground;
-    }
-
-    private static List<BufferedImage> createTravelerFrames(BufferedImage spriteSheet) {
-        int cellWidth = spriteSheet.getWidth() / 4;
-        int cellHeight = spriteSheet.getHeight() / 2;
-        List<BufferedImage> frames = new ArrayList<>(8);
-        for (int frameIndex = 0; frameIndex < 8; frameIndex++) {
-            int column = frameIndex % 4;
-            int row = frameIndex / 4;
-            BufferedImage frame = new BufferedImage(320, 360, BufferedImage.TYPE_INT_ARGB_PRE);
-            Graphics2D graphics = frame.createGraphics();
-            try {
-                graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                graphics.drawImage(
-                    spriteSheet,
-                    0,
-                    0,
-                    frame.getWidth(),
-                    frame.getHeight(),
-                    column * cellWidth,
-                    row * cellHeight,
-                    (column + 1) * cellWidth,
-                    (row + 1) * cellHeight,
-                    null
-                );
-            } finally {
-                graphics.dispose();
-            }
-            frames.add(frame);
-        }
-        return frames;
     }
 
     private static List<BufferedImage> createClouds(BufferedImage cloudSheet) {
