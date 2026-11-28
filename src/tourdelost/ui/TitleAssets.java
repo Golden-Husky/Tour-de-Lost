@@ -223,8 +223,8 @@ record TitleAssets(
         for (int index = 0; index < pixels.length; index++) {
             int x = index % width;
             int y = index / width;
-            boolean sunPixel = x >= 690
-                && x <= 850
+            boolean sunPixel = x >= 640
+                && x <= 840
                 && y >= 70
                 && y <= 205
                 && isSunColor(pixels[index]);
@@ -280,7 +280,7 @@ record TitleAssets(
         int blue = pixel & 0xff;
         return red >= 235
             && green >= 205
-            && blue >= 100
+            && blue >= 40
             && blue <= 220
             && red - green <= 55
             && green - blue >= 20;
