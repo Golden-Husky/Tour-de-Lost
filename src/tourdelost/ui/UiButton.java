@@ -1,0 +1,114 @@
+package tourdelost.ui;
+
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Insets;
+import java.awt.RenderingHints;
+import java.io.Serial;
+import java.util.Objects;
+import javax.swing.JButton;
+
+/** ปุ่มข้อความที่ใช้ร่วมกันในหน้าจอเมนูรอง */
+final class UiButton extends JButton {
+    @Serial
+    private static final long serialVersionUID = 1L;
+    private static final int ARC_SIZE = 26;
+
+    private final transient ButtonPalette palette;
+
+    private UiButton(String text, String accessibleName, ButtonPalette palette) {
+        super(Objects.requireNonNull(text, "text"));
+        this.palette = Objects.requireNonNull(palette, "palette");
+        Objects.requireNonNull(accessibleName, "accessibleName");
+        getAccessibleContext().setAccessibleName(accessibleName);
+        setBorderPainted(false);
+        setContentAreaFilled(false);
+        setFocusPainted(false);
+        setOpaque(false);
+        setForeground(palette.text());
+        setFont(UiFonts.create(java.awt.Font.BOLD, 18));
+        setMargin(new Insets(12, 22, 12, 22));
+        setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        setRolloverEnabled(true);
+    }
+
+    static UiButton primary(String text, String accessibleName) {
+        return new UiButton(
+            text,
+            accessibleName,
+            new ButtonPalette(
+                new Color(255, 207, 52),
+                new Color(255, 221, 91),
+                new Color(232, 170, 20),
+                new Color(11, 40, 67),
+                new Color(11, 40, 67)
+            )
+        );
+    }
+
+    static UiButton secondary(String text, String accessibleName) {
+        return new UiButton(
+            text,
+            accessibleName,
+            new ButtonPalette(
+                new Color(255, 248, 231),
+                Color.WHITE,
+                new Color(219, 205, 179),
+                new Color(11, 40, 67),
+                new Color(11, 40, 67)
+            )
+        );
+    }
+
+    @Override
+    public Dimension getPreferredSize() {
+        Dimension preferredSize = super.getPreferredSize();
+        return new Dimension(
+            Math.max(150, preferredSize.width),
+            Math.max(54, preferredSize.height)
+        );
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        Graphics2D copy = (Graphics2D) graphics.create();
+        try {
+            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+            int pressOffset = getModel().isPressed() ? 2 : 0;
+            Color fill = getModel().isRollover() ? palette.hover() : palette.fill();
+            copy.setColor(new Color(17, 31, 45, 65));
+            copy.fillRoundRect(2, 5 + pressOffset, getWidth() - 4, getHeight() - 7,
+                ARC_SIZE, ARC_SIZE);
+            copy.setColor(fill);
+            copy.fillRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
+                ARC_SIZE, ARC_SIZE);
+            copy.setColor(palette.border());
+            copy.drawRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
+                ARC_SIZE, ARC_SIZE);
+        } finally {
+            copy.dispose();
+        }
+        setForeground(isEnabled() ? palette.text() : palette.disabledText());
+        super.paintComponent(graphics);
+    }
+
+    private record ButtonPalette(
+        Color fill,
+        Color hover,
+        Color border,
+        Color text,
+        Color disabledText
+    ) {
+        ButtonPalette {
+            Objects.requireNonNull(fill, "fill");
+            Objects.requireNonNull(hover, "hover");
+            Objects.requireNonNull(border, "border");
+            Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(disabledText, "disabledText");
+        }
+    }
+}
