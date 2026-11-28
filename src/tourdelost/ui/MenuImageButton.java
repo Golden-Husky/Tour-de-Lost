@@ -26,7 +26,6 @@ final class MenuImageButton extends JButton {
         this.image = Objects.requireNonNull(image, "image");
         Objects.requireNonNull(accessibleName, "accessibleName");
         getAccessibleContext().setAccessibleName(accessibleName);
-        setToolTipText(accessibleName);
         setBorderPainted(false);
         setContentAreaFilled(false);
         setFocusPainted(false);
