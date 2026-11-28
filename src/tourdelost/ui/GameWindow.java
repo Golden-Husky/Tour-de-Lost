@@ -6,6 +6,7 @@ import java.io.Serial;
 import java.util.Objects;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import tourdelost.world.WorldDemo;
 
 /** หน้าต่างหลักและจุดเชื่อมคำสั่งจากหน้าเริ่มเกม */
 public final class GameWindow extends JFrame {
@@ -15,7 +16,7 @@ public final class GameWindow extends JFrame {
     private final CardLayout screenLayout;
     private final JPanel screenContainer;
     private final GamePanel titlePanel;
-    private final PlaceholderScreenPanel gameplayPanel;
+    private final GameplayShellPanel gameplayPanel;
     private ScreenId currentScreen;
     private ScreenId gameplayBackScreen;
 
@@ -25,9 +26,9 @@ public final class GameWindow extends JFrame {
         screenContainer = new JPanel(screenLayout);
         titlePanel = new GamePanel(this::handleMenuAction);
         gameplayBackScreen = ScreenId.TITLE;
-        gameplayPanel = new PlaceholderScreenPanel(
-            "หน้าเล่นเกม",
-            "พื้นที่นี้เตรียมไว้สำหรับแผนที่ ตัวละคร และ GameSession จากระบบเกม",
+        gameplayPanel = new GameplayShellPanel(
+            WorldDemo.createGraph(),
+            "A",
             this::returnFromGameplay
         );
 
@@ -79,10 +80,9 @@ public final class GameWindow extends JFrame {
 
     private void openQuickStart() {
         gameplayBackScreen = ScreenId.TITLE;
-        gameplayPanel.updateContent(
+        gameplayPanel.updateContext(
             "เริ่มเกม",
-            "หน้าเล่นเกมพร้อมรับด่านเริ่มต้นจาก GameSession "
-                + "เมื่อทีมเกมส่งข้อมูลและคำสั่งเชื่อมต่อมา"
+            "A"
         );
         showScreen(ScreenId.GAMEPLAY);
     }
@@ -92,10 +92,9 @@ public final class GameWindow extends JFrame {
             throw new IllegalArgumentException("Level number must be between 1 and 15.");
         }
         gameplayBackScreen = ScreenId.LEVEL_SELECT;
-        gameplayPanel.updateContent(
+        gameplayPanel.updateContext(
             String.format("ด่าน %02d", levelNumber),
-            "เลือกช่องด่านได้สำเร็จ แต่ยังไม่ผูกประเทศ ภารกิจ "
-                + "สถานะล็อก หรือกติกา จนกว่าข้อมูลด่านฉบับใหม่จะพร้อม"
+            "A"
         );
         showScreen(ScreenId.GAMEPLAY);
     }
