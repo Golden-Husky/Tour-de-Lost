@@ -69,15 +69,26 @@ public final class GamePanel extends JPanel {
     @Override
     public void addNotify() {
         super.addNotify();
-        nextFrameNanos = System.nanoTime();
-        scheduleNextFrame();
-        SwingUtilities.invokeLater(this::requestFocusInWindow);
+        resumeAnimation();
     }
 
     @Override
     public void removeNotify() {
-        animationTimer.stop();
+        pauseAnimation();
         super.removeNotify();
+    }
+
+    void pauseAnimation() {
+        animationTimer.stop();
+    }
+
+    void resumeAnimation() {
+        if (!isDisplayable() || animationTimer.isRunning()) {
+            return;
+        }
+        nextFrameNanos = System.nanoTime();
+        scheduleNextFrame();
+        SwingUtilities.invokeLater(this::requestFocusInWindow);
     }
 
     @Override
