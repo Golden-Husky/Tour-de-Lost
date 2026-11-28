@@ -9,6 +9,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -16,6 +17,8 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -25,6 +28,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.Node;
@@ -33,16 +37,26 @@ import tourdelost.world.Node;
 final class GraphMapPanel extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
-    private static final int MAP_PADDING = 76;
+    private static final int MAP_HORIZONTAL_PADDING = 76;
+    private static final int MAP_VERTICAL_PADDING = 165;
     private static final double NODE_RADIUS = 25.0;
     private static final double NODE_HIT_RADIUS = 32.0;
+    private static final long CHARACTER_MOVE_DURATION_NANOS = 1_350_000_000L;
+    private static final long WALK_FRAME_DURATION_NANOS = 140_000_000L;
+    private static final int CHARACTER_WIDTH = 118;
+    private static final int CHARACTER_HEIGHT = 132;
 
     private final transient Graph graph;
     private final transient Consumer<String> nodeSelectedAction;
     private final transient Map<String, Point2D.Double> nodeCenters = new LinkedHashMap<>();
+    private final transient PlayerSpriteSet playerSprites;
+    private final transient Timer characterTimer;
     private String currentNodeId;
+    private String characterNodeId;
     private String hoveredNodeId;
     private String selectedNodeId;
+    private transient CharacterMotion characterMotion;
+    private transient Runnable characterCompletion;
 
     GraphMapPanel(
         Graph graph,
@@ -56,6 +70,10 @@ final class GraphMapPanel extends JPanel {
         );
         validateNodeId(currentNodeId);
         this.currentNodeId = currentNodeId;
+        characterNodeId = currentNodeId;
+        playerSprites = PlayerSpriteSet.load();
+        characterTimer = new Timer(16, this::advanceCharacterAnimation);
+        characterTimer.setCoalesce(true);
         setOpaque(false);
         setPreferredSize(new Dimension(900, 500));
         setFocusable(true);
@@ -65,15 +83,72 @@ final class GraphMapPanel extends JPanel {
 
     void resetView(String nodeId) {
         validateNodeId(nodeId);
+        cancelCharacterAnimation();
         currentNodeId = nodeId;
+        characterNodeId = nodeId;
         selectedNodeId = null;
         setHoveredNode(null);
         repaint();
     }
 
+    void animateCharacter(String fromNodeId, String toNodeId, Runnable completion) {
+        validateNodeId(fromNodeId);
+        validateNodeId(toNodeId);
+        Objects.requireNonNull(completion, "completion");
+        cancelCharacterAnimation();
+        characterNodeId = fromNodeId;
+        characterCompletion = completion;
+        characterMotion = new CharacterMotion(
+            fromNodeId,
+            toNodeId,
+            System.nanoTime(),
+            CHARACTER_MOVE_DURATION_NANOS
+        );
+        characterTimer.start();
+        repaint();
+    }
+
+    void cancelCharacterAnimation() {
+        characterTimer.stop();
+        characterMotion = null;
+        characterCompletion = null;
+        characterNodeId = currentNodeId;
+        repaint();
+    }
+
+    @Override
+    public void removeNotify() {
+        cancelCharacterAnimation();
+        super.removeNotify();
+    }
+
     private void validateNodeId(String nodeId) {
         if (graph.findNode(nodeId).isEmpty()) {
             throw new IllegalArgumentException("Unknown map node: " + nodeId);
+        }
+    }
+
+    private void advanceCharacterAnimation(ActionEvent event) {
+        Objects.requireNonNull(event, "event");
+        CharacterMotion motion = characterMotion;
+        if (motion == null) {
+            characterTimer.stop();
+            return;
+        }
+        long now = System.nanoTime();
+        if (!motion.isFinished(now)) {
+            repaint();
+            return;
+        }
+
+        characterTimer.stop();
+        characterNodeId = motion.toNodeId();
+        characterMotion = null;
+        Runnable completion = characterCompletion;
+        characterCompletion = null;
+        repaint();
+        if (completion != null) {
+            completion.run();
         }
     }
 
@@ -137,11 +212,13 @@ final class GraphMapPanel extends JPanel {
                 graph.nodes(),
                 getWidth(),
                 getHeight(),
-                MAP_PADDING
+                MAP_HORIZONTAL_PADDING,
+                MAP_VERTICAL_PADDING
             );
             updateNodeCenters(projection);
             paintEdges(copy);
             paintNodes(copy);
+            paintCharacter(copy, projection);
             paintLegend(copy);
         } finally {
             copy.dispose();
@@ -315,6 +392,103 @@ final class GraphMapPanel extends JPanel {
         return new Color(255, 250, 237);
     }
 
+    private void paintCharacter(Graphics2D graphics, MapProjection projection) {
+        CharacterMotion motion = characterMotion;
+        Point2D.Double position;
+        CharacterPose pose;
+        double bounce = 0.0;
+        if (motion == null) {
+            Node node = graph.findNode(characterNodeId).orElseThrow();
+            position = projection.project(node);
+            pose = new CharacterPose(0, false);
+        } else {
+            long now = System.nanoTime();
+            double progress = motion.progress(now);
+            double easedProgress = smootherStep(progress);
+            Point2D.Double from = projection.project(
+                graph.findNode(motion.fromNodeId()).orElseThrow()
+            );
+            Point2D.Double to = projection.project(
+                graph.findNode(motion.toNodeId()).orElseThrow()
+            );
+            position = new Point2D.Double(
+                interpolate(from.x, to.x, easedProgress),
+                interpolate(from.y, to.y, easedProgress)
+            );
+            bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
+            pose = walkingPose(from, to, motion.elapsedNanos(now));
+        }
+        paintCharacterShadow(graphics, position);
+        paintCharacterSprite(graphics, position, pose, bounce);
+    }
+
+    private static CharacterPose walkingPose(
+        Point2D.Double from,
+        Point2D.Double to,
+        long elapsedNanos
+    ) {
+        int step = (int) ((elapsedNanos / WALK_FRAME_DURATION_NANOS) % 2L);
+        double deltaX = to.x - from.x;
+        double deltaY = to.y - from.y;
+        if (Math.abs(deltaX) >= Math.abs(deltaY)) {
+            return new CharacterPose(4 + step, deltaX < 0.0);
+        }
+        if (deltaY < 0.0) {
+            return new CharacterPose(6 + step, false);
+        }
+        return new CharacterPose(step == 0 ? 0 : 2, false);
+    }
+
+    private static void paintCharacterShadow(Graphics2D graphics, Point2D.Double position) {
+        graphics.setColor(new Color(11, 40, 67, 65));
+        graphics.fill(new Ellipse2D.Double(
+            position.x - 27.0,
+            position.y + 10.0,
+            54.0,
+            14.0
+        ));
+    }
+
+    private void paintCharacterSprite(
+        Graphics2D graphics,
+        Point2D.Double position,
+        CharacterPose pose,
+        double bounce
+    ) {
+        BufferedImage image = playerSprites.frame(pose.frameIndex());
+        double x = position.x - (CHARACTER_WIDTH / 2.0);
+        double y = position.y - CHARACTER_HEIGHT + 23.0 + bounce;
+        AffineTransform transform = new AffineTransform();
+        if (pose.flippedHorizontally()) {
+            transform.translate(x + CHARACTER_WIDTH, y);
+            transform.scale(
+                -CHARACTER_WIDTH / (double) image.getWidth(),
+                CHARACTER_HEIGHT / (double) image.getHeight()
+            );
+        } else {
+            transform.translate(x, y);
+            transform.scale(
+                CHARACTER_WIDTH / (double) image.getWidth(),
+                CHARACTER_HEIGHT / (double) image.getHeight()
+            );
+        }
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+            RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING,
+            RenderingHints.VALUE_RENDER_QUALITY);
+        graphics.drawImage(image, transform, null);
+    }
+
+    private static double interpolate(double start, double end, double progress) {
+        return start + ((end - start) * progress);
+    }
+
+    private static double smootherStep(double progress) {
+        double clamped = Math.max(0.0, Math.min(1.0, progress));
+        return clamped * clamped * clamped
+            * ((clamped * ((clamped * 6.0) - 15.0)) + 10.0);
+    }
+
     private static void paintLegend(Graphics2D graphics) {
         graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 13));
         int x = 24;
@@ -369,6 +543,36 @@ final class GraphMapPanel extends JPanel {
         }
     }
 
+    private record CharacterPose(int frameIndex, boolean flippedHorizontally) {
+    }
+
+    private record CharacterMotion(
+        String fromNodeId,
+        String toNodeId,
+        long startedNanos,
+        long durationNanos
+    ) {
+        CharacterMotion {
+            Objects.requireNonNull(fromNodeId, "fromNodeId");
+            Objects.requireNonNull(toNodeId, "toNodeId");
+            if (durationNanos <= 0L) {
+                throw new IllegalArgumentException("Character motion duration must be positive.");
+            }
+        }
+
+        long elapsedNanos(long nowNanos) {
+            return Math.max(0L, nowNanos - startedNanos);
+        }
+
+        double progress(long nowNanos) {
+            return Math.min(1.0, elapsedNanos(nowNanos) / (double) durationNanos);
+        }
+
+        boolean isFinished(long nowNanos) {
+            return elapsedNanos(nowNanos) >= durationNanos;
+        }
+    }
+
     private record MapProjection(
         double minimumX,
         double minimumY,
@@ -380,7 +584,8 @@ final class GraphMapPanel extends JPanel {
             Collection<Node> nodes,
             int width,
             int height,
-            int padding
+            int horizontalPadding,
+            int verticalPadding
         ) {
             if (nodes.isEmpty()) {
                 throw new IllegalArgumentException("Cannot project an empty graph.");
@@ -391,8 +596,8 @@ final class GraphMapPanel extends JPanel {
             int maximumY = nodes.stream().mapToInt(Node::y).max().orElseThrow();
             double spanX = Math.max(1.0, maximumX - minimumX);
             double spanY = Math.max(1.0, maximumY - minimumY);
-            double usableWidth = Math.max(1.0, width - (padding * 2.0));
-            double usableHeight = Math.max(1.0, height - (padding * 2.0));
+            double usableWidth = Math.max(1.0, width - (horizontalPadding * 2.0));
+            double usableHeight = Math.max(1.0, height - (verticalPadding * 2.0));
             double scale = Math.min(usableWidth / spanX, usableHeight / spanY);
             double projectedWidth = (maximumX - minimumX) * scale;
             double projectedHeight = (maximumY - minimumY) * scale;

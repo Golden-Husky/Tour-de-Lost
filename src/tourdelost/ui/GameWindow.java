@@ -112,6 +112,9 @@ public final class GameWindow extends JFrame {
         if (currentScreen == ScreenId.TITLE && targetScreen != ScreenId.TITLE) {
             titlePanel.pauseAnimation();
         }
+        if (currentScreen == ScreenId.GAMEPLAY && targetScreen != ScreenId.GAMEPLAY) {
+            gameplayPanel.deactivate();
+        }
         screenLayout.show(screenContainer, targetScreen.name());
         currentScreen = targetScreen;
         if (targetScreen == ScreenId.TITLE) {
