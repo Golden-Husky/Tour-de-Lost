@@ -50,6 +50,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Consumer<String> nodeSelectedAction,
         Consumer<String> activitySelectedAction,
         Runnable restartAction,
+        Runnable lessonAction,
         Runnable backAction
     ) {
         Objects.requireNonNull(graph, "graph");
@@ -63,6 +64,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             "activitySelectedAction"
         );
         this.restartAction = Objects.requireNonNull(restartAction, "restartAction");
+        Objects.requireNonNull(lessonAction, "lessonAction");
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new BorderLayout(16, 16));
@@ -87,7 +89,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
-        content.add(createMapColumn(), BorderLayout.CENTER);
+        content.add(createMapColumn(lessonAction), BorderLayout.CENTER);
         content.add(createHudSidebar(), BorderLayout.EAST);
         add(content, BorderLayout.CENTER);
 
@@ -153,14 +155,20 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return header;
     }
 
-    private JPanel createMapColumn() {
+    private JPanel createMapColumn(Runnable lessonAction) {
         UiButton cancelButton = UiButton.secondary("ยกเลิก", "ยกเลิก animation ตัวละคร");
         cancelButton.addActionListener(event -> cancelDemoWalk());
+        UiButton lessonButton = UiButton.secondary(
+            "ดูบทเรียนตัวอย่าง",
+            "เปิดหน้าบทเรียนตัวอย่าง"
+        );
+        lessonButton.addActionListener(event -> lessonAction.run());
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 4));
         controls.setOpaque(false);
         controls.add(walkButton);
         controls.add(cancelButton);
+        controls.add(lessonButton);
 
         JPanel mapColumn = new JPanel(new BorderLayout(0, 8));
         mapColumn.setOpaque(false);

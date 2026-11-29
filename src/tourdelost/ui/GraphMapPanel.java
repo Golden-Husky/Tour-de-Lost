@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -47,6 +48,7 @@ final class GraphMapPanel extends JPanel {
 
     private final transient Graph graph;
     private final transient Consumer<String> nodeSelectedAction;
+    private final DisplayMode displayMode;
     private final transient Map<String, Point2D.Double> nodeCenters = new LinkedHashMap<>();
     private final transient PlayerSpriteSet playerSprites;
     private final transient Timer characterTimer;
@@ -54,6 +56,8 @@ final class GraphMapPanel extends JPanel {
     private String characterNodeId;
     private String hoveredNodeId;
     private String selectedNodeId;
+    private transient Set<String> lessonNodeIds = Set.of();
+    private transient Set<String> lessonEdgeIds = Set.of();
     private transient CharacterMotion characterMotion;
     private transient Runnable characterCompletion;
 
@@ -62,11 +66,21 @@ final class GraphMapPanel extends JPanel {
         String currentNodeId,
         Consumer<String> nodeSelectedAction
     ) {
+        this(graph, currentNodeId, nodeSelectedAction, DisplayMode.GAMEPLAY);
+    }
+
+    private GraphMapPanel(
+        Graph graph,
+        String currentNodeId,
+        Consumer<String> nodeSelectedAction,
+        DisplayMode displayMode
+    ) {
         this.graph = Objects.requireNonNull(graph, "graph");
         this.nodeSelectedAction = Objects.requireNonNull(
             nodeSelectedAction,
             "nodeSelectedAction"
         );
+        this.displayMode = Objects.requireNonNull(displayMode, "displayMode");
         validateNodeId(currentNodeId);
         this.currentNodeId = currentNodeId;
         characterNodeId = currentNodeId;
@@ -77,7 +91,39 @@ final class GraphMapPanel extends JPanel {
         setPreferredSize(new Dimension(900, 500));
         setFocusable(true);
         getAccessibleContext().setAccessibleName("แผนที่กราฟของด่าน");
-        installMouseInteraction();
+        if (displayMode == DisplayMode.GAMEPLAY) {
+            installMouseInteraction();
+        }
+    }
+
+    static GraphMapPanel createLessonMap(Graph graph) {
+        Objects.requireNonNull(graph, "graph");
+        String firstNodeId = graph.nodes().stream().findFirst().orElseThrow().id();
+        return new GraphMapPanel(
+            graph,
+            firstNodeId,
+            nodeId -> { },
+            DisplayMode.LESSON
+        );
+    }
+
+    void updateLessonHighlights(Set<String> nodeIds, Set<String> edgeIds) {
+        if (displayMode != DisplayMode.LESSON) {
+            throw new IllegalStateException("Lesson highlights require lesson display mode.");
+        }
+        Objects.requireNonNull(nodeIds, "nodeIds");
+        Objects.requireNonNull(edgeIds, "edgeIds");
+        Set<String> copiedNodeIds = Set.copyOf(nodeIds);
+        Set<String> copiedEdgeIds = Set.copyOf(edgeIds);
+        copiedNodeIds.forEach(this::validateNodeId);
+        for (String edgeId : copiedEdgeIds) {
+            if (graph.findEdge(edgeId).isEmpty()) {
+                throw new IllegalArgumentException("Unknown edge: " + edgeId);
+            }
+        }
+        lessonNodeIds = copiedNodeIds;
+        lessonEdgeIds = copiedEdgeIds;
+        repaint();
     }
 
     void resetView(String nodeId) {
@@ -218,8 +264,10 @@ final class GraphMapPanel extends JPanel {
             updateNodeCenters(projection);
             paintEdges(copy);
             paintNodes(copy);
-            paintCharacter(copy, projection);
-            paintLegend(copy);
+            if (displayMode == DisplayMode.GAMEPLAY) {
+                paintCharacter(copy, projection);
+                paintLegend(copy);
+            }
         } finally {
             copy.dispose();
         }
@@ -262,6 +310,15 @@ final class GraphMapPanel extends JPanel {
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
+            if (lessonEdgeIds.contains(edge.id())) {
+                graphics.setColor(new Color(255, 151, 64, 185));
+                graphics.setStroke(new BasicStroke(
+                    12.0f,
+                    BasicStroke.CAP_ROUND,
+                    BasicStroke.JOIN_ROUND
+                ));
+                graphics.draw(new Line2D.Double(from, to));
+            }
             EdgeStyle style = EdgeStyle.from(edge.type());
             graphics.setColor(style.color());
             graphics.setStroke(style.stroke());
@@ -352,9 +409,11 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintNode(Graphics2D graphics, Node node, Point2D.Double center) {
-        boolean current = node.id().equals(currentNodeId);
+        boolean current = displayMode == DisplayMode.GAMEPLAY
+            && node.id().equals(currentNodeId);
         boolean hovered = node.id().equals(hoveredNodeId);
         boolean selected = node.id().equals(selectedNodeId);
+        boolean lessonHighlighted = lessonNodeIds.contains(node.id());
         double radius = hovered ? NODE_RADIUS + 3.0 : NODE_RADIUS;
         Ellipse2D circle = new Ellipse2D.Double(
             center.x - radius,
@@ -370,7 +429,7 @@ final class GraphMapPanel extends JPanel {
             circle.getWidth(),
             circle.getHeight()
         ));
-        graphics.setColor(nodeFillColor(current, selected));
+        graphics.setColor(nodeFillColor(current, selected, lessonHighlighted));
         graphics.fill(circle);
         graphics.setColor(hovered ? new Color(255, 151, 64) : new Color(11, 40, 67));
         graphics.setStroke(new BasicStroke(hovered ? 4.0f : 3.0f));
@@ -390,9 +449,16 @@ final class GraphMapPanel extends JPanel {
         }
     }
 
-    private static Color nodeFillColor(boolean current, boolean selected) {
+    private static Color nodeFillColor(
+        boolean current,
+        boolean selected,
+        boolean lessonHighlighted
+    ) {
         if (current) {
             return new Color(255, 207, 52);
+        }
+        if (lessonHighlighted) {
+            return new Color(255, 177, 197);
         }
         if (selected) {
             return new Color(255, 177, 197);
@@ -549,6 +615,11 @@ final class GraphMapPanel extends JPanel {
                 );
             };
         }
+    }
+
+    private enum DisplayMode {
+        GAMEPLAY,
+        LESSON
     }
 
     private record CharacterPose(int frameIndex, boolean flippedHorizontally) {
