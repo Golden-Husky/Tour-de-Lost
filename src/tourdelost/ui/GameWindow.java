@@ -3,6 +3,7 @@ package tourdelost.ui;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.io.Serial;
+import java.util.List;
 import java.util.Objects;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -28,7 +29,10 @@ public final class GameWindow extends JFrame {
         gameplayBackScreen = ScreenId.TITLE;
         gameplayPanel = new GameplayShellPanel(
             WorldDemo.createGraph(),
-            "A",
+            placeholderGameplayState("หน้าเล่นเกมตัวอย่าง"),
+            nodeId -> { },
+            actionId -> { },
+            () -> { },
             this::returnFromGameplay
         );
 
@@ -80,10 +84,7 @@ public final class GameWindow extends JFrame {
 
     private void openQuickStart() {
         gameplayBackScreen = ScreenId.TITLE;
-        gameplayPanel.updateContext(
-            "เริ่มเกม",
-            "A"
-        );
+        gameplayPanel.updateView(placeholderGameplayState("เริ่มเกม"));
         showScreen(ScreenId.GAMEPLAY);
     }
 
@@ -92,11 +93,36 @@ public final class GameWindow extends JFrame {
             throw new IllegalArgumentException("Level number must be between 1 and 15.");
         }
         gameplayBackScreen = ScreenId.LEVEL_SELECT;
-        gameplayPanel.updateContext(
-            String.format("ด่าน %02d", levelNumber),
-            "A"
-        );
+        gameplayPanel.updateView(placeholderGameplayState(
+            String.format("ด่าน %02d", levelNumber)
+        ));
         showScreen(ScreenId.GAMEPLAY);
+    }
+
+    private static GameplayViewState placeholderGameplayState(String title) {
+        return new GameplayViewState(
+            title,
+            "พื้นที่นี้รอรับโจทย์และเงื่อนไขจากข้อมูลด่านฉบับใหม่",
+            "A",
+            List.of(
+                new GameplayViewState.ResourceItem("พลังงาน", "รอข้อมูล"),
+                new GameplayViewState.ResourceItem("งบประมาณ", "รอข้อมูล")
+            ),
+            List.of(
+                new GameplayViewState.MissionItem(
+                    "รอข้อมูลภารกิจจาก GameSession",
+                    GameplayViewState.MissionStatus.PENDING
+                )
+            ),
+            List.of(
+                new GameplayViewState.ActionItem(
+                    "level-action",
+                    "ทำกิจกรรม",
+                    GameplayViewState.ActionAvailability.DISABLED
+                )
+            ),
+            "HUD พร้อมรับสถานะเกมจริง • ตอนนี้กำลังแสดงข้อมูลจำลอง"
+        );
     }
 
     private void returnFromGameplay() {
