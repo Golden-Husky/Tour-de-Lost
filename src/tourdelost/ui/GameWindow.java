@@ -73,12 +73,7 @@ public final class GameWindow extends JFrame {
             ScreenId.LEVEL_SELECT.name()
         );
         screenContainer.add(
-            new PlaceholderScreenPanel(
-                "วิธีเล่น",
-                "หน้าวิธีเล่นจะรับเนื้อหาฉบับใหม่จากข้อมูลด่าน "
-                    + "โดยโครงนำทางและปุ่มย้อนกลับพร้อมใช้งานแล้ว",
-                this::showTitleScreen
-            ),
+            new HowToPlayPanel(this::showTitleScreen),
             ScreenId.HOW_TO_PLAY.name()
         );
         screenContainer.add(
