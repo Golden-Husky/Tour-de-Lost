@@ -24,9 +24,15 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final GraphMapPanel graphMapPanel;
     private final UiButton walkButton;
 
-    GameplayShellPanel(Graph graph, String currentNodeId, Runnable backAction) {
+    GameplayShellPanel(
+        Graph graph,
+        String currentNodeId,
+        Runnable lessonAction,
+        Runnable backAction
+    ) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(currentNodeId, "currentNodeId");
+        Objects.requireNonNull(lessonAction, "lessonAction");
         Objects.requireNonNull(backAction, "backAction");
         setLayout(new BorderLayout(20, 20));
         setBorder(BorderFactory.createEmptyBorder(24, 30, 26, 30));
@@ -60,11 +66,17 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         walkButton.addActionListener(event -> startDemoWalk());
         UiButton cancelButton = UiButton.secondary("ยกเลิก", "ยกเลิก animation ตัวละคร");
         cancelButton.addActionListener(event -> cancelDemoWalk());
+        UiButton lessonButton = UiButton.secondary(
+            "ดูบทเรียนตัวอย่าง",
+            "เปิดหน้าบทเรียนตัวอย่าง"
+        );
+        lessonButton.addActionListener(event -> lessonAction.run());
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
         controls.setOpaque(false);
         controls.add(walkButton);
         controls.add(cancelButton);
+        controls.add(lessonButton);
 
         JPanel footer = new JPanel();
         footer.setOpaque(false);

@@ -6,5 +6,6 @@ enum ScreenId {
     LEVEL_SELECT,
     HOW_TO_PLAY,
     SETTINGS,
-    GAMEPLAY
+    GAMEPLAY,
+    LESSON
 }

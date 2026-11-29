@@ -3,9 +3,12 @@ package tourdelost.ui;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.io.Serial;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
+import tourdelost.world.Graph;
 import tourdelost.world.WorldDemo;
 
 /** หน้าต่างหลักและจุดเชื่อมคำสั่งจากหน้าเริ่มเกม */
@@ -17,6 +20,7 @@ public final class GameWindow extends JFrame {
     private final JPanel screenContainer;
     private final GamePanel titlePanel;
     private final GameplayShellPanel gameplayPanel;
+    private final LessonShellPanel lessonPanel;
     private ScreenId currentScreen;
     private ScreenId gameplayBackScreen;
 
@@ -26,10 +30,18 @@ public final class GameWindow extends JFrame {
         screenContainer = new JPanel(screenLayout);
         titlePanel = new GamePanel(this::handleMenuAction);
         gameplayBackScreen = ScreenId.TITLE;
+        Graph demoGraph = WorldDemo.createGraph();
         gameplayPanel = new GameplayShellPanel(
-            WorldDemo.createGraph(),
+            demoGraph,
             "A",
+            this::openLessonPreview,
             this::returnFromGameplay
+        );
+        lessonPanel = new LessonShellPanel(
+            demoGraph,
+            placeholderLesson(),
+            stepIndex -> { },
+            this::returnFromLesson
         );
 
         registerScreens();
@@ -76,6 +88,7 @@ public final class GameWindow extends JFrame {
             ScreenId.SETTINGS.name()
         );
         screenContainer.add(gameplayPanel, ScreenId.GAMEPLAY.name());
+        screenContainer.add(lessonPanel, ScreenId.LESSON.name());
     }
 
     private void openQuickStart() {
@@ -101,6 +114,48 @@ public final class GameWindow extends JFrame {
 
     private void returnFromGameplay() {
         showScreen(gameplayBackScreen);
+    }
+
+    private void openLessonPreview() {
+        lessonPanel.updateLesson(placeholderLesson());
+        showScreen(ScreenId.LESSON);
+    }
+
+    private void returnFromLesson() {
+        showScreen(ScreenId.GAMEPLAY);
+    }
+
+    private static LessonViewState placeholderLesson() {
+        return new LessonViewState(
+            "บทเรียนตัวอย่างหลังผ่านด่าน",
+            "การสำรวจกราฟทีละขั้น",
+            "ตัวอย่างนี้แสดงรูปแบบหน้าบทเรียนเท่านั้น "
+                + "ข้อมูลจริงจะมาจาก AlgorithmStep ของ Korn ภายหลัง",
+            List.of(
+                new LessonViewState.LessonStep(
+                    "เริ่มจากจุด A",
+                    "กำหนด A เป็นจุดเริ่มต้น แล้วดูเส้นที่เชื่อมออกจากจุดนี้",
+                    "จุดที่กำลังพิจารณา: A",
+                    Set.of("A"),
+                    Set.of()
+                ),
+                new LessonViewState.LessonStep(
+                    "พิจารณาเส้น A → B",
+                    "เส้น road-ab เชื่อมไปยัง B และมีต้นทุน 3 หน่วย",
+                    "ต้นทุนสะสม: 0 + 3 = 3",
+                    Set.of("A", "B"),
+                    Set.of("road-ab")
+                ),
+                new LessonViewState.LessonStep(
+                    "ยืนยันจุด B",
+                    "เพิ่ม B เข้าในผลลัพธ์ของตัวอย่าง และเตรียมพิจารณาเส้นถัดไป",
+                    "ผลลัพธ์ปัจจุบัน: A → B",
+                    Set.of("B"),
+                    Set.of("road-ab")
+                )
+            ),
+            "ใช้ปุ่มด้านล่างเพื่อดูการเปลี่ยนแปลงของแต่ละขั้น"
+        );
     }
 
     private void showTitleScreen() {
