@@ -38,7 +38,6 @@ final class GraphMapPanel extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final int MAP_HORIZONTAL_PADDING = 76;
-    private static final int MAP_VERTICAL_PADDING = 165;
     private static final double NODE_RADIUS = 25.0;
     private static final double NODE_HIT_RADIUS = 32.0;
     private static final long CHARACTER_MOVE_DURATION_NANOS = 1_350_000_000L;
@@ -213,7 +212,8 @@ final class GraphMapPanel extends JPanel {
                 getWidth(),
                 getHeight(),
                 MAP_HORIZONTAL_PADDING,
-                MAP_VERTICAL_PADDING
+                mapTopPadding(getHeight()),
+                mapBottomPadding(getHeight())
             );
             updateNodeCenters(projection);
             paintEdges(copy);
@@ -241,6 +241,14 @@ final class GraphMapPanel extends JPanel {
         for (int y = gridSpacing; y < getHeight(); y += gridSpacing) {
             graphics.drawLine(0, y, getWidth(), y);
         }
+    }
+
+    private static int mapTopPadding(int height) {
+        return Math.min(165, Math.max(145, height / 3));
+    }
+
+    private static int mapBottomPadding(int height) {
+        return Math.min(85, Math.max(45, height / 6));
     }
 
     private void updateNodeCenters(MapProjection projection) {
@@ -585,7 +593,8 @@ final class GraphMapPanel extends JPanel {
             int width,
             int height,
             int horizontalPadding,
-            int verticalPadding
+            int topPadding,
+            int bottomPadding
         ) {
             if (nodes.isEmpty()) {
                 throw new IllegalArgumentException("Cannot project an empty graph.");
@@ -597,12 +606,12 @@ final class GraphMapPanel extends JPanel {
             double spanX = Math.max(1.0, maximumX - minimumX);
             double spanY = Math.max(1.0, maximumY - minimumY);
             double usableWidth = Math.max(1.0, width - (horizontalPadding * 2.0));
-            double usableHeight = Math.max(1.0, height - (verticalPadding * 2.0));
+            double usableHeight = Math.max(1.0, height - topPadding - bottomPadding);
             double scale = Math.min(usableWidth / spanX, usableHeight / spanY);
             double projectedWidth = (maximumX - minimumX) * scale;
             double projectedHeight = (maximumY - minimumY) * scale;
-            double offsetX = (width - projectedWidth) / 2.0;
-            double offsetY = (height - projectedHeight) / 2.0;
+            double offsetX = horizontalPadding + ((usableWidth - projectedWidth) / 2.0);
+            double offsetY = topPadding + ((usableHeight - projectedHeight) / 2.0);
             return new MapProjection(minimumX, minimumY, scale, offsetX, offsetY);
         }
 
