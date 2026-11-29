@@ -20,12 +20,17 @@
 เปิด Terminal ในโฟลเดอร์โปรเจกต์:
 
 ```powershell
+# คอมไพล์แล้วเปิดเกมแบบสั้น
+.\run
+
 # คอมไพล์
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 
-# คอมไพล์แล้วเปิดเกม
+# คอมไพล์แล้วเปิดเกมด้วยคำสั่งเต็ม
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
 ```
+
+คำสั่ง `.\run` เรียก `run.cmd` ซึ่งส่งต่อไปยัง `scripts\run.ps1` พร้อมตั้งค่า Execution Policy เฉพาะ process ที่ใช้เปิดเกม จึงไม่เปลี่ยนการตั้งค่า PowerShell ของเครื่องแบบถาวร
 
 ใน VS Code:
 
@@ -50,6 +55,7 @@ src/tourdelost/
   algorithm/      Korn: อัลกอริทึม ผลอ้างอิง และขั้นตอนสาธิต
   lesson/         Korn: เนื้อหาและการควบคุมบทเรียน
 resources/        ภาพ เสียง ข้อมูลด่าน และบทเรียน
+run.cmd           คำสั่งสั้นสำหรับคอมไพล์และเปิดเกมบน Windows
 scripts/          Build/Run บน Windows
 docs/             กติกาเกมและข้อตกลงของทีม
 bin/              ผลคอมไพล์ ไม่เก็บใน Git
