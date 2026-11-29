@@ -77,10 +77,9 @@ public final class GameWindow extends JFrame {
             ScreenId.HOW_TO_PLAY.name()
         );
         screenContainer.add(
-            new PlaceholderScreenPanel(
-                "ตั้งค่า",
-                "พื้นที่นี้เตรียมไว้สำหรับการตั้งค่าภาพ เสียง "
-                    + "และการช่วยการเข้าถึง โดยยังไม่ผูกกับระบบเสียงจริง",
+            new SettingsPanel(
+                SettingsViewState.standard(),
+                state -> { },
                 this::showTitleScreen
             ),
             ScreenId.SETTINGS.name()
