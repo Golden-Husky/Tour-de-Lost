@@ -22,4 +22,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compilation failed (exit code $LASTEXITCODE)."
 }
 
+Get-ChildItem -LiteralPath (Join-Path $projectRoot 'resources') |
+    Copy-Item -Destination $outputRoot -Recurse -Force
+
 Write-Host "Build successful: $($sourceFiles.Count) source files. Target: Java 21."
