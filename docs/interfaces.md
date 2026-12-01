@@ -40,6 +40,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 
 `GameSession` จะตรวจทรัพยากรและติดตามคำสั่งเดินที่รอผล รวมถึงตัดผลจากแอนิเมชันรอบเก่าหลังรีเซ็ต ส่วน `Player` รับผิดชอบตำแหน่งและประวัติเมื่อได้รับคำสั่งยืนยัน หน่วยพิกัดของด่านจริงและรายละเอียดกิจกรรมรอข้อตกลงกับ Dream และ Book
 
+### กราฟด่านจริง
+
+`WorldLevelMaps.find("L01")` คืน `Optional<WorldLevelMaps.LevelMap>` และ `all()` คืนรายการด่านที่พร้อมใช้ กราฟชุดนี้มี 12 ด่านจาก PDF โดยพัก L03, L05 และ L15
+
+```java
+var map = WorldLevelMaps.find("L01").orElseThrow();
+Graph graph = map.graph();
+Player player = new Player(graph, map.startNodeId());
+```
+
+- พิกัดเริ่มที่ `(0, 0)` โดย `x` เพิ่มไปทางขวาและ `y` เพิ่มลงด้านล่าง แสดงตำแหน่งโหนดตามผัง PDF จุดหักมุมของเส้นวาดอยู่ในส่วนการแสดงผล
+- ถนนเดินที่ใช้แนวร่วมกับสายไฟ ท่อ เงื่อนไขงาน หรือสายข้อมูล ใช้ `ROAD` สองทางและต้นทุนเดิน 0 ส่วนเส้นภารกิจใช้ `POWER_LINE`, `PIPE`, `DEPENDENCY` หรือ `DATA_LINK` ตามประเภทของข้อมูล ความจุท่ออ่านจาก `capacity()`
+- แนวถนนที่สร้างได้ของ L13 อ่านจาก `candidateRoads()` และอยู่นอกกราฟเริ่มต้น สถานะการสร้างและกติกาภารกิจเป็นของ `GameSession`
+- หลัง Build รัน `tourdelost.world.WorldLevelMapsDemo` ด้วย classpath `bin` เพื่อตรวจการเดินของทั้ง 12 ด่าน
+
 ## Book: game
 
 - Level: ข้อมูลด่าน L01–L15, กราฟ, จุดเริ่ม, เป้าหมาย, ทรัพยากร, กิจกรรม, กติกา และรหัสบทเรียน

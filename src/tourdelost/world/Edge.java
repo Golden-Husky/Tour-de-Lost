@@ -14,7 +14,7 @@ public record Edge(
     OptionalInt capacity
 ) {
     public enum Direction { DIRECTED, BIDIRECTIONAL }
-    public enum Type { ROAD, POWER_LINE, PIPE }
+    public enum Type { ROAD, POWER_LINE, PIPE, DEPENDENCY, DATA_LINK }
 
     public Edge {
         if (id == null || id.isBlank()) {
