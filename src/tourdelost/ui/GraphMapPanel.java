@@ -4,6 +4,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -49,6 +50,9 @@ final class GraphMapPanel extends JPanel {
     private final transient Graph graph;
     private final transient Consumer<String> nodeSelectedAction;
     private final DisplayMode displayMode;
+    private final Font edgeFont;
+    private final Font nodeFont;
+    private final Font legendFont;
     private final transient Map<String, Point2D.Double> nodeCenters = new LinkedHashMap<>();
     private final transient PlayerSpriteSet playerSprites;
     private final transient Timer characterTimer;
@@ -81,6 +85,11 @@ final class GraphMapPanel extends JPanel {
             "nodeSelectedAction"
         );
         this.displayMode = Objects.requireNonNull(displayMode, "displayMode");
+        boolean preview = displayMode == DisplayMode.PREVIEW;
+        Font base = preview ? UiFonts.previewBody() : UiFonts.create(Font.BOLD, 14);
+        edgeFont = base.deriveFont(preview ? 16f : 14f);
+        nodeFont = base.deriveFont(Font.BOLD, preview ? 20f : 18f);
+        legendFont = base.deriveFont(preview ? 15f : 13f);
         validateNodeId(currentNodeId);
         this.currentNodeId = currentNodeId;
         characterNodeId = currentNodeId;
@@ -91,9 +100,13 @@ final class GraphMapPanel extends JPanel {
         setPreferredSize(new Dimension(900, 500));
         setFocusable(true);
         getAccessibleContext().setAccessibleName("แผนที่กราฟของด่าน");
-        if (displayMode == DisplayMode.GAMEPLAY) {
+        if (displayMode != DisplayMode.LESSON) {
             installMouseInteraction();
         }
+    }
+
+    static GraphMapPanel createPreviewMap(Graph graph, String nodeId, Consumer<String> onClick) {
+        return new GraphMapPanel(graph, nodeId, onClick, DisplayMode.PREVIEW);
     }
 
     static GraphMapPanel createLessonMap(Graph graph) {
@@ -267,6 +280,12 @@ final class GraphMapPanel extends JPanel {
             if (displayMode == DisplayMode.GAMEPLAY) {
                 paintCharacter(copy, projection);
                 paintLegend(copy);
+            } else if (displayMode == DisplayMode.PREVIEW) {
+                // Leave the node ID and the connections above the player visible for inspection.
+                Point2D.Double center = requireNodeCenter(currentNodeId);
+                copy.drawImage(playerSprites.frame(0), (int) center.x - 43, (int) center.y - 44,
+                    36, 40, null);
+                paintLegend(copy);
             }
         } finally {
             copy.dispose();
@@ -307,6 +326,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintEdges(Graphics2D graphics) {
+        graphics.setFont(edgeFont);
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
@@ -320,13 +340,45 @@ final class GraphMapPanel extends JPanel {
                 graphics.draw(new Line2D.Double(from, to));
             }
             EdgeStyle style = EdgeStyle.from(edge.type());
+            if (displayMode == DisplayMode.PREVIEW && edge.type() == Edge.Type.PIPE
+                && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
+                paintServicePipe(graphics, edge, from, to, style);
+                continue;
+            }
             graphics.setColor(style.color());
             graphics.setStroke(style.stroke());
             graphics.draw(new Line2D.Double(from, to));
             if (edge.direction() == Edge.Direction.DIRECTED) {
                 paintArrowHead(graphics, from, to, style.color());
             }
-            paintEdgeLabel(graphics, edge, from, to);
+            paintEdgeLabel(graphics, edgeLabel(edge.cost(), edge.capacity()), from, to);
+        }
+    }
+
+    /** Draw a parallel pipe inside the node rims, with capacity on its outer side. */
+    private static void paintServicePipe(Graphics2D graphics, Edge pipe, Point2D.Double from,
+                                         Point2D.Double to, EdgeStyle style) {
+        double length = from.distance(to);
+        if (length == 0) {
+            return;
+        }
+        double normalX = (from.y - to.y) / length;
+        double normalY = (to.x - from.x) / length;
+        Graphics2D copy = (Graphics2D) graphics.create();
+        try {
+            copy.translate(15 * normalX, 15 * normalY);
+            copy.setColor(style.color());
+            copy.setStroke(style.stroke());
+            copy.draw(new Line2D.Double(from, to));
+            if (pipe.direction() == Edge.Direction.DIRECTED) {
+                paintArrowHead(copy, from, to, style.color());
+            }
+            copy.translate(25 * normalX, 25 * normalY);
+            String label = pipe.capacity().isPresent() ? Integer.toString(pipe.capacity().getAsInt())
+                : edgeLabel(pipe.cost(), pipe.capacity());
+            paintEdgeLabel(copy, label, from, to);
+        } finally {
+            copy.dispose();
         }
     }
 
@@ -378,13 +430,11 @@ final class GraphMapPanel extends JPanel {
 
     private static void paintEdgeLabel(
         Graphics2D graphics,
-        Edge edge,
+        String text,
         Point2D.Double from,
         Point2D.Double to
     ) {
-        String text = edgeLabel(edge.cost(), edge.capacity());
-        FontMetrics metrics = graphics.getFontMetrics(UiFonts.create(java.awt.Font.BOLD, 14));
-        graphics.setFont(metrics.getFont());
+        FontMetrics metrics = graphics.getFontMetrics();
         int textWidth = metrics.stringWidth(text);
         int x = (int) Math.round((from.x + to.x) / 2.0) - (textWidth / 2);
         int y = (int) Math.round((from.y + to.y) / 2.0);
@@ -401,7 +451,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintNodes(Graphics2D graphics) {
-        graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 18));
+        graphics.setFont(nodeFont);
         for (Node node : graph.nodes()) {
             Point2D.Double center = requireNodeCenter(node.id());
             paintNode(graphics, node, center);
@@ -409,7 +459,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintNode(Graphics2D graphics, Node node, Point2D.Double center) {
-        boolean current = displayMode == DisplayMode.GAMEPLAY
+        boolean current = displayMode != DisplayMode.LESSON
             && node.id().equals(currentNodeId);
         boolean hovered = node.id().equals(hoveredNodeId);
         boolean selected = node.id().equals(selectedNodeId);
@@ -564,11 +614,11 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintLegend(Graphics2D graphics) {
-        graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 13));
+        graphics.setFont(legendFont);
         int x = 24;
         int y = 32;
         for (Edge.Type type : Edge.Type.values()) {
-            if ((type == Edge.Type.DEPENDENCY || type == Edge.Type.DATA_LINK)
+            if ((displayMode == DisplayMode.PREVIEW || type == Edge.Type.DEPENDENCY || type == Edge.Type.DATA_LINK)
                 && graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
                 continue;
             }
@@ -577,7 +627,11 @@ final class GraphMapPanel extends JPanel {
             graphics.setStroke(style.stroke());
             graphics.drawLine(x, y, x + 28, y);
             graphics.setColor(new Color(11, 40, 67));
-            graphics.drawString(edgeTypeName(type), x + 38, y + 5);
+            String label = edgeTypeName(type);
+            if (displayMode == DisplayMode.PREVIEW) {
+                label += type == Edge.Type.PIPE ? " (ความจุ)" : " (ต้นทุน)";
+            }
+            graphics.drawString(label, x + 38, y + 5);
             x += 145;
         }
     }
@@ -633,6 +687,7 @@ final class GraphMapPanel extends JPanel {
 
     private enum DisplayMode {
         GAMEPLAY,
+        PREVIEW,
         LESSON
     }
 
