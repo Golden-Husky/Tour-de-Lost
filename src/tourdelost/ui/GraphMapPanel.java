@@ -563,11 +563,15 @@ final class GraphMapPanel extends JPanel {
             * ((clamped * ((clamped * 6.0) - 15.0)) + 10.0);
     }
 
-    private static void paintLegend(Graphics2D graphics) {
+    private void paintLegend(Graphics2D graphics) {
         graphics.setFont(UiFonts.create(java.awt.Font.BOLD, 13));
         int x = 24;
         int y = 32;
         for (Edge.Type type : Edge.Type.values()) {
+            if ((type == Edge.Type.DEPENDENCY || type == Edge.Type.DATA_LINK)
+                && graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
+                continue;
+            }
             EdgeStyle style = EdgeStyle.from(type);
             graphics.setColor(style.color());
             graphics.setStroke(style.stroke());
@@ -583,6 +587,8 @@ final class GraphMapPanel extends JPanel {
             case ROAD -> "ถนน";
             case POWER_LINE -> "สายไฟ";
             case PIPE -> "ท่อ";
+            case DEPENDENCY -> "เงื่อนไขงาน";
+            case DATA_LINK -> "สายข้อมูล";
         };
     }
 
@@ -612,6 +618,14 @@ final class GraphMapPanel extends JPanel {
                         new float[] {10.0f, 7.0f},
                         0.0f
                     )
+                );
+                case DEPENDENCY -> new EdgeStyle(
+                    new Color(44, 104, 156),
+                    new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                );
+                case DATA_LINK -> new EdgeStyle(
+                    new Color(125, 75, 157),
+                    new BasicStroke(3.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                 );
             };
         }
