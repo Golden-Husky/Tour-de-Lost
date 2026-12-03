@@ -5,12 +5,11 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.util.List;
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 import tourdelost.world.Edge;
 import tourdelost.world.MoveRecord;
@@ -31,18 +30,24 @@ public final class WorldMapPreview {
         content.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
         Font body = UiFonts.previewBody();
-        ButtonGroup levels = new ButtonGroup();
-        for (String id : List.of(DEFAULT_LEVEL, "L02", "L06")) {
-            JRadioButton button = new JRadioButton(id, id.equals(DEFAULT_LEVEL));
-            button.setFont(body);
-            button.addActionListener(event -> {
-                if (!id.equals(level.levelId())) {
-                    openLevel(id);
-                }
-            });
-            levels.add(button);
-            controls.add(button);
-        }
+        String[] ids = WorldLevelMaps.all().stream()
+            .map(WorldLevelMaps.LevelMap::levelId)
+            .toArray(String[]::new);
+        JComboBox<String> levels = new JComboBox<>(ids);
+        levels.setFont(body);
+        levels.setMaximumRowCount(ids.length);
+        levels.setSelectedItem(DEFAULT_LEVEL);
+        levels.addActionListener(event -> {
+            String id = (String) levels.getSelectedItem();
+            if (!level.levelId().equals(id)) {
+                openLevel(id);
+            }
+        });
+        JLabel levelLabel = new JLabel("ด่าน");
+        levelLabel.setFont(body);
+        levelLabel.setLabelFor(levels);
+        controls.add(levelLabel);
+        controls.add(levels);
         JButton reset = new JButton("เริ่มใหม่");
         reset.setFont(body);
         reset.addActionListener(event -> {

@@ -340,9 +340,9 @@ final class GraphMapPanel extends JPanel {
                 graphics.draw(new Line2D.Double(from, to));
             }
             EdgeStyle style = EdgeStyle.from(edge.type());
-            if (displayMode == DisplayMode.PREVIEW && edge.type() == Edge.Type.PIPE
+            if (displayMode == DisplayMode.PREVIEW && edge.type() != Edge.Type.ROAD
                 && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
-                paintServicePipe(graphics, edge, from, to, style);
+                paintParallelEdge(graphics, edge, from, to, style);
                 continue;
             }
             graphics.setColor(style.color());
@@ -355,9 +355,9 @@ final class GraphMapPanel extends JPanel {
         }
     }
 
-    /** Draw a parallel pipe inside the node rims, with capacity on its outer side. */
-    private static void paintServicePipe(Graphics2D graphics, Edge pipe, Point2D.Double from,
-                                         Point2D.Double to, EdgeStyle style) {
+    /** Offset the mission edge and its label so the walking road stays visible. */
+    private static void paintParallelEdge(Graphics2D graphics, Edge edge, Point2D.Double from,
+                                          Point2D.Double to, EdgeStyle style) {
         double length = from.distance(to);
         if (length == 0) {
             return;
@@ -370,12 +370,11 @@ final class GraphMapPanel extends JPanel {
             copy.setColor(style.color());
             copy.setStroke(style.stroke());
             copy.draw(new Line2D.Double(from, to));
-            if (pipe.direction() == Edge.Direction.DIRECTED) {
+            if (edge.direction() == Edge.Direction.DIRECTED) {
                 paintArrowHead(copy, from, to, style.color());
             }
             copy.translate(25 * normalX, 25 * normalY);
-            String label = pipe.capacity().isPresent() ? Integer.toString(pipe.capacity().getAsInt())
-                : edgeLabel(pipe.cost(), pipe.capacity());
+            String label = Integer.toString(edge.capacity().orElse(edge.cost()));
             paintEdgeLabel(copy, label, from, to);
         } finally {
             copy.dispose();
