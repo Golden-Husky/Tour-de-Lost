@@ -250,6 +250,13 @@ final class GraphMapPanel extends JPanel {
         repaint();
     }
 
+    /** Panel coordinates from the last paint, suitable for a mouse click. */
+    Point nodeCenter(String nodeId) {
+        Point point = new Point();
+        point.setLocation(requireNodeCenter(nodeId));
+        return point;
+    }
+
     private Optional<String> findNodeAt(Point point) {
         return nodeCenters.entrySet().stream()
             .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)

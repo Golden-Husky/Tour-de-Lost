@@ -100,11 +100,15 @@ public final class WorldMapPreview {
         message.setText(feedback);
     }
 
+    static JPanel createContent() {
+        return new WorldMapPreview().content;
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             JFrame window = new JFrame("Tour de Lost • World Map Preview");
             window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            window.setContentPane(new WorldMapPreview().content);
+            window.setContentPane(createContent());
             window.pack();
             window.setMinimumSize(window.getSize());
             window.setLocationRelativeTo(null);
