@@ -1,6 +1,7 @@
 package tourdelost.world;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,6 +39,55 @@ public final class WorldLevelMapsDemo {
         checkRoute("L02", 3, "S", "A", "D", "T");
         checkRoute("L02", 3, "S", "C", "D", "T");
         System.out.println("PASS L01 and L02 example route costs");
+        checkReversePipeRoad();
+        checkCandidateRoads();
+    }
+
+    private static void checkReversePipeRoad() {
+        Graph graph = WorldLevelMaps.find("L06").orElseThrow().graph();
+        Edge pipe = graph.findEdge("pipe-sa").orElseThrow();
+        require(pipe.type() == Edge.Type.PIPE && pipe.capacity().orElseThrow() == 4
+                && pipe.allowsTraversal("S", "A") && !pipe.allowsTraversal("A", "S"),
+            "L06 expected a one-way pipe S -> A with capacity 4");
+        Player player = new Player(graph, "S");
+        player.confirmMove("S", "A", "road-sa").orElseThrow();
+        List<MoveRecord> outbound = player.history();
+        require(player.confirmMove("A", "S", pipe.id()).isEmpty(), "L06 cannot walk on the pipe");
+        player.confirmMove("A", "S", "road-sa").orElseThrow();
+        MoveRecord first = new MoveRecord("S", "A", "road-sa", 0);
+        require(player.history().equals(List.of(first, new MoveRecord("A", "S", "road-sa", 0))),
+            "L06 expected two free road moves");
+        player.reset();
+        require(outbound.equals(List.of(first)) && player.history().isEmpty()
+                && player.currentNodeId().equals("S"), "L06 reset or history snapshot failed");
+        System.out.println("PASS L06 reverse travel uses the road, preserving pipe direction");
+    }
+
+    private static void checkCandidateRoads() {
+        var map = WorldLevelMaps.find("L13").orElseThrow();
+        require(map.candidateRoads().stream().map(Edge::id).sorted().toList()
+                .equals(List.of("road-ac", "road-eh", "road-fg")),
+            "L13 expected AC, FG and EH");
+        for (Edge road : map.candidateRoads()) {
+            String from = road.fromNodeId();
+            String to = road.toNodeId();
+            for (String start : List.of(from, to)) {
+                String end = start.equals(from) ? to : from;
+                Player player = new Player(map.graph(), start);
+                require(!map.graph().canMove(start, end)
+                        && player.confirmMove(start, end, road.id()).isEmpty()
+                        && player.currentNodeId().equals(start) && player.history().isEmpty(),
+                    "L13 unbuilt road accepted: " + road.id());
+            }
+            // Model one completed road without deciding when GameSession may build it.
+            var edges = new ArrayList<>(map.graph().edges());
+            edges.add(road);
+            Graph built = new Graph(map.graph().nodes(), edges);
+            require(road.type() == Edge.Type.ROAD && road.cost() == 1,
+                "L13 expected a road with walking cost 1: " + road.id());
+            checkMovement(built, road);
+        }
+        System.out.println("PASS L13 all three roads blocked initially and walkable in separate built graphs");
     }
 
     private static void checkReachability(WorldLevelMaps.LevelMap map) {
