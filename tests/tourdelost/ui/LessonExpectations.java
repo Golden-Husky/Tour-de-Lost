@@ -41,6 +41,24 @@ final class LessonExpectations {
             step(graph, "ระยะ 3 ช่วง · E, T", "ET"));
     }
 
+    static List<ExpectedStep> fogSurvey() {
+        var graph = levelMap("L03").graph();
+        return List.of(
+            step(graph, "ตรวจแล้ว S", "S"),
+            step(graph, "ตรวจแล้ว S, A", "SA"),
+            step(graph, "ตรวจแล้ว S, A, B", "SAB"),
+            step(graph, "ตรวจแล้ว S, A, B, D", "SABD"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C", "SABDC"),
+            step(graph, "ตรวจแล้ว 5 จุด", "CD", "road-cd"),
+            step(graph, "ตรวจแล้ว 5 จุด", "DB", "road-db"),
+            step(graph, "ตรวจแล้ว 5 จุด", "BA", "road-ab"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C, E", "SABDCE"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C, E, F", "SABDCEF"),
+            step(graph, "ตรวจแล้ว 7 จุด", "FE", "road-ef"),
+            step(graph, "ตรวจแล้ว 7 จุด", "EA", "road-ae"),
+            step(graph, "ตรวจแล้ว 7 จุด", "AS", "road-sa"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {

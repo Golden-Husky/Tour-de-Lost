@@ -471,7 +471,7 @@ public final class GameFlowTest {
         expect("ตรวจแล้ว 7 / 7");
         noButton("เปิดบทเรียน");
         walk("E", "A", "S");
-        wins("DFS");
+        wins("DFS", LessonExpectations.fogSurvey());
         press("เริ่มใหม่");
         expect("ตรวจแล้ว 1 / 7", "ตำแหน่ง: S");
     }
