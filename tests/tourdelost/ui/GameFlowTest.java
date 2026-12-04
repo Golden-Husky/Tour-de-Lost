@@ -35,6 +35,7 @@ public final class GameFlowTest {
     private void check(String id) {
         switch (id) {
             case "L01" -> checkL01();
+            case "L02" -> checkL02();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -81,6 +82,22 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         press("ย้อนกลับ");
         require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
+    }
+
+    private void checkL02() {
+        start("L02");
+        walk("A", "S", "C");
+        expect("0 / 3", "ไม่สำเร็จ");
+        noButton("เปิดบทเรียน");
+        for (List<String> route : List.of(List.of("A", "B"), List.of("A", "D"), List.of("C", "D"))) {
+            press("เริ่มใหม่");
+            expect("3 / 3");
+            press("เริ่มภารกิจ");
+            walk(route.get(0), route.get(1), "T");
+            expect("0 / 3");
+            press("ส่งอาหาร");
+            wins("BFS");
+        }
     }
 
     private void select(String id) {

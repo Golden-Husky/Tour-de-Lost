@@ -1,5 +1,6 @@
 package tourdelost.algorithm;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -59,6 +60,41 @@ public final class RoadSearch {
             }
         }
         throw new IllegalArgumentException("Unreachable destination: " + goal);
+    }
+
+    public static Lesson byLayer(Graph graph, String start, String goal) {
+        List<Step> steps = new ArrayList<>();
+        Map<String, Integer> distance = new HashMap<>();
+        var queue = new ArrayDeque<String>();
+        queue.add(start);
+        distance.put(start, 0);
+
+        for (int depth = 0; !queue.isEmpty(); depth++) {
+            Set<String> layer = Set.copyOf(queue);
+            Set<String> edges = new java.util.LinkedHashSet<>();
+            int count = queue.size();
+            for (int index = 0; index < count; index++) {
+                String from = queue.remove();
+                for (Edge road : graph.outgoingEdges(from)) {
+                    if (road.type() != Edge.Type.ROAD) {
+                        continue;
+                    }
+                    String to = road.fromNodeId().equals(from) ? road.toNodeId() : road.fromNodeId();
+                    if (distance.putIfAbsent(to, depth + 1) == null) {
+                        queue.add(to);
+                        edges.add(road.id());
+                    }
+                }
+            }
+            steps.add(new Step("ชั้นที่ " + depth,
+                layer.contains(goal) ? "พบศูนย์เทศกาลที่ระยะน้อยที่สุด" : "ค้นจุดที่ยังไม่เคยเข้าคิวจากชั้นปัจจุบัน",
+                "ระยะ " + depth + " ช่วง · " + String.join(", ", layer.stream().sorted().toList()),
+                layer, layer.contains(goal) ? Set.of() : edges));
+            if (layer.contains(goal)) {
+                break;
+            }
+        }
+        return new Lesson(graph, "BFS", "เมื่อทุกถนนนับหนึ่งช่วง ค้นหาจากจุดเริ่มทีละชั้นเพื่อหาระยะสั้นที่สุด", steps);
     }
 
     private record Visit(String node, int distance) { }
