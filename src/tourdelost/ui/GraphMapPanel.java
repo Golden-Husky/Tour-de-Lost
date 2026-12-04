@@ -136,7 +136,7 @@ final class GraphMapPanel extends JPanel {
         );
     }
 
-    void updateLessonHighlights(Set<String> nodeIds, Set<String> edgeIds) {
+    void updateLessonDiagram(Graph diagram, Set<String> nodeIds, Set<String> edgeIds) {
         if (displayMode != DisplayMode.LESSON) {
             throw new IllegalStateException("Lesson highlights require lesson display mode.");
         }
@@ -144,12 +144,17 @@ final class GraphMapPanel extends JPanel {
         Objects.requireNonNull(edgeIds, "edgeIds");
         Set<String> copiedNodeIds = Set.copyOf(nodeIds);
         Set<String> copiedEdgeIds = Set.copyOf(edgeIds);
-        copiedNodeIds.forEach(this::validateNodeId);
+        for (String nodeId : copiedNodeIds) {
+            if (diagram.findNode(nodeId).isEmpty()) {
+                throw new IllegalArgumentException("Unknown node: " + nodeId);
+            }
+        }
         for (String edgeId : copiedEdgeIds) {
-            if (graph.findEdge(edgeId).isEmpty()) {
+            if (diagram.findEdge(edgeId).isEmpty()) {
                 throw new IllegalArgumentException("Unknown edge: " + edgeId);
             }
         }
+        graph = diagram;
         markedNodeIds = copiedNodeIds;
         markedEdgeIds = copiedEdgeIds;
         repaint();
