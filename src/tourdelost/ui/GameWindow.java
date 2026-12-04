@@ -17,7 +17,8 @@ public final class GameWindow extends JFrame {
         var store = AudioSettingsStore.forCurrentUser();
         var settings = store.load();
         var audio = new DesktopAudio(settings);
-        setContentPane(new GameContent(settings, store::save, audio));
+        var progress = new LevelProgress(AudioSettingsStore.userDataFolder().resolve("completed-levels"));
+        setContentPane(new GameContent(settings, store::save, audio, progress));
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent event) {

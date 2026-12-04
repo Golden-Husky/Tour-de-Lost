@@ -18,11 +18,14 @@ final class AudioSettingsStore {
     }
 
     static AudioSettingsStore forCurrentUser() {
+        return new AudioSettingsStore(userDataFolder().resolve("audio.properties"));
+    }
+
+    static Path userDataFolder() {
         String localAppData = System.getenv("LOCALAPPDATA");
-        Path folder = localAppData == null || localAppData.isBlank()
+        return localAppData == null || localAppData.isBlank()
             ? Path.of(System.getProperty("user.home"), ".tour-de-lost")
             : Path.of(localAppData, "Tour de Lost");
-        return new AudioSettingsStore(folder.resolve("audio.properties"));
     }
 
     SettingsViewState load() {

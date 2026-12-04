@@ -273,6 +273,10 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         press("ย้อนกลับ");
         require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
+        require("ผ่านแล้ว".equals(button("เลือกด่าน L01").getToolTipText()),
+            "A win did not mark the map after replaying");
+        require("ยังไม่ผ่าน".equals(button("เลือกด่าน L02").getToolTipText()),
+            "An unplayed map was marked completed");
         require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.MENU)),
             "Returning to the selector should restore menu music once");
         press("เลือกด่าน L02");
