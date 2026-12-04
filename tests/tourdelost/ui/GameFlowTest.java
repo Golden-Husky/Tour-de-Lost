@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
@@ -51,6 +52,7 @@ public final class GameFlowTest {
             var game = new GameFlowTest();
             game.press("เริ่มเกม");
             game.expect("L01", "ตำแหน่ง: S");
+            game.expectIntro("L01");
             require(game.music.equals(List.of(MusicTrack.MENU, MusicTrack.L01)), "Quick start did not cue L01");
             game.press("เริ่มภารกิจ");
             game.clickMap("A");
@@ -105,6 +107,7 @@ public final class GameFlowTest {
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
         press("เริ่มภารกิจ");
+        require(visibleStory().isEmpty(), "Starting should clear the story from the gameplay HUD");
 
         GraphMapPanel map = clickMap("A");
         clickMap("B");
@@ -112,6 +115,7 @@ public final class GameFlowTest {
         press("เริ่มใหม่");
         map.finishCharacterAnimation();
         expect("ตำแหน่ง: S", "11 / 11");
+        expectIntro("L01");
         press("เริ่มภารกิจ");
 
         move("T");
@@ -144,6 +148,7 @@ public final class GameFlowTest {
         require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.MENU)),
             "Returning to the selector should restore menu music once");
         press("เลือกด่าน L02");
+        expectIntro("L02");
         require(music.getLast() == MusicTrack.L02, "Selecting another level should switch the soundtrack");
     }
 
@@ -543,7 +548,22 @@ public final class GameFlowTest {
         expectedTheme = CityTheme.forLevel(id);
         require(expectedTheme != CityTheme.MENU, "Missing theme for " + id);
         expect(id);
+        expectIntro(id);
         paintMap();
+    }
+
+    private void expectIntro(String id) {
+        String story = Levels.find(id).orElseThrow().story();
+        require(!story.isBlank(), "Missing story for " + id);
+        require(visibleStory().orElseThrow().getText().equals(story), "Wrong story for " + id);
+        require(button("เริ่มภารกิจ").isEnabled(), "Mission cannot start from " + id);
+        noButton("เปิดบทเรียน");
+    }
+
+    private Optional<JTextArea> visibleStory() {
+        return components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> "เรื่องราว".equals(area.getAccessibleContext().getAccessibleName()))
+            .filter(area -> area.isVisible() && area.getParent().isVisible()).findFirst();
     }
 
     private void start(String id) {
