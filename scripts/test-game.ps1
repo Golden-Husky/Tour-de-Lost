@@ -10,6 +10,7 @@ $classes = Get-TourBuildDirectory
 $tools = Get-TourJavaTools
 $tests = @(
     (Join-Path $root 'tests/tourdelost/ui/GameFlowTest.java')
+    (Join-Path $root 'tests/tourdelost/ui/LessonExpectations.java')
     (Join-Path $root 'tests/tourdelost/ui/AudioSettingsTest.java')
 )
 & $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes @tests
