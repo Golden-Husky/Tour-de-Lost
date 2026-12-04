@@ -42,6 +42,8 @@ final class CanalMapArt {
     static final Color TEAL = new Color(0x8eedd8);
     private static final Color TRAIL = new Color(0x18bba2);
     private static final Color ROAD = new Color(0xd9b99b);
+    private static final Color POWER = new Color(0x9a5b26);
+    private static final Color LIVE_POWER = new Color(0xe09b2b);
     private static final int NODE_RADIUS = 24;
     private static final int PLATE_WIDTH = 198;
     private static final int PLATE_HALF_HEIGHT = 20;
@@ -60,14 +62,20 @@ final class CanalMapArt {
     );
     private final Map<String, Landmark> landmarks;
     private final Consumer<Graphics2D> backdrop;
+    private final boolean showWalkingTrail;
 
     CanalMapArt() {
         this(THAILAND_LANDMARKS, CanalMapArt::paintThailandBackdrop);
     }
 
     CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop) {
+        this(landmarks, backdrop, true);
+    }
+
+    CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop, boolean showWalkingTrail) {
         this.landmarks = Map.copyOf(landmarks);
         this.backdrop = backdrop;
+        this.showWalkingTrail = showWalkingTrail;
     }
 
     void paintBackdrop(Graphics2D graphics, int width, int height) {
@@ -188,28 +196,31 @@ final class CanalMapArt {
         return new Point2D.Double(place.x() * width / (double) MAP_WIDTH, place.y() * height / (double) HEIGHT);
     }
 
-    Optional<String> findNodeAt(Point point, int width, int height) {
+    Optional<String> findNodeAt(Point point, int width, int height, Graph visibleGraph) {
         if (width == 0 || height == 0) {
             return Optional.empty();
         }
         double x = point.x * (double) MAP_WIDTH / width;
         double y = point.y * (double) HEIGHT / height;
         return landmarks.entrySet().stream()
+            .filter(entry -> visibleGraph.findNode(entry.getKey()).isPresent())
             .filter(entry -> entry.getValue().hit(x, y))
             .map(Map.Entry::getKey)
             .findFirst();
     }
 
     void paintBoard(Graphics2D graphics, Graph graph, Map<String, String> places, String current,
-                           String hovered, List<MoveRecord> history) {
+                    String hovered, List<MoveRecord> history, Set<String> markedNodes, Set<String> markedEdges) {
         Map<String, MoveRecord> latestByRoad = new HashMap<>();
-        Set<String> visited = new HashSet<>();
-        for (MoveRecord move : history) {
-            latestByRoad.put(move.edgeId(), move);
-            visited.add(move.fromNodeId());
-            visited.add(move.toNodeId());
+        Set<String> visited = new HashSet<>(markedNodes);
+        if (showWalkingTrail) {
+            for (MoveRecord move : history) {
+                latestByRoad.put(move.edgeId(), move);
+                visited.add(move.fromNodeId());
+                visited.add(move.toNodeId());
+            }
         }
-        paintRoutes(graphics, graph, latestByRoad);
+        paintRoutes(graphics, graph, latestByRoad, markedEdges);
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         for (Node node : graph.nodes()) {
             Landmark place = landmarks.get(node.id());
@@ -220,9 +231,13 @@ final class CanalMapArt {
         paintDestinations(graphics, graph, places, current, hovered, visited);
     }
 
-    private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad) {
+    private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad,
+                             Set<String> markedEdges) {
         graphics.setFont(COST_FONT);
         for (Edge edge : graph.edges()) {
+            if (edge.type() != Edge.Type.ROAD) {
+                continue;
+            }
             Landmark from = landmarks.get(edge.fromNodeId());
             Landmark to = landmarks.get(edge.toNodeId());
             Line2D.Double road = roadSegment(from, to);
@@ -230,7 +245,7 @@ final class CanalMapArt {
             graphics.setStroke(new BasicStroke(17, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.draw(road);
             MoveRecord traveled = latestByRoad.get(edge.id());
-            graphics.setColor(traveled == null ? ROAD : TRAIL);
+            graphics.setColor(traveled != null || markedEdges.contains(edge.id()) ? TRAIL : ROAD);
             graphics.setStroke(new BasicStroke(13, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.draw(road);
             if (traveled != null) {
@@ -240,11 +255,31 @@ final class CanalMapArt {
         }
         for (Edge edge : graph.edges()) {
             Line2D.Double road = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
+            if (edge.type() == Edge.Type.POWER_LINE) {
+                road = paintPowerLine(graphics, road, markedEdges.contains(edge.id()));
+            } else if (edge.cost() == 0) {
+                continue;
+            }
             int x = (int) Math.round((road.x1 + road.x2) / 2.0);
             int y = (int) Math.round((road.y1 + road.y2) / 2.0);
             paintCard(graphics, x - 20, y - 17, 40, 34, PAPER);
             paintCentered(graphics, Integer.toString(edge.cost()), x, y);
         }
+    }
+
+    private static Line2D.Double paintPowerLine(Graphics2D graphics, Line2D.Double road, boolean live) {
+        double dx = road.x2 - road.x1;
+        double dy = road.y2 - road.y1;
+        double length = Math.max(1, Math.hypot(dx, dy));
+        double offsetX = -dy / length * 15;
+        double offsetY = dx / length * 15;
+        var cable = new Line2D.Double(road.x1 + offsetX, road.y1 + offsetY, road.x2 + offsetX, road.y2 + offsetY);
+        graphics.setColor(live ? LIVE_POWER : POWER);
+        graphics.setStroke(live
+            ? new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            : new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] {9, 7}, 0));
+        graphics.draw(cable);
+        return cable;
     }
 
     private static Line2D.Double roadSegment(Landmark from, Landmark to) {

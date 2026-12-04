@@ -322,7 +322,7 @@ final class GraphMapPanel extends JPanel {
 
     private Optional<String> findNodeAt(Point point) {
         if (canalArt != null) {
-            return canalArt.findNodeAt(point, getWidth(), getHeight());
+            return canalArt.findNodeAt(point, getWidth(), getHeight(), graph);
         }
         return nodeCenters.entrySet().stream()
             .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
@@ -377,7 +377,8 @@ final class GraphMapPanel extends JPanel {
         Graphics2D artwork = (Graphics2D) graphics.create();
         try {
             artwork.scale(getWidth() / (double) CanalMapArt.MAP_WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
-            canalArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory);
+            canalArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory,
+                markedNodeIds, markedEdgeIds);
         } finally {
             artwork.dispose();
         }

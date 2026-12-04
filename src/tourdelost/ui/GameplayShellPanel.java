@@ -63,6 +63,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final MissionBriefing briefing;
     private final MissionSummary summary;
     private final CanalGameplayHud canalHud;
+    private final boolean illustratedDetails;
 
     GameplayShellPanel(
         String levelId,
@@ -111,10 +112,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        boolean japan = levelId.equals("L02");
-        canalHud = levelId.equals("L01") || japan
-            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, japan)
-            : null;
+        illustratedDetails = levelId.equals("L03") || levelId.equals("L04");
+        canalHud = switch (levelId) {
+            case "L01", "L02", "L03", "L04" ->
+                new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
+            default -> null;
+        };
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -142,6 +145,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         content.add(createMapColumn(), BorderLayout.CENTER);
         hudSidebar = createHudSidebar();
         content.add(createHudColumn(), BorderLayout.EAST);
+        if (illustratedDetails) {
+            canalHud.showMissionDetails(hudSidebar);
+        }
         standardHud.add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
@@ -175,7 +181,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
         graphMapPanel.updateMissionMarks(marks);
         restartButton.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
-        resourceSection.setVisible(!state.resources().isEmpty());
+        resourceSection.setVisible(!illustratedDetails && !state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
         updateActions(state);
@@ -373,8 +379,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             button.setAlignmentX(LEFT_ALIGNMENT);
             button.setFont(UiFonts.create(Font.BOLD, 16));
             button.setMargin(new java.awt.Insets(5, 12, 5, 12));
-            button.setPreferredSize(new Dimension(button.getPreferredSize().width, 40));
-            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            int height = illustratedDetails ? 34 : 40;
+            button.setPreferredSize(new Dimension(button.getPreferredSize().width, height));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
             button.addFocusListener(new java.awt.event.FocusAdapter() {
                 @Override
                 public void focusGained(java.awt.event.FocusEvent event) {
@@ -469,6 +476,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     void animateMove(String from, String to, Runnable completion) {
         if (canalHud != null) {
             canalHud.beginWalk(to);
+            populateActions(List.of());
         } else {
             populateActions(List.of());
             statusLabel.setText("กำลังเดินไป " + to);
@@ -495,9 +503,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         public Dimension getPreferredSize() {
             int scrollbar = javax.swing.UIManager.getInt("ScrollBar.width");
             int width = SIDEBAR_WIDTH - 2 * (SIDEBAR_PADDING + 3) - scrollbar;
+            if (getParent() != null && getParent().getWidth() > 0) {
+                var parentInsets = getParent().getInsets();
+                width = Math.min(width, getParent().getWidth() - parentInsets.left - parentInsets.right);
+            }
             var insets = getInsets();
             var view = getUI().getRootView(this);
-            view.setSize(width - insets.left - insets.right, Integer.MAX_VALUE);
+            view.setSize(Math.max(1, width - insets.left - insets.right), Integer.MAX_VALUE);
             int height = (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS));
             return new Dimension(width, height + insets.top + insets.bottom);
         }

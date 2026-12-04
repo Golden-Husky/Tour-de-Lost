@@ -31,7 +31,12 @@ public final class FogSurveyMission extends Mission {
 
     @Override
     public MapMarks mapMarks() {
-        return new MapMarks(checked, Set.of(), List.of());
+        Set<String> activeRoads = new LinkedHashSet<>();
+        for (int index = 1; index < cable.size(); index++) {
+            map.graph().roadEdgesBetween(cable.get(index - 1), cable.get(index)).stream().findFirst()
+                .ifPresent(edge -> activeRoads.add(edge.id()));
+        }
+        return new MapMarks(checked, activeRoads, List.of());
     }
 
     @Override

@@ -5,11 +5,7 @@ import java.awt.Color;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.geom.Path2D;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.Map;
-import javax.imageio.ImageIO;
 
 /** ฉากเทศกาลและภาพสถานที่ของด่าน L02 */
 final class JapanMapArt {
@@ -18,13 +14,13 @@ final class JapanMapArt {
 
     static CanalMapArt createBoard() {
         return new CanalMapArt(Map.of(
-            "S", landmark(157, 365, 0),
-            "A", landmark(485, 312, 1),
-            "B", landmark(881, 351, 2),
-            "C", landmark(218, 674, 3),
-            "D", landmark(541, 604, 4),
-            "T", landmark(894, 649, 5),
-            "E", landmark(600, 825, 6)
+            "S", Sprites.ATLAS.landmark(157, 365, 0),
+            "A", Sprites.ATLAS.landmark(485, 312, 1),
+            "B", Sprites.ATLAS.landmark(881, 351, 2),
+            "C", Sprites.ATLAS.landmark(218, 674, 3),
+            "D", Sprites.ATLAS.landmark(541, 604, 4),
+            "T", Sprites.ATLAS.landmark(894, 649, 5),
+            "E", Sprites.ATLAS.landmark(600, 825, 6)
         ), JapanMapArt::paintBackdrop);
     }
 
@@ -91,52 +87,7 @@ final class JapanMapArt {
         }
     }
 
-    private static CanalMapArt.Landmark landmark(int x, int y, int index) {
-        BufferedImage atlas = Sprites.ATLAS;
-        int tileWidth = atlas.getWidth() / 4;
-        int tileHeight = atlas.getHeight() / 2;
-        int sourceX = index % 4 * tileWidth;
-        int sourceY = index / 4 * tileHeight;
-        BufferedImage tile = atlas.getSubimage(sourceX, sourceY, tileWidth, tileHeight);
-        int left = tileWidth;
-        int top = tileHeight;
-        int right = 0;
-        int bottom = 0;
-        for (int row = 0; row < tileHeight; row++) {
-            for (int col = 0; col < tileWidth; col++) {
-                if ((tile.getRGB(col, row) >>> 24) >= 192) {
-                    left = Math.min(left, col);
-                    top = Math.min(top, row);
-                    right = Math.max(right, col);
-                    bottom = Math.max(bottom, row);
-                }
-            }
-        }
-        if (right < left || bottom < top) {
-            throw new IllegalStateException("Missing Japan landmark in atlas cell " + index);
-        }
-        BufferedImage icon = tile.getSubimage(left, top, right - left + 1, bottom - top + 1);
-        double scale = Math.min(186.0 / icon.getWidth(), 135.0 / icon.getHeight());
-        return new CanalMapArt.Landmark(x, y, -icon.getWidth() / 2, -icon.getHeight(), icon, scale);
-    }
-
-    private static final class Sprites {
-        private static final BufferedImage ATLAS = load();
-
-        private static BufferedImage load() {
-            var resource = JapanMapArt.class.getResource("/images/maps/l02-landmarks.png");
-            if (resource == null) {
-                throw new IllegalStateException("Missing Japan landmark sprites.");
-            }
-            try {
-                BufferedImage image = ImageIO.read(resource);
-                if (image == null || !image.getColorModel().hasAlpha()) {
-                    throw new IllegalStateException("Japan landmark sprites must be a transparent PNG.");
-                }
-                return image;
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
-        }
+        private static final class Sprites {
+        private static final LandmarkAtlas ATLAS = new LandmarkAtlas("/images/maps/l02-landmarks.png");
     }
 }
