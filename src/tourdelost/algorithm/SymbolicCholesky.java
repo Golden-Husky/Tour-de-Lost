@@ -3,7 +3,11 @@ package tourdelost.algorithm;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Collectors;
 import tourdelost.lesson.Lesson;
 import tourdelost.lesson.Lesson.Step;
 import tourdelost.world.Edge;
@@ -43,16 +47,24 @@ public final class SymbolicCholesky {
         int used = 0;
         for (String node : order) {
             Elimination change = eliminate(links, node);
-            links = change.remaining();
             used += change.fill().size();
             var ids = new LinkedHashSet<>(change.neighbors());
             ids.add(node);
             steps.add(new Step("ประมวลผล " + node, "เชื่อมเพื่อนบ้านที่ยังเหลือทุกคู่ก่อนนำเครื่องนี้ออก",
                 (change.fill().isEmpty() ? "ไม่เพิ่มคู่ใหม่" : "เพิ่ม " + describe(change.fill())) + " · สะสม " + used,
-                ids, Set.of()));
+                ids, change.fill().stream().map(Link::edgeId).collect(Collectors.toSet()),
+                Optional.of(diagram(graph, links, change.fill()))));
+            links = change.remaining();
         }
         return new Lesson(graph, "Cholesky (symbolic)", "การจำลองเชิงสัญลักษณ์ติดตามคู่ข้อมูลที่เกิดเพิ่ม (fill-in) "
             + "โดยไม่คำนวณค่าตัวเลขในเมทริกซ์", steps);
+    }
+
+    private static Graph diagram(Graph graph, Set<Link> currentLinks, List<Link> fill) {
+        var edges = new ArrayList<Edge>();
+        currentLinks.forEach(link -> edges.add(link.toEdge()));
+        fill.forEach(link -> edges.add(link.toEdge()));
+        return new Graph(graph.nodes(), edges);
     }
 
     public static String describe(List<Link> links) {
@@ -68,6 +80,15 @@ public final class SymbolicCholesky {
                 first = second;
                 second = swap;
             }
+        }
+
+        private String edgeId() {
+            return "data-" + (first + second).toLowerCase(Locale.ROOT);
+        }
+
+        private Edge toEdge() {
+            return new Edge(edgeId(), first, second, Edge.Direction.BIDIRECTIONAL,
+                Edge.Type.DATA_LINK, 1, OptionalInt.empty());
         }
 
         public boolean touches(String node) {
