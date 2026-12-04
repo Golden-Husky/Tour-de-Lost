@@ -165,8 +165,14 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
+        require(map.nodeCenter("T").x == map.nodeCenter("D").x
+                && map.nodeCenter("T").y < map.nodeCenter("D").y,
+            "The ambulance bay must be directly below the hospital");
         for (String id : List.of("A", "H")) {
             Point point = map.nodeCenter(id);
+            if (id.equals("A")) {
+                point.translate((point.x - map.nodeCenter("S").x) / 3, 0);
+            }
             Point onScreen = SwingUtilities.convertPoint(map, point, game);
             require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,
                 "Canal road node is covered by another UI element: " + id);
