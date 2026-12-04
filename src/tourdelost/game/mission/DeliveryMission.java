@@ -2,6 +2,7 @@ package tourdelost.game.mission;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import tourdelost.algorithm.RoadSearch;
 import tourdelost.lesson.Lesson;
 import tourdelost.world.WorldLevelMaps.LevelMap;
@@ -21,6 +22,11 @@ public final class DeliveryMission extends Mission {
     @Override
     public List<String> progress() {
         return List.of(inspected ? "ตรวจอุณหภูมิยาแล้ว" : "รอตรวจอุณหภูมิที่ H", "ส่งยาที่โรงพยาบาล T");
+    }
+
+    @Override
+    public MapMarks mapMarks() {
+        return inspected ? new MapMarks(Set.of("H"), Set.of(), List.of()) : MapMarks.NONE;
     }
 
     @Override

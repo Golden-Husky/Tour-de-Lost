@@ -2,6 +2,7 @@ package tourdelost.ui;
 
 import java.awt.CardLayout;
 import java.io.Serial;
+import java.util.List;
 import java.util.function.Predicate;
 import javax.swing.JPanel;
 import tourdelost.game.GameSession;
@@ -13,6 +14,7 @@ import tourdelost.ui.GameplayViewState.ActionItem;
 import tourdelost.ui.GameplayViewState.MissionItem;
 import tourdelost.ui.GameplayViewState.MissionStatus;
 import tourdelost.ui.GameplayViewState.ResourceItem;
+import tourdelost.world.MoveRecord;
 
 /** The same navigation and controls for the game window and headless Swing tests. */
 final class GameContent extends JPanel {
@@ -78,7 +80,7 @@ final class GameContent extends JPanel {
         if (gameplayPanel != null) {
             remove(gameplayPanel);
         }
-        gameplayPanel = new GameplayShellPanel(CityTheme.forLevel(level.id()), level.map().graph(),
+        gameplayPanel = new GameplayShellPanel(level.id(), CityTheme.forLevel(level.id()), level.map().graph(),
             gameplayState(), this::walk,
             this::perform, this::restart, this::openLesson, this::leaveGameplay);
         add(gameplayPanel, ScreenId.GAMEPLAY.name());
@@ -135,7 +137,9 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
-        gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks());
+        List<MoveRecord> travelHistory = level.id().equals("L01") ? session.travelHistory() : List.of();
+        gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),
+            travelHistory);
     }
 
     private GameplayViewState gameplayState() {

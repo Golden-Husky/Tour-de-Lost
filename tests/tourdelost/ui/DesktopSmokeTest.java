@@ -2,12 +2,16 @@ package tourdelost.ui;
 
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
+import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -131,13 +135,49 @@ public final class DesktopSmokeTest {
                 layout(game);
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
-            SwingUtilities.invokeAndWait(() -> click(game, "ย้อนกลับไปหน้าก่อนหน้า"));
+            if (id.equals("L01")) {
+                SwingUtilities.invokeAndWait(() -> {
+                    walkCanalRoute(game);
+                    snapshot(game, snapshots, "L01-route");
+                });
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                click(game, "ส่งคำสั่งเริ่มด่านใหม่");
+                require(descendants(visibleCard(game)).filter(MissionBriefing.class::isInstance)
+                    .noneMatch(Component::isVisible), "Restart reopened the story for " + id);
+                click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+            });
         }
         SwingUtilities.invokeAndWait(() -> {
             snapshot(game, snapshots, "level-select-end");
             revealMapCard(game, "L01");
             click(game, "กลับหน้าเริ่มเกม");
         });
+    }
+
+    private static void walkCanalRoute(GameContent game) {
+        GraphMapPanel map = descendants(visibleCard(game)).filter(GraphMapPanel.class::isInstance)
+            .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
+        BufferedImage image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            map.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        for (String id : List.of("A", "H")) {
+            Point point = map.nodeCenter(id);
+            Point onScreen = SwingUtilities.convertPoint(map, point, game);
+            require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,
+                "Canal road node is covered by another UI element: " + id);
+            map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+                0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+            map.finishCharacterAnimation();
+        }
+        require(descendants(visibleCard(game)).filter(javax.swing.JLabel.class::isInstance)
+            .map(javax.swing.JLabel.class::cast)
+            .anyMatch(label -> "เดินแล้ว S → A → H".equals(label.getText())),
+            "L01 footer did not record the completed route");
     }
 
     private static void snapshot(GameContent game, Path snapshots, String name) {
