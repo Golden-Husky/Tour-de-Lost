@@ -135,25 +135,30 @@ public final class GameFlowTest {
 
     private void checkReturnToPrevious() {
         start("L01");
+        expectHearts(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled before a completed step");
         move("A");
+        expectHearts(8);
         GraphMapPanel map = clickMap("H");
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled while moving");
         map.finishCharacterAnimation();
         press("ตรวจอุณหภูมิยา");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: H", "3 / 11");
+        expectHearts(3);
         require(button("ตรวจอุณหภูมิยา").isEnabled(), "Undo must restore inspection activity");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: A", "8 / 11");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: S", "11 / 11");
+        expectHearts(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo history should be empty");
         move("B"); move("C");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: B", "9 / 11", "เดินแล้ว S → B");
         press("ส่งคำสั่งเริ่มด่านใหม่");
         expect("11 / 11");
+        expectHearts(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Restart must clear undo history");
         move("A"); move("H"); press("ตรวจอุณหภูมิยา"); move("T"); press("ส่งยา");
         press("ย้อนขั้นก่อนหน้า");
@@ -167,6 +172,17 @@ public final class GameFlowTest {
         expect("ตำแหน่ง: T", "1 / 11");
         require(button("ส่งยา").isEnabled(), "Undo must recover a stranded attempt");
         System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
+    }
+
+    private void expectHearts(int remaining) {
+        expectHearts(remaining, 11);
+    }
+
+    private void expectHearts(int remaining, int capacity) {
+        PixelHearts hearts = components(current()).filter(PixelHearts.class::isInstance)
+            .map(PixelHearts.class::cast).findFirst().orElseThrow();
+        require(hearts.isVisible() && hearts.remaining() == remaining && hearts.capacity() == capacity,
+            "Heart gauge does not match remaining resource");
     }
 
     private void checkL01() {
@@ -222,12 +238,17 @@ public final class GameFlowTest {
 
     private void checkL02() {
         start("L02");
-        walk("A", "S", "C");
+        expectHearts(3, 3);
+        move("A");
+        expectHearts(2, 3);
+        walk("S", "C");
+        expectHearts(0, 3);
         expect("0 / 3", "ไม่สำเร็จ");
         noButton("เปิดบทเรียน");
         for (List<String> route : List.of(List.of("A", "B"), List.of("A", "D"), List.of("C", "D"))) {
             press("เริ่มใหม่");
             expect("3 / 3");
+            expectHearts(3, 3);
             walk(route.get(0), route.get(1), "T");
             expect("0 / 3");
             press("ส่งอาหาร");

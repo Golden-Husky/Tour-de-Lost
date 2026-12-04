@@ -60,6 +60,7 @@ final class CanalGameplayHud extends JPanel {
     private final Card routeChip = new Card(TEAL);
     private final JLabel level = label("", 15);
     private final JLabel levelName = label("", 27);
+    private final PixelHearts resourceHearts = new PixelHearts();
 
     private final JPanel resourceRows = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
     private final JLabel heading = label("ภารกิจ", 25);
@@ -97,6 +98,7 @@ final class CanalGameplayHud extends JPanel {
         energyCard.setBorder(BorderFactory.createEmptyBorder(8, 8, 10, 8));
         resourceRows.setOpaque(false);
         energyCard.add(resourceRows, BorderLayout.CENTER);
+        energyCard.add(resourceHearts, BorderLayout.SOUTH);
 
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
@@ -217,6 +219,9 @@ final class CanalGameplayHud extends JPanel {
             resourceRows.add(centered(resource.label() + " " + resource.displayValue(), 17));
         }
         if (state.resources().isEmpty()) resourceRows.add(centered("เดินได้อิสระ", 17));
+        state.resources().stream().findFirst().ifPresentOrElse(
+            resource -> resourceHearts.setResource(resource.label(), resource.displayValue()),
+            () -> resourceHearts.setVisible(false));
         position.setText("ตำแหน่ง: " + state.currentNodeId());
         firstStep.setFill(inspected ? DONE : GOLD);
         secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
@@ -380,7 +385,9 @@ final class CanalGameplayHud extends JPanel {
         int right = width - pad;
         int backWidth = 132;
         int energyWidth = Math.max(190, width / 6);
-        int headerHeight = Math.max(76, height / 9);
+        resourceHearts.setAvailableWidth(energyWidth - 16);
+        int heartHeight = resourceHearts.isVisible() ? resourceHearts.getPreferredSize().height : 0;
+        int headerHeight = Math.max(Math.max(76, height / 9), heartHeight + 48);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
         int titleSize = 27;
