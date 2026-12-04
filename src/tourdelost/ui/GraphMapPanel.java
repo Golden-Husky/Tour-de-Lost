@@ -54,7 +54,7 @@ final class GraphMapPanel extends JPanel {
     private static final int CHARACTER_HEIGHT = 132;
 
     private transient Graph graph;
-    private transient Color mapPaper = CityTheme.MENU.map();
+    private transient CityTheme theme = CityTheme.MENU;
     private final transient Collection<Node> layoutNodes;
     private transient Map<String, String> places = Map.of();
     private final transient Consumer<String> nodeSelectedAction;
@@ -118,7 +118,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     void useTheme(CityTheme theme) {
-        mapPaper = theme.map();
+        this.theme = theme;
     }
 
     static GraphMapPanel createPreviewMap(Graph graph, String nodeId, Consumer<String> onClick) {
@@ -342,7 +342,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintMapBackground(Graphics2D graphics) {
-        graphics.setColor(mapPaper);
+        graphics.setColor(theme.map());
         graphics.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 34, 34);
         graphics.setColor(new Color(11, 40, 67, 175));
         graphics.setStroke(new BasicStroke(3.0f));
@@ -357,6 +357,8 @@ final class GraphMapPanel extends JPanel {
         for (int y = gridSpacing; y < getHeight(); y += gridSpacing) {
             graphics.drawLine(0, y, getWidth(), y);
         }
+        double scale = getHeight() < 330 ? 0.72 : 0.92;
+        CityLandmarks.paint(graphics, theme, 16, getHeight() - (int) (94 * scale), scale);
     }
 
     private static int mapTopPadding(int height) {
