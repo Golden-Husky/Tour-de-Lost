@@ -626,36 +626,30 @@ public final class GameFlowTest {
         return map;
     }
 
-    private void wins(String algorithm) {
-        wins(algorithm, List.of());
-    }
-
     private void wins(String algorithm, List<ExpectedStep> expectedSteps) {
         expect("สำเร็จ");
         int musicRequests = music.size();
         press("เปิดบทเรียน");
-        expect(algorithm, "ขั้น 1 / ");
-        int step = 0;
-        while (true) {
-            GraphMapPanel map = paintMap();
-            if (!expectedSteps.isEmpty()) {
-                require(step < expectedSteps.size(), algorithm + " has an unexpected step " + (step + 1));
-                checkLessonStep(expectedSteps.get(step), map, step + 1);
+        expect(algorithm);
+        int total = expectedSteps.size();
+        require(total >= 2, "Missing worked steps for " + algorithm);
+        require(!button("ขั้นก่อนหน้า").isEnabled(), "The first step must not have a predecessor");
+        for (int index = 0; index < total; index++) {
+            int step = index + 1;
+            expect("ขั้น " + step + " / " + total);
+            checkLessonStep(expectedSteps.get(index), paintMap(), step);
+            boolean hasNext = step < total;
+            require(button("ขั้นถัดไป").isEnabled() == hasNext, algorithm + " next button at step " + step);
+            if (hasNext) {
+                press("ขั้นถัดไป");
             }
-            if (!button("ขั้นถัดไป").isEnabled()) {
-                break;
-            }
-            press("ขั้นถัดไป");
-            step++;
-            expect("ขั้น " + (step + 1) + " / ");
         }
-        require(step > 0 && (expectedSteps.isEmpty() || step + 1 == expectedSteps.size()),
-            algorithm + " ended after " + (step + 1) + " steps");
+        press("ขั้นก่อนหน้า");
+        expect("ขั้น " + (total - 1) + " / " + total);
+        checkLessonStep(expectedSteps.get(total - 2), paintMap(), total - 1);
         press("เริ่มสาธิตใหม่");
-        expect("ขั้น 1 / ");
-        if (!expectedSteps.isEmpty()) {
-            checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
-        }
+        expect("ขั้น 1 / " + total);
+        checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         press("ย้อนกลับ");
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
