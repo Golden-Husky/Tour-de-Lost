@@ -10,6 +10,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.io.Serial;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -24,9 +25,9 @@ import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import tourdelost.game.mission.Mission.MapMarks;
+import tourdelost.world.Graph;
 
 import static tourdelost.game.GameSession.START_ACTION_ID;
-import tourdelost.world.Graph;
 
 /** โครง HUD ที่รับข้อมูลมาแสดงโดยไม่เปลี่ยนสถานะหรือกติกาเกม */
 final class GameplayShellPanel extends ScreenBackgroundPanel {
@@ -376,7 +377,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         private static final long serialVersionUID = 1L;
 
         private SidebarText(String text) {
-            super(text);
+            setLocale(Locale.forLanguageTag("th-TH"));
+            setText(text);
             setEditable(false);
             setFocusable(false);
             setOpaque(false);
