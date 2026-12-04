@@ -22,6 +22,7 @@ final class GameContent extends JPanel {
     private static final long serialVersionUID = 1L;
     private final CardLayout screens = new CardLayout();
     private final GamePanel titlePanel;
+    private final HowToPlayPanel howToPlayPanel;
     private final transient AudioPlayback audio;
     private GameplayShellPanel gameplayPanel;
     private LessonShellPanel lessonPanel;
@@ -41,7 +42,8 @@ final class GameContent extends JPanel {
         titlePanel = new GamePanel(this::handleMenuAction);
         add(titlePanel, ScreenId.TITLE.name());
         add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
-        add(new HowToPlayPanel(this::showTitle), ScreenId.HOW_TO_PLAY.name());
+        howToPlayPanel = new HowToPlayPanel(this::showTitle);
+        add(howToPlayPanel, ScreenId.HOW_TO_PLAY.name());
         add(new SettingsPanel(settings, audio::update, saveSettings,
             () -> audio.play(AudioPlayback.Cue.ACTION), this::showTitle),
             ScreenId.SETTINGS.name());
@@ -64,7 +66,10 @@ final class GameContent extends JPanel {
                 }
             }
             case SELECT_LEVEL -> showScreen(ScreenId.LEVEL_SELECT);
-            case HOW_TO_PLAY -> showScreen(ScreenId.HOW_TO_PLAY);
+            case HOW_TO_PLAY -> {
+                showScreen(ScreenId.HOW_TO_PLAY);
+                howToPlayPanel.scrollToTop();
+            }
             case SETTINGS -> showScreen(ScreenId.SETTINGS);
         }
     }
