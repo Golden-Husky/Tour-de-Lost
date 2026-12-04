@@ -98,6 +98,15 @@ final class LessonExpectations {
             step(graph, "A → B → D → C → E → F → G", "ABCDEFG"));
     }
 
+    static List<ExpectedStep> cycleTrace() {
+        var graph = levelMap("L10").graph();
+        return List.of(
+            marked(graph, "A → B", "AB", "dependency-", "ab"),
+            marked(graph, "A → B → E", "ABE", "dependency-", "ab be"),
+            marked(graph, "A → B → E → D", "ABED", "dependency-", "ab be ed"),
+            marked(graph, "A → B → E → D → A", "ABED", "dependency-", "ab be ed da"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {

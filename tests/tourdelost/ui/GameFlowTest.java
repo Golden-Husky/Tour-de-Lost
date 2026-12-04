@@ -318,7 +318,7 @@ public final class GameFlowTest {
         press("เริ่มบันทึกวงที่ B");
         walk("E", "F", "C", "B");
         press("ส่งหลักฐานวง");
-        wins("Acyclic Checker");
+        wins("Acyclic Checker", LessonExpectations.cycleTrace());
         press("เริ่มใหม่");
         expect("ตำแหน่ง: G", "เลือกจุดเริ่มบันทึกได้เอง");
     }
