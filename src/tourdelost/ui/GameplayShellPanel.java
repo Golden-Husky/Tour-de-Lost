@@ -22,6 +22,7 @@ import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
 
 /** โครง HUD ที่รับข้อมูลมาแสดงโดยไม่เปลี่ยนสถานะหรือกติกาเกม */
@@ -97,16 +98,17 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
         add(statusLabel, BorderLayout.SOUTH);
 
-        updateView(graph, initialState, Map.of());
+        updateView(graph, initialState, Map.of(), MapMarks.NONE);
     }
 
-    void updateView(Graph graph, GameplayViewState state, Map<String, String> places) {
+    void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks) {
         Objects.requireNonNull(state, "state");
         titleLabel.setText(state.levelTitle());
         currentNodeLabel.setText("ตำแหน่ง: " + state.currentNodeId());
         objectiveArea.setText(state.objective());
         objectiveArea.setCaretPosition(0);
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
+        graphMapPanel.updateMissionMarks(marks);
         lessonButton.setVisible(state.lessonAvailable());
         populateResources(state.resources());
         populateMissions(state.missions());
@@ -154,6 +156,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private JPanel createMapColumn() {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 4));
         controls.setOpaque(false);
+        UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
+        restartButton.addActionListener(event -> restartAction.run());
+        controls.add(restartButton);
         controls.add(lessonButton);
 
         JPanel mapColumn = new JPanel(new BorderLayout(0, 8));
@@ -177,19 +182,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(resourceListPanel);
         sidebar.add(Box.createVerticalStrut(18));
-        sidebar.add(createSectionTitle("ภารกิจ"));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(missionListPanel);
-        sidebar.add(Box.createVerticalStrut(18));
         sidebar.add(createSectionTitle("กิจกรรม"));
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(actionListPanel);
         sidebar.add(Box.createVerticalStrut(16));
-
-        UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
-        restartButton.setAlignmentX(CENTER_ALIGNMENT);
-        restartButton.addActionListener(event -> restartAction.run());
-        sidebar.add(restartButton);
+        sidebar.add(createSectionTitle("ความคืบหน้า"));
+        sidebar.add(Box.createVerticalStrut(8));
+        sidebar.add(missionListPanel);
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
         scrollPane.setPreferredSize(new Dimension(310, 480));

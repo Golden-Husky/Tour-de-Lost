@@ -2,8 +2,10 @@ package tourdelost.game.mission;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import tourdelost.lesson.Lesson;
+import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
 import tourdelost.world.WorldLevelMaps.LevelMap;
@@ -18,6 +20,10 @@ public abstract class Mission {
 
     public Graph visibleGraph() {
         return map.graph();
+    }
+
+    public MapMarks mapMarks() {
+        return MapMarks.NONE;
     }
 
     public Optional<TravelBudget> travelBudget() {
@@ -45,6 +51,16 @@ public abstract class Mission {
     public abstract List<Action> actions(String node);
 
     public abstract Lesson lesson();
+
+    public record MapMarks(Set<String> nodes, Set<String> edges, List<Edge> candidates) {
+        public static final MapMarks NONE = new MapMarks(Set.of(), Set.of(), List.of());
+
+        public MapMarks {
+            nodes = Set.copyOf(nodes);
+            edges = Set.copyOf(edges);
+            candidates = List.copyOf(candidates);
+        }
+    }
 
     public record Resource(String label, String value) { }
 

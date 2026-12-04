@@ -22,6 +22,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Collection;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +32,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.Node;
@@ -61,8 +63,9 @@ final class GraphMapPanel extends JPanel {
     private String characterNodeId;
     private String hoveredNodeId;
     private String selectedNodeId;
-    private transient Set<String> lessonNodeIds = Set.of();
-    private transient Set<String> lessonEdgeIds = Set.of();
+    private transient Set<String> markedNodeIds = Set.of();
+    private transient Set<String> markedEdgeIds = Set.of();
+    private transient List<Edge> candidateRoads = List.of();
     private transient CharacterMotion characterMotion;
     private transient Runnable characterCompletion;
 
@@ -135,8 +138,15 @@ final class GraphMapPanel extends JPanel {
                 throw new IllegalArgumentException("Unknown edge: " + edgeId);
             }
         }
-        lessonNodeIds = copiedNodeIds;
-        lessonEdgeIds = copiedEdgeIds;
+        markedNodeIds = copiedNodeIds;
+        markedEdgeIds = copiedEdgeIds;
+        repaint();
+    }
+
+    void updateMissionMarks(MapMarks marks) {
+        markedNodeIds = marks.nodes();
+        markedEdgeIds = marks.edges();
+        candidateRoads = marks.candidates();
         repaint();
     }
 
@@ -300,6 +310,7 @@ final class GraphMapPanel extends JPanel {
                 mapBottomPadding(getHeight())
             );
             updateNodeCenters(projection);
+            paintCandidateRoads(copy);
             paintEdges(copy);
             paintNodes(copy);
             if (displayMode == DisplayMode.GAMEPLAY) {
@@ -350,12 +361,22 @@ final class GraphMapPanel extends JPanel {
         }
     }
 
+    private void paintCandidateRoads(Graphics2D graphics) {
+        graphics.setColor(new Color(141, 79, 137));
+        graphics.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+            10.0f, new float[] {7.0f, 10.0f}, 0.0f));
+        for (Edge road : candidateRoads) {
+            graphics.draw(new Line2D.Double(requireNodeCenter(road.fromNodeId()),
+                requireNodeCenter(road.toNodeId())));
+        }
+    }
+
     private void paintEdges(Graphics2D graphics) {
         graphics.setFont(edgeFont);
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
-            if (lessonEdgeIds.contains(edge.id())) {
+            if (markedEdgeIds.contains(edge.id())) {
                 graphics.setColor(new Color(255, 151, 64, 185));
                 graphics.setStroke(new BasicStroke(
                     12.0f,
@@ -487,7 +508,7 @@ final class GraphMapPanel extends JPanel {
             && node.id().equals(currentNodeId);
         boolean hovered = node.id().equals(hoveredNodeId);
         boolean selected = node.id().equals(selectedNodeId);
-        boolean lessonHighlighted = lessonNodeIds.contains(node.id());
+        boolean lessonHighlighted = markedNodeIds.contains(node.id());
         double radius = hovered ? NODE_RADIUS + 3.0 : NODE_RADIUS;
         Ellipse2D circle = new Ellipse2D.Double(
             center.x - radius,

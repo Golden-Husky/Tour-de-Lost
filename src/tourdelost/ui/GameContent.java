@@ -106,7 +106,7 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
-        gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places());
+        gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks());
     }
 
     private GameplayViewState gameplayState() {

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import tourdelost.game.mission.Mission;
 import tourdelost.game.mission.Mission.Action;
+import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.game.mission.Mission.Resource;
 import tourdelost.game.mission.MissionResult;
 import tourdelost.lesson.Lesson;
@@ -135,6 +136,10 @@ public final class GameSession {
 
     public Graph visibleGraph() {
         return mission.visibleGraph();
+    }
+
+    public MapMarks mapMarks() {
+        return mission.mapMarks();
     }
 
     public MissionResult.Status status() {
