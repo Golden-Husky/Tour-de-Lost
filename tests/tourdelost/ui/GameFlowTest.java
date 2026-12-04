@@ -561,7 +561,7 @@ public final class GameFlowTest {
         require(!story.isBlank(), "Missing story for " + id);
         require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
             "Wrong story for " + id);
-        require(button("เริ่มภารกิจ").isEnabled(), "Mission cannot start from " + id);
+        require(button("ข้ามแอนิเมชัน").isEnabled(), "Briefing cannot be skipped for " + id);
         noButton("เปิดบทเรียน");
     }
 
@@ -677,6 +677,9 @@ public final class GameFlowTest {
     }
 
     private void press(String name) {
+        if ("เริ่มภารกิจ".equals(name) && buttons(name).findAny().isEmpty()) {
+            press("ข้ามแอนิเมชัน");
+        }
         AbstractButton button = button(name);
         require(button.isEnabled(), "Disabled button: " + name);
         button.doClick(0);

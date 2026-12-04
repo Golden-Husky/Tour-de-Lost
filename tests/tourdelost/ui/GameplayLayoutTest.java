@@ -14,11 +14,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.StyleConstants;
 import tourdelost.game.Levels;
 
 /** Checks the production Swing screen without depending on a desktop window. */
@@ -96,6 +98,32 @@ public final class GameplayLayoutTest {
         var map = descendants(card).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
         var start = button(game, "เริ่มภารกิจ");
+        var briefing = descendants(card).filter(JTextPane.class::isInstance)
+            .map(JTextPane.class::cast)
+            .filter(pane -> "รายละเอียดภารกิจ".equals(pane.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        require(!start.isVisible(), "Start appeared before the briefing finished: " + id);
+        click(game, "ข้ามแอนิเมชัน");
+        layout(game);
+        String copy;
+        try {
+            copy = briefing.getText(0, briefing.getDocument().getLength());
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Cannot read briefing: " + id, failure);
+        }
+        require(copy.startsWith(level.title() + "\n" + level.name() + "\n")
+                && copy.indexOf(level.story()) >= 0 && copy.indexOf(level.objective()) > copy.indexOf(level.story()),
+            "Briefing did not show the map, mission, story and objective in order: " + id);
+        var document = briefing.getStyledDocument();
+        var titleStyle = document.getCharacterElement(copy.indexOf(level.name())).getAttributes();
+        var headingStyle = document.getCharacterElement(copy.indexOf("เป้าหมาย")).getAttributes();
+        var bodyStyle = document.getCharacterElement(copy.indexOf(level.objective())).getAttributes();
+        require(StyleConstants.isBold(titleStyle) && StyleConstants.isBold(headingStyle)
+                && !StyleConstants.isBold(bodyStyle)
+                && StyleConstants.getFontSize(titleStyle) > StyleConstants.getFontSize(bodyStyle),
+            "Briefing text hierarchy missing: " + id);
+        require(button(game, "ข้ามแอนิเมชัน").isVisible(),
+            "Skip disappeared after the briefing finished: " + id);
         require(start.getVisibleRect().equals(new Rectangle(start.getSize())),
             "Start button is clipped at " + game.getSize() + " in " + id);
     }

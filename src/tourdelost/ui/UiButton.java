@@ -49,6 +49,13 @@ final class UiButton extends GameButton {
         );
     }
 
+    static UiButton success(String text, String accessibleName) {
+        return new UiButton(text, accessibleName, new ButtonPalette(
+            new Color(28, 102, 78), new Color(34, 121, 92), new Color(19, 77, 58),
+            Color.WHITE, Color.WHITE
+        ));
+    }
+
     static UiButton secondary(String text, String accessibleName) {
         return new UiButton(
             text,
