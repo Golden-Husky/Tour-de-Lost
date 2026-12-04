@@ -1,5 +1,6 @@
 package tourdelost.ui;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -44,7 +45,8 @@ final class UiButton extends GameButton {
                 new Color(255, 221, 91),
                 new Color(232, 170, 20),
                 new Color(11, 40, 67),
-                new Color(11, 40, 67)
+                new Color(11, 40, 67),
+                1.0f
             )
         );
     }
@@ -52,20 +54,29 @@ final class UiButton extends GameButton {
     static UiButton success(String text, String accessibleName) {
         return new UiButton(text, accessibleName, new ButtonPalette(
             new Color(28, 102, 78), new Color(34, 121, 92), new Color(19, 77, 58),
-            Color.WHITE, Color.WHITE
+            Color.WHITE, Color.WHITE, 1.0f
         ));
     }
 
     static UiButton secondary(String text, String accessibleName) {
+        return creamButton(text, accessibleName, new Color(219, 205, 179), 1.0f);
+    }
+
+    static UiButton outlinedSecondary(String text, String accessibleName, Color outline) {
+        return creamButton(text, accessibleName, outline, 3.0f);
+    }
+
+    private static UiButton creamButton(String text, String accessibleName, Color outline, float borderWidth) {
         return new UiButton(
             text,
             accessibleName,
             new ButtonPalette(
                 new Color(255, 248, 231),
                 Color.WHITE,
-                new Color(219, 205, 179),
+                outline,
                 new Color(11, 40, 67),
-                new Color(11, 40, 67)
+                new Color(11, 40, 67),
+                borderWidth
             )
         );
     }
@@ -99,7 +110,10 @@ final class UiButton extends GameButton {
             copy.fillRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
                 ARC_SIZE, ARC_SIZE);
             copy.setColor(palette.border());
-            copy.drawRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
+            copy.setStroke(new BasicStroke(palette.borderWidth()));
+            int borderInset = Math.round(palette.borderWidth() / 2.0f);
+            copy.drawRoundRect(borderInset, borderInset + pressOffset,
+                getWidth() - 1 - 2 * borderInset, getHeight() - 5 - 2 * borderInset,
                 ARC_SIZE, ARC_SIZE);
             paintText(copy, pressOffset);
         } finally {
@@ -145,7 +159,8 @@ final class UiButton extends GameButton {
         Color hover,
         Color border,
         Color text,
-        Color disabledText
+        Color disabledText,
+        float borderWidth
     ) {
         ButtonPalette {
             Objects.requireNonNull(fill, "fill");

@@ -39,6 +39,7 @@ import tourdelost.game.mission.Mission.EdgeNote;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
+import tourdelost.world.MoveRecord;
 import tourdelost.world.Node;
 
 /** วาดกราฟแบบอ่านอย่างเดียวและส่งรหัสโหนดเมื่อผู้ใช้คลิก */
@@ -73,6 +74,9 @@ final class GraphMapPanel extends JPanel {
     private transient Set<String> markedEdgeIds = Set.of();
     private transient List<Edge> candidateRoads = List.of();
     private transient Map<String, EdgeNote> edgeNotes = Map.of();
+    private transient CanalMapArt canalArt;
+    private transient List<Point2D.Double> canalFootAnchors = List.of();
+    private transient List<MoveRecord> travelHistory = List.of();
     private transient CharacterMotion characterMotion;
     private transient Runnable characterCompletion;
 
@@ -119,6 +123,24 @@ final class GraphMapPanel extends JPanel {
 
     void useTheme(CityTheme theme) {
         this.theme = theme;
+    }
+
+    void useCanalBoard(CanalMapArt art) {
+        canalArt = Objects.requireNonNull(art, "art");
+        if (canalFootAnchors.isEmpty()) {
+            canalFootAnchors = playerSprites.frames().stream().map(GraphMapPanel::findFootAnchor).toList();
+        }
+        nodeCenters.clear();
+    }
+
+    void useStandardBoard() {
+        canalArt = null;
+        nodeCenters.clear();
+    }
+
+    void showTravelHistory(List<MoveRecord> moves) {
+        travelHistory = List.copyOf(moves);
+        repaint();
     }
 
     static GraphMapPanel createPreviewMap(Graph graph, String nodeId, Consumer<String> onClick) {
@@ -289,7 +311,7 @@ final class GraphMapPanel extends JPanel {
             return;
         }
         hoveredNodeId = nodeId;
-        setToolTipText(nodeId == null ? null : places.get(nodeId));
+        setToolTipText(nodeId == null || canalArt != null ? null : places.get(nodeId));
         setCursor(nodeId == null
             ? Cursor.getDefaultCursor()
             : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -304,6 +326,9 @@ final class GraphMapPanel extends JPanel {
     }
 
     private Optional<String> findNodeAt(Point point) {
+        if (canalArt != null) {
+            return canalArt.findNodeAt(point, getWidth(), getHeight());
+        }
         return nodeCenters.entrySet().stream()
             .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
             .min(Comparator.comparingDouble(entry -> entry.getValue().distanceSq(point)))
@@ -318,6 +343,10 @@ final class GraphMapPanel extends JPanel {
                 RenderingHints.VALUE_ANTIALIAS_ON);
             copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            if (canalArt != null) {
+                paintCanalBoard(copy);
+                return;
+            }
             paintMapBackground(copy);
             MapProjection projection = MapProjection.create(
                 layoutNodes,
@@ -332,7 +361,7 @@ final class GraphMapPanel extends JPanel {
             paintEdges(copy);
             paintNodes(copy);
             if (displayMode == DisplayMode.GAMEPLAY) {
-                paintCharacter(copy, projection);
+                paintCharacter(copy);
                 paintLegend(copy);
             } else if (displayMode == DisplayMode.PREVIEW) {
                 // Leave the node ID and the connections above the player visible for inspection.
@@ -344,6 +373,20 @@ final class GraphMapPanel extends JPanel {
         } finally {
             copy.dispose();
         }
+    }
+
+    private void paintCanalBoard(Graphics2D graphics) {
+        nodeCenters.clear();
+        graph.nodes().forEach(node ->
+            nodeCenters.put(node.id(), canalArt.center(node.id(), getWidth(), getHeight())));
+        Graphics2D artwork = (Graphics2D) graphics.create();
+        try {
+            artwork.scale(getWidth() / (double) CanalMapArt.MAP_WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
+            CanalMapArt.paintBoard(artwork, graph, currentNodeId, hoveredNodeId, travelHistory);
+        } finally {
+            artwork.dispose();
+        }
+        paintCharacter(graphics);
     }
 
     private void paintMapBackground(Graphics2D graphics) {
@@ -605,26 +648,21 @@ final class GraphMapPanel extends JPanel {
         return new Color(255, 250, 237);
     }
 
-    private void paintCharacter(Graphics2D graphics, MapProjection projection) {
+    private void paintCharacter(Graphics2D graphics) {
         CharacterMotion motion = characterMotion;
         Point2D.Double position;
         CharacterPose pose;
         double bounce = 0.0;
         if (motion == null) {
-            Node node = graph.findNode(characterNodeId).orElseThrow();
-            Point2D.Double center = projection.project(node);
-            position = new Point2D.Double(center.x - 28, center.y);
+            Point2D.Double center = requireNodeCenter(characterNodeId);
+            position = canalArt == null ? new Point2D.Double(center.x - 28, center.y) : center;
             pose = new CharacterPose(0, false);
         } else {
             long now = System.nanoTime();
             double progress = motion.progress(now);
             double easedProgress = smootherStep(progress);
-            Point2D.Double from = projection.project(
-                graph.findNode(motion.fromNodeId()).orElseThrow()
-            );
-            Point2D.Double to = projection.project(
-                graph.findNode(motion.toNodeId()).orElseThrow()
-            );
+            Point2D.Double from = requireNodeCenter(motion.fromNodeId());
+            Point2D.Double to = requireNodeCenter(motion.toNodeId());
             double y = interpolate(from.y, to.y, easedProgress);
             if (roadShape(from, to) instanceof QuadCurve2D curve) {
                 y += 2.0 * easedProgress * (1.0 - easedProgress) * (curve.getCtrlY() - from.y);
@@ -633,8 +671,61 @@ final class GraphMapPanel extends JPanel {
             bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
             pose = walkingPose(from, to, motion.elapsedNanos(now));
         }
-        paintCharacterShadow(graphics, position);
-        paintCharacterSprite(graphics, position, pose, bounce);
+        if (canalArt == null) {
+            paintCharacterShadow(graphics, position);
+            paintCharacterSprite(graphics, position, pose, bounce);
+        } else {
+            paintCanalCharacter(graphics, position, pose);
+        }
+    }
+
+    private void paintCanalCharacter(Graphics2D graphics, Point2D.Double position, CharacterPose pose) {
+        BufferedImage image = playerSprites.frame(pose.frameIndex());
+        Point2D.Double anchor = canalFootAnchors.get(pose.frameIndex());
+        double scale = Math.min(getWidth() / 1000.0, getHeight() / 820.0);
+        graphics.setColor(new Color(11, 40, 67, 68));
+        graphics.fill(new Ellipse2D.Double(position.x - 22.0 * scale, position.y - 2.0 * scale,
+            44.0 * scale, 9.0 * scale));
+        double horizontalScale = CHARACTER_WIDTH * scale / image.getWidth();
+        double verticalScale = CHARACTER_HEIGHT * scale / image.getHeight();
+        AffineTransform transform = AffineTransform.getTranslateInstance(position.x, position.y);
+        transform.scale(pose.flippedHorizontally() ? -horizontalScale : horizontalScale, verticalScale);
+        transform.translate(-anchor.x, -anchor.y);
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.drawImage(image, transform, null);
+    }
+
+    private static Point2D.Double findFootAnchor(BufferedImage frame) {
+        // ใช้ช่วงพื้นรองเท้าที่ทึบแทนขอบล่างของภาพซึ่งมีพื้นที่โปร่งใส
+        int width = frame.getWidth();
+        int height = frame.getHeight();
+        int[] pixels = frame.getRGB(0, 0, width, height, null, 0, width);
+        int bottom = -1;
+        for (int y = height - 1; y >= 0 && bottom < 0; y--) {
+            int opaque = 0;
+            for (int x = 0; x < width; x++) {
+                if ((pixels[y * width + x] >>> 24) >= 128) {
+                    opaque++;
+                }
+            }
+            if (opaque >= 6) {
+                bottom = y;
+            }
+        }
+        if (bottom < 0) {
+            throw new IllegalStateException("ไม่พบจุดวางเท้าในภาพตัวละคร");
+        }
+        int left = width;
+        int right = 0;
+        for (int y = Math.max(0, bottom - 20); y <= bottom; y++) {
+            for (int x = 0; x < width; x++) {
+                if ((pixels[y * width + x] >>> 24) >= 128) {
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+        }
+        return new Point2D.Double((left + right) / 2.0, bottom + 1.0);
     }
 
     private static CharacterPose walkingPose(

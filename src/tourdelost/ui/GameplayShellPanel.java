@@ -29,6 +29,7 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
+import tourdelost.world.MoveRecord;
 
 import static tourdelost.game.GameSession.START_ACTION_ID;
 
@@ -60,8 +61,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
     private final MissionBriefing briefing;
+    private final JPanel standardHud;
+    private final JPanel standardMapColumn;
+    private final CanalGameplayHud canalHud;
 
     GameplayShellPanel(
+        String levelId,
         CityTheme theme,
         Graph graph,
         GameplayViewState initialState,
@@ -87,16 +92,16 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
         add(briefing);
 
-        JPanel hud = new JPanel(new BorderLayout(16, 16));
-        hud.setOpaque(false);
-        hud.setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
-        hud.setAlignmentX(CENTER_ALIGNMENT);
-        hud.setAlignmentY(CENTER_ALIGNMENT);
-        add(hud);
+        standardHud = new JPanel(new BorderLayout(16, 16));
+        standardHud.setOpaque(false);
+        standardHud.setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
+        standardHud.setAlignmentX(CENTER_ALIGNMENT);
+        standardHud.setAlignmentY(CENTER_ALIGNMENT);
+        add(standardHud);
 
         titleLabel = createTitleLabel();
         currentNodeLabel = createCurrentNodeLabel();
-        hud.add(createHeader(backAction), BorderLayout.NORTH);
+        standardHud.add(createHeader(backAction), BorderLayout.NORTH);
 
         graphMapPanel = new GraphMapPanel(
             graph,
@@ -104,6 +109,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
+        canalHud = levelId.equals("L01")
+            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, lessonAction, backAction)
+            : null;
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
 
@@ -130,10 +138,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
-        content.add(createMapColumn(), BorderLayout.CENTER);
+        standardMapColumn = createMapColumn();
+        content.add(standardMapColumn, BorderLayout.CENTER);
         hudSidebar = createHudSidebar();
         content.add(hudSidebar, BorderLayout.EAST);
-        hud.add(content, BorderLayout.CENTER);
+        standardHud.add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
         statusLabel.setOpaque(true);
@@ -141,9 +150,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setForeground(Color.WHITE);
         statusLabel.setFont(UiFonts.create(Font.BOLD, 15));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
-        hud.add(statusLabel, BorderLayout.SOUTH);
+        standardHud.add(statusLabel, BorderLayout.SOUTH);
 
-        updateView(graph, initialState, Map.of(), MapMarks.NONE);
+        updateView(graph, initialState, Map.of(), MapMarks.NONE, List.of());
     }
 
     @Override
@@ -151,7 +160,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return false;
     }
 
-    void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks) {
+    void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks,
+                    List<MoveRecord> travelHistory) {
         Objects.requireNonNull(state, "state");
         boolean sidebarAtTop = hudSidebar.getVerticalScrollBar().getValue()
             == hudSidebar.getVerticalScrollBar().getMinimum();
@@ -168,11 +178,38 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         populateResources(state.resources());
         populateMissions(state.missions());
         updateActions(state);
+        updateCanalHud(state, marks, travelHistory);
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
         if (sidebarAtTop) {
             javax.swing.SwingUtilities.invokeLater(this::resetSidebarScroll);
         }
+    }
+
+    private void updateCanalHud(GameplayViewState state, MapMarks marks, List<MoveRecord> travelHistory) {
+        if (canalHud == null) {
+            return;
+        }
+        if (briefing.isVisible()) {
+            if (canalHud.getParent() == this) {
+                remove(canalHud);
+                graphMapPanel.useStandardBoard();
+                standardMapColumn.add(graphMapPanel, BorderLayout.CENTER);
+                add(standardHud);
+                revalidate();
+                repaint();
+            }
+            return;
+        }
+        if (canalHud.getParent() != this) {
+            remove(standardHud);
+            canalHud.attachMap();
+            add(canalHud);
+            graphMapPanel.requestFocusInWindow();
+            revalidate();
+            repaint();
+        }
+        canalHud.update(state, marks.nodes(), travelHistory);
     }
 
     void deactivate() {
@@ -432,8 +469,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void animateMove(String from, String to, Runnable completion) {
-        populateActions(List.of());
-        statusLabel.setText("กำลังเดินไป " + to);
+        if (canalHud != null && canalHud.getParent() == this) {
+            canalHud.beginWalk(to);
+        } else {
+            populateActions(List.of());
+            statusLabel.setText("กำลังเดินไป " + to);
+        }
         graphMapPanel.animateCharacter(from, to, completion);
     }
 

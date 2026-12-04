@@ -12,6 +12,7 @@ import tourdelost.game.mission.MissionResult;
 import tourdelost.lesson.Lesson;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
+import tourdelost.world.MoveRecord;
 import tourdelost.world.Player;
 
 /** Commands for a single attempt, called on the Swing event dispatch thread. */
@@ -28,16 +29,26 @@ public final class GameSession {
 
     public GameSession(Level level) {
         this.level = level;
-        restart();
+        resetAttempt();
+        result = MissionResult.active("อ่านโจทย์และดูแผนที่ แล้วกดเริ่มภารกิจ");
     }
 
     public void restart() {
+        resetAttempt();
+        result = startAttempt();
+        checkStranded();
+    }
+
+    private void resetAttempt() {
         pending = null;
         mission = level.mission().apply(level.map());
         player = new Player(mission.walkingGraph(), level.map().startNodeId());
-        started = false;
         travelSpent = 0;
-        result = MissionResult.active("อ่านโจทย์และดูแผนที่ แล้วกดเริ่มภารกิจ");
+    }
+
+    private MissionResult startAttempt() {
+        started = true;
+        return MissionResult.active("คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน");
     }
 
     public Optional<Move> requestMove(String to) {
@@ -111,10 +122,7 @@ public final class GameSession {
             return List.of();
         }
         if (!started) {
-            return List.of(new Action(START_ACTION_ID, "เริ่มภารกิจ", () -> {
-                started = true;
-                return MissionResult.active("คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน");
-            }));
+            return List.of(new Action(START_ACTION_ID, "เริ่มภารกิจ", this::startAttempt));
         }
         return mission.actions(node());
     }
@@ -141,6 +149,10 @@ public final class GameSession {
 
     public Graph visibleGraph() {
         return mission.visibleGraph();
+    }
+
+    public List<MoveRecord> travelHistory() {
+        return player.history();
     }
 
     public MapMarks mapMarks() {

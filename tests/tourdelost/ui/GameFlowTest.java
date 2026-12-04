@@ -112,33 +112,32 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         startMission();
         require(visibleStory().isEmpty(), "Starting should clear the story from the gameplay HUD");
+        expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
 
         GraphMapPanel map = clickMap("A");
         clickMap("B");
-        expect("ตำแหน่ง: S", "กำลังเดินไป A");
+        expect("ตำแหน่ง: S", "กำลังเดินไป A", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
         press("เริ่มใหม่");
         map.finishCharacterAnimation();
         expect("ตำแหน่ง: S", "11 / 11");
-        expectIntro("L01");
-        startMission();
+        expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
 
         move("T");
-        expect("ไม่มีถนนตรง", "ตำแหน่ง: S");
+        expect("ไม่มีถนนตรง", "ตำแหน่ง: S", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
         walk("B", "C", "T");
-        expect("3 / 11");
+        expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
         press("ส่งยา");
         expect("ต้องตรวจอุณหภูมิ");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
-        startMission();
         walk("A", "S", "B", "C");
-        expect("ไม่สำเร็จ", "1 / 11");
+        expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
-        startMission();
         walk("A", "H");
+        expect("เดินแล้ว S → A → H", "ใช้พลังงาน 8 หน่วย");
         press("ตรวจอุณหภูมิยา");
         move("T");
         expect("1 / 11");
@@ -164,7 +163,6 @@ public final class GameFlowTest {
         for (List<String> route : List.of(List.of("A", "B"), List.of("A", "D"), List.of("C", "D"))) {
             press("เริ่มใหม่");
             expect("3 / 3");
-            startMission();
             walk(route.get(0), route.get(1), "T");
             expect("0 / 3");
             press("ส่งอาหาร");
@@ -183,7 +181,6 @@ public final class GameFlowTest {
         expect("14 / 19");
         press("เริ่มใหม่");
         expect("19 / 19", "ตำแหน่ง: A");
-        startMission();
         press("ต่อสายไป B (3)");
         press("ต่อสายไป D (5)");
         walk("D");
@@ -401,7 +398,6 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         press("เริ่มใหม่");
         expect("1 / 1", "ทดสอบ 0 / 8");
-        startMission();
         walk("F");
         press("สร้างถนน F–G");
         walk("G", "F");
@@ -411,7 +407,6 @@ public final class GameFlowTest {
         press("ส่งผลทดสอบถนน");
         wins("Biconnected Components", LessonExpectations.roads("road-fg"));
         press("เริ่มใหม่");
-        startMission();
         walk("F", "E");
         press("สร้างถนน E–H");
         walk("H", "E");
@@ -526,7 +521,6 @@ public final class GameFlowTest {
         wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"));
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
-        startMission();
         walk("E");
         press("มอบ E ให้ B");
         walk("F");
@@ -594,7 +588,14 @@ public final class GameFlowTest {
         GraphMapPanel map = components(current()).filter(GraphMapPanel.class::isInstance)
             .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
         require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
-        require(renderMap(map).getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");
+        BufferedImage rendered = renderMap(map);
+        if (map.getParent() instanceof CanalGameplayHud) {
+            require(expectedTheme.equals(CityTheme.forLevel("L01")), "The canal HUD appeared on a different level");
+            var center = map.nodeCenter("S");
+            require((rendered.getRGB(center.x, center.y) >>> 24) != 0, "The illustrated map did not draw the start");
+        } else {
+            require(rendered.getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");
+        }
         return map;
     }
 
