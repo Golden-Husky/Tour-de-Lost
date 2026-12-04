@@ -42,29 +42,37 @@ final class PixelHearts extends JPanel {
 
     private int pixelScale() {
         if (capacity <= 5) return 4;
-        return capacity <= 12 && capacity * 24 - 3 <= availableWidth ? 3 : 2;
+        return capacity <= 12 && capacity * 24 - 3 <= contentWidth() ? 3 : 2;
+    }
+
+    private int contentWidth() {
+        var padding = getInsets();
+        return Math.max(1, availableWidth - padding.left - padding.right);
     }
 
     private int columns() {
-        return Math.max(1, Math.min(capacity, (availableWidth + pixelScale()) / (8 * pixelScale())));
+        return Math.max(1, Math.min(capacity, (contentWidth() + pixelScale()) / (8 * pixelScale())));
     }
 
     @Override
     public Dimension getPreferredSize() {
         if (capacity == 0) return new Dimension(0, 0);
         int rows = (capacity + columns() - 1) / columns();
-        return new Dimension(columns() * 8 * pixelScale() - pixelScale(),
-            rows * 8 * pixelScale() - pixelScale());
+        var padding = getInsets();
+        return new Dimension(columns() * 8 * pixelScale() - pixelScale() + padding.left + padding.right,
+            rows * 8 * pixelScale() - pixelScale() + padding.top + padding.bottom);
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         int scale = pixelScale();
         int columnCount = columns();
-        int top = Math.max(0, (getHeight() - getPreferredSize().height) / 2);
+        var padding = getInsets();
+        int top = padding.top + Math.max(0, (getHeight() - getPreferredSize().height) / 2);
         for (int heart = 0; heart < capacity; heart++) {
             int rowCount = Math.min(columnCount, capacity - (heart / columnCount) * columnCount);
-            int left = (getWidth() - (rowCount * 8 * scale - scale)) / 2;
+            int left = padding.left + (getWidth() - padding.left - padding.right
+                - (rowCount * 8 * scale - scale)) / 2;
             for (int row = 0; row < HEART.length; row++) {
                 for (int column = 0; column < HEART[row].length(); column++) {
                     if (HEART[row].charAt(column) != '#') continue;

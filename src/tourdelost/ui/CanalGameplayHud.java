@@ -89,7 +89,7 @@ final class CanalGameplayHud extends JPanel {
         title.add(level, BorderLayout.NORTH);
         title.add(levelName, BorderLayout.CENTER);
         fillCard(energyCard, energy);
-        resourceHearts.setBorder(BorderFactory.createEmptyBorder(0, 0, 5, 0));
+        resourceHearts.setBorder(BorderFactory.createEmptyBorder(2, 12, 10, 12));
         energyCard.add(resourceHearts, BorderLayout.SOUTH);
         energy.setIcon(levelId.equals("L03") ? HudIcon.SURVEY : HudIcon.ENERGY);
         fillCard(firstStep, inspection);
@@ -234,10 +234,10 @@ final class CanalGameplayHud extends JPanel {
         int mapWidth = (int) Math.round(width * (double) CanalMapArt.MAP_WIDTH / CanalMapArt.WIDTH);
         int right = width - pad;
         int backWidth = 132;
-        int energyWidth = Math.max(194, width / 6);
-        resourceHearts.setAvailableWidth(energyWidth - 20);
+        int energyWidth = Math.max(198, width / 6);
+        resourceHearts.setAvailableWidth(energyWidth);
         int heartHeight = resourceHearts.isVisible() ? resourceHearts.getPreferredSize().height : 0;
-        int headerHeight = Math.max(Math.max(58, height / 9), heartHeight + 38);
+        int headerHeight = Math.max(Math.max(58, height / 9), heartHeight + 26);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
         int titleSize = 27;
@@ -245,10 +245,12 @@ final class CanalGameplayHud extends JPanel {
                 .stringWidth(levelName.getText()) > title.getWidth() - 28) titleSize--;
         levelName.setFont(UiFonts.create(Font.BOLD, titleSize));
         energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
-        Font resourceFont = UiFonts.create(Font.BOLD, 19);
+        int resourceFontSize = headerHeight - heartHeight < 30 ? 17 : 19;
+        Font resourceFont = UiFonts.create(Font.BOLD, resourceFontSize);
         int resourceTextWidth = energy.getFontMetrics(resourceFont).stringWidth(energy.getText());
         int resourceSpace = energyWidth - 24 - energy.getIcon().getIconWidth() - energy.getIconTextGap();
-        energy.setFont(resourceFont.deriveFont(Math.min(19f, 19f * resourceSpace / Math.max(1, resourceTextWidth))));
+        energy.setFont(resourceFont.deriveFont(Math.min(resourceFontSize,
+            (float) resourceFontSize * resourceSpace / Math.max(1, resourceTextWidth))));
         energy.setToolTipText(energy.getText());
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
