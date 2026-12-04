@@ -107,6 +107,14 @@ final class LessonExpectations {
             marked(graph, "A → B → E → D → A", "ABED", "dependency-", "ab be ed da"));
     }
 
+    static List<ExpectedStep> cycleRepair() {
+        var graph = levelMap("L11").graph();
+        return List.of(
+            marked(withoutEdge(graph, "dependency-ab"), "B → F → G → C → B", "BFGC", "dependency-", "bf fg gc cb"),
+            marked(withoutEdge(graph, "dependency-fg"), "A → B → F → E → A", "ABFE", "dependency-", "ab bf fe ea"),
+            step(withoutEdge(graph, "dependency-bf"), "F → E → G → A → C → H → B → D", "BF"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {
@@ -203,6 +211,10 @@ final class LessonExpectations {
     private static ExpectedStep step(Graph graph, String calculation, String nodes, String... edges) {
         var places = nodes.chars().mapToObj(value -> Character.toString((char) value)).collect(Collectors.toSet());
         return new ExpectedStep(graph, calculation, places, Set.of(edges));
+    }
+
+    private static Graph withoutEdge(Graph graph, String removed) {
+        return new Graph(graph.nodes(), graph.edges().stream().filter(edge -> !edge.id().equals(removed)).toList());
     }
 
     private static WorldLevelMaps.LevelMap levelMap(String id) {

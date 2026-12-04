@@ -341,7 +341,7 @@ public final class GameFlowTest {
         press("ปลด B→F");
         walk("B");
         press("ส่งแผนซ่อม");
-        wins("Acyclic Checker");
+        wins("Acyclic Checker", LessonExpectations.cycleRepair());
         press("เริ่มใหม่");
         expect("1 / 1", "ยังไม่ปลดเงื่อนไข");
     }
