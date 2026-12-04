@@ -24,7 +24,7 @@
 | L14 | Switzerland | ประมวลผลทุกเครื่องด้วยคู่ข้อมูลใหม่สะสมไม่เกิน 2 | Cholesky (symbolic) |
 | L15 | Singapore | มอบหมายสถานีโดยรักษาช่องสื่อสารทุกเส้น | Endomorphism Animator |
 
-กติกาอ้างอิงคู่มือออกแบบ 15 ด่านของทีม ฉบับวันที่ 29 พฤศจิกายน 2569 รวมผังและกติกาของ L03, L05 และ L15
+กติกาอ้างอิงคู่มือออกแบบ 15 ด่านของทีม ฉบับวันที่ 29 พฤศจิกายน 2569 รวมผังและกติกาของ L03, L05 และ L15 อ่านรายละเอียดและตัวอย่างผ่านได้ใน [สเปก L01–L15](docs/level-specs.md)
 
 ## เครื่องมือ
 
@@ -64,6 +64,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
 หาก Run Task ใช้งานได้ แต่ F5 หา JDK ไม่พบ ให้เลือก JDK ในคำสั่ง `Java: Configure Java Runtime` ของ VS Code อย่า commit path เครื่องส่วนตัวลงไฟล์ตั้งค่าส่วนกลาง
 
 ## ทดสอบ
+
+GitHub Actions รันชุด world และ game บน Windows ด้วย JDK 21 เมื่ออัปเดต PR เข้า `main` และเมื่อมี push เข้า `main`
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-world.ps1
