@@ -189,7 +189,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private JScrollPane createHudSidebar() {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(new Color(255, 250, 237, 238));
+        sidebar.setBackground(CREAM);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
         sidebar.add(createSectionTitle("เป้าหมาย"));
@@ -203,6 +203,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(missionListPanel);
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
+        scrollPane.getViewport().setBackground(CREAM);
         scrollPane.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
         scrollPane.setMinimumSize(new Dimension(280, 320));
         scrollPane.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
