@@ -26,10 +26,7 @@ public final class DesktopSmokeTest {
             throw new IllegalStateException("A Windows desktop is required for this test");
         }
         Path snapshots = args.length == 0 ? null : Files.createDirectories(Path.of(args[0]));
-        var create = new FutureTask<>(() -> {
-            GameWindow window = new GameWindow();
-            return window;
-        });
+        var create = new FutureTask<>(GameWindow::new);
         SwingUtilities.invokeLater(create);
         GameWindow window = create.get(10, TimeUnit.SECONDS);
         try {
@@ -40,16 +37,21 @@ public final class DesktopSmokeTest {
                 title.getActionMap().get("skipIntro").actionPerformed(new ActionEvent(title, 0, "skipIntro"));
             });
             waitForMenu(game);
-            SwingUtilities.invokeAndWait(() -> {
+            var resize = new FutureTask<>(() -> {
                 var normal = window.getSize();
                 window.setSize(window.getMinimumSize());
                 window.validate();
-                checkScreens(game, snapshots == null ? null : snapshots.resolve("minimum"));
+                return normal;
+            });
+            SwingUtilities.invokeLater(resize);
+            var normal = resize.get(5, TimeUnit.SECONDS);
+            checkScreens(game, snapshots == null ? null : snapshots.resolve("minimum"));
 
+            SwingUtilities.invokeAndWait(() -> {
                 window.setSize(normal);
                 window.validate();
-                checkScreens(game, snapshots == null ? null : snapshots.resolve("normal"));
             });
+            checkScreens(game, snapshots == null ? null : snapshots.resolve("normal"));
         } finally {
             SwingUtilities.invokeAndWait(window::dispose);
         }
@@ -73,14 +75,24 @@ public final class DesktopSmokeTest {
         throw new AssertionError("Title menu did not settle");
     }
 
-    private static void checkScreens(GameContent game, Path snapshots) {
-        click(game, "เริ่มเกม");
-        require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
-        click(game, "เริ่มภารกิจ");
-        click(game, "ย้อนกลับไปหน้าก่อนหน้า");
-        click(game, "ตั้งค่า");
-        require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
-        snapshot(game, snapshots, "settings");
+    private static void checkScreens(GameContent game, Path snapshots) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            click(game, "เริ่มเกม");
+            require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
+            click(game, "เริ่มภารกิจ");
+            click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+            click(game, "ตั้งค่า");
+            require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
+            layout(game);
+        });
+        // Let the slider receive its resize event before the settings card is painted.
+        SwingUtilities.invokeAndWait(() -> {
+            snapshot(game, snapshots, "settings");
+            checkLevelCards(game, snapshots);
+        });
+    }
+
+    private static void checkLevelCards(GameContent game, Path snapshots) {
         click(game, "ย้อนกลับไปหน้าเริ่มเกม");
         click(game, "เลือกด่าน");
         require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
