@@ -594,7 +594,8 @@ final class GraphMapPanel extends JPanel {
         double bounce = 0.0;
         if (motion == null) {
             Node node = graph.findNode(characterNodeId).orElseThrow();
-            position = projection.project(node);
+            Point2D.Double center = projection.project(node);
+            position = new Point2D.Double(center.x - 28, center.y);
             pose = new CharacterPose(0, false);
         } else {
             long now = System.nanoTime();
@@ -691,7 +692,7 @@ final class GraphMapPanel extends JPanel {
     private void paintLegend(Graphics2D graphics) {
         graphics.setFont(legendFont);
         int x = 24;
-        int y = 32;
+        int y = 22;
         for (Edge.Type type : Edge.Type.values()) {
             if (graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
                 continue;
