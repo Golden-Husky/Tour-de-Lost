@@ -57,10 +57,40 @@ public final class DesktopSmokeTest {
                 window.validate();
             });
             checkScreens(game, snapshots == null ? null : snapshots.resolve("normal"));
+
+            SwingUtilities.invokeAndWait(() -> {
+                window.setSize(1920, 1020);
+                window.validate();
+                checkTitleEdges(game);
+                snapshot(game, snapshots, "title-wide");
+                click(game, "ตั้งค่า");
+                require(visibleCard(game) instanceof SettingsPanel, "Settings did not open from the wide title");
+            });
         } finally {
             SwingUtilities.invokeAndWait(window::dispose);
         }
         System.out.println("PASS Windows JFrame: title clicks, settings, and all 15 stories, maps and start buttons at two sizes");
+    }
+
+    private static void checkTitleEdges(GameContent game) {
+        layout(game);
+        GamePanel title = (GamePanel) visibleCard(game);
+        int width = title.getWidth();
+        int height = title.getHeight();
+        require((long) width * TitleAnimation.DESIGN_HEIGHT > (long) height * TitleAnimation.DESIGN_WIDTH,
+            "Title window must be wider than the design");
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        try {
+            title.paintComponent(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        int background = title.getBackground().getRGB();
+        for (int y : new int[] {height / 4, height / 2, 3 * height / 4}) {
+            require(image.getRGB(0, y) != background && image.getRGB(width - 1, y) != background,
+                "Title scene leaves an uncovered side at y=" + y);
+        }
     }
 
     private static void checkScreens(GameContent game, Path snapshots) throws Exception {

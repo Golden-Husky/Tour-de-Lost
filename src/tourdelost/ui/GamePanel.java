@@ -107,10 +107,26 @@ public final class GamePanel extends JPanel {
                 RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
+            AffineTransform panelTransform = copy.getTransform();
+            double elapsedSeconds = elapsedSeconds();
+            double cameraSourceY = TitleAnimation.cameraSourceY(elapsedSeconds);
+            double sceneScale = Math.max(
+                getWidth() / (double) TitleAnimation.DESIGN_WIDTH,
+                getHeight() / (double) TitleAnimation.DESIGN_HEIGHT
+            );
+            copy.translate(
+                (getWidth() - TitleAnimation.DESIGN_WIDTH * sceneScale) / 2.0,
+                (getHeight() - TitleAnimation.DESIGN_HEIGHT * sceneScale) / 2.0
+            );
+            copy.scale(sceneScale, sceneScale);
+            paintScene(copy, elapsedSeconds, cameraSourceY);
+
+            copy.setTransform(panelTransform);
             Viewport viewport = viewport();
             copy.translate(viewport.x(), viewport.y());
             copy.scale(viewport.scale(), viewport.scale());
-            paintDesign(copy, elapsedSeconds());
+            drawOpeningLogo(copy, elapsedSeconds, cameraSourceY);
+            drawFinalLogo(copy, elapsedSeconds);
         } finally {
             copy.dispose();
         }
@@ -162,8 +178,7 @@ public final class GamePanel extends JPanel {
         scheduleNextFrame();
     }
 
-    private void paintDesign(Graphics2D graphics, double elapsedSeconds) {
-        double cameraSourceY = TitleAnimation.cameraSourceY(elapsedSeconds);
+    private void paintScene(Graphics2D graphics, double elapsedSeconds, double cameraSourceY) {
         double worldGap = (960.0 - cameraSourceY) * SOURCE_TO_DESIGN_SCALE;
 
         drawWorld(graphics, cameraSourceY);
@@ -175,8 +190,6 @@ public final class GamePanel extends JPanel {
         drawForeground(graphics, worldGap);
         drawBushMotions(graphics, elapsedSeconds, worldGap);
         drawSakuraPetals(graphics, elapsedSeconds, cameraSourceY);
-        drawOpeningLogo(graphics, elapsedSeconds, cameraSourceY);
-        drawFinalLogo(graphics, elapsedSeconds);
     }
 
     private void drawWorld(Graphics2D graphics, double cameraSourceY) {
