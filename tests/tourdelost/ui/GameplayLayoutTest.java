@@ -45,7 +45,15 @@ public final class GameplayLayoutTest {
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
+                var map = mapOf(visibleCard(game));
+                Rectangle briefingMapBounds = SwingUtilities.convertRectangle(
+                    map.getParent(), map.getBounds(), game);
                 click(game, "เริ่มเกม");
+                layout(game);
+                require(map == mapOf(visibleCard(game)) && briefingMapBounds.equals(
+                        SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), game)),
+                    "L01 map changed position or size when dismissing the briefing");
+                checkPlayingObjective(game, "L01");
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
                 for (int number = 1; number <= 15; number++) {
@@ -53,6 +61,7 @@ public final class GameplayLayoutTest {
                     clickMapCard(game, id);
                     checkIntro(game, id);
                     click(game, "เริ่มเกม");
+                    checkPlayingObjective(game, id);
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
@@ -111,21 +120,14 @@ public final class GameplayLayoutTest {
         var level = Levels.find(id).orElseThrow();
         var card = visibleCard(game);
         require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
-        var story = displayedText(card, "เรื่องราว");
-        var objective = displayedText(card, "เป้าหมาย");
-        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
-            "Wrong story for " + id);
-        require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
-        for (JTextArea area : new JTextArea[] {story, objective}) {
-            var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
-            var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
-            require(area.isVisible() && area.getParent().isVisible() && viewport.getViewRect().contains(bounds),
-                area.getAccessibleContext().getAccessibleName() + " is clipped at " + game.getSize() + " in " + id);
-            checkLastLine(area, id);
-        }
-
-        var map = descendants(card).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
+        var map = mapOf(card);
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
+        if (id.equals("L01") || id.equals("L02")) {
+            require(map.getParent() instanceof CanalGameplayHud,
+                "Briefing should render over the full-width illustrated board for " + id);
+        } else {
+            checkSidebar(game, card, level);
+        }
         var modal = descendants(card).filter(MissionBriefing.class::isInstance).findFirst().orElseThrow();
         var briefing = descendants(modal).filter(JTextPane.class::isInstance)
             .map(JTextPane.class::cast)
@@ -153,6 +155,39 @@ public final class GameplayLayoutTest {
             "The shared button moved before Start: " + id);
         require(start.getVisibleRect().equals(new Rectangle(start.getSize())),
             "Start button is clipped at " + game.getSize() + " in " + id);
+    }
+
+    private static GraphMapPanel mapOf(Component screen) {
+        return descendants(screen).filter(GraphMapPanel.class::isInstance)
+            .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
+    }
+
+    private static void checkSidebar(GameContent game, Component card, tourdelost.game.Level level) {
+        String id = level.id();
+        var story = displayedText(card, "เรื่องราว");
+        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
+            "Wrong story for " + id);
+        var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, story);
+        var bounds = SwingUtilities.convertRectangle(story.getParent(), story.getBounds(), viewport.getView());
+        require(story.isVisible() && story.getParent().isVisible() && viewport.getViewRect().contains(bounds),
+            "Story is clipped at " + game.getSize() + " in " + id);
+        checkLastLine(story, id);
+    }
+
+    static void checkPlayingObjective(GameContent game, String id) {
+        layout(game);
+        var card = visibleCard(game);
+        var map = mapOf(card);
+        var objective = displayedText(card, "เป้าหมาย");
+        var level = Levels.find(id).orElseThrow();
+        var objectiveBounds = SwingUtilities.convertRectangle(objective.getParent(), objective.getBounds(), card);
+        var mapBounds = SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), card);
+        require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
+        require(objective.isVisible() && objective.getVisibleRect().equals(new Rectangle(objective.getSize()))
+                && objectiveBounds.x >= mapBounds.x + mapBounds.width
+                && SwingUtilities.getAncestorOfClass(JViewport.class, objective) == null,
+            "Objective must stay visible beside the map at " + game.getSize() + " in " + id);
+        checkLastLine(objective, id);
     }
 
     private static String briefingText(JTextPane briefing) {
@@ -271,9 +306,24 @@ public final class GameplayLayoutTest {
     }
 
     static AbstractButton button(GameContent game, String name) {
-        return descendants(visibleCard(game)).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
+        Component screen = visibleCard(game);
+        var matches = descendants(screen).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
             .filter(child -> name.equals(child.getText()) || name.equals(child.getAccessibleContext().getAccessibleName()))
-            .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
+            .toList();
+        return matches.stream().filter(button -> visibleWithin(button, screen)).findFirst()
+            .orElseGet(() -> matches.stream().findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name)));
+    }
+
+    static boolean visibleWithin(Component component, Component screen) {
+        for (Component ancestor = component; ancestor != null; ancestor = ancestor.getParent()) {
+            if (!ancestor.isVisible()) {
+                return false;
+            }
+            if (ancestor == screen) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static Stream<Component> descendants(Component root) {

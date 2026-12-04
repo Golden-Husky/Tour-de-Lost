@@ -30,20 +30,19 @@ import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
 
-/** หน้าภารกิจยาด่วนริมคลองหลังเริ่มเล่น โดยใช้ปุ่มและสถานะจากเกมจริง */
+/** โครงหน้าภารกิจของด่านที่ใช้ฉากเต็มขอบ */
 final class CanalGameplayHud extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final Color MUTED = new Color(0xe7ddc7);
     private static final Color DONE = new Color(0xb2e9cf);
 
-    private final transient CanalMapArt art = new CanalMapArt();
+    private final transient CanalMapArt art;
+    private final boolean japan;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
-    private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
-    private final UiButton nextLevel = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
     private final Card title = new Card(PAPER);
     private final Card energyCard = new Card(PAPER);
     private final Card mission = new Card(PAPER);
@@ -55,18 +54,22 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel levelName = label("", 27);
     private final JLabel energy = centered("", 19);
     private final JLabel heading = label("ภารกิจ", 25);
+    private final JLabel objectiveHeading = label("เป้าหมาย", 15);
     private final JLabel position = label("", 15);
     private final JLabel inspection = centered("1  ตรวจอุณหภูมิยาที่ H", 16);
     private final JLabel delivery = centered("2  ส่งยาที่โรงพยาบาล T", 16);
-    private final JTextArea status = new JTextArea();
+    private final JTextArea objective = readOnlyText("เป้าหมาย");
+    private final JTextArea status = readOnlyText("สถานะภารกิจ");
     private final JLabel traveledRoute = centered("", 17);
     private final JLabel spentEnergy = centered("", 17);
     private final GraphMapPanel map;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable lessonAction, Runnable nextLevelAction, Runnable backAction) {
+                     Runnable backAction, boolean japan) {
         super(null);
         this.map = map;
+        this.japan = japan;
+        art = japan ? JapanMapArt.createBoard() : new CanalMapArt();
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -79,29 +82,25 @@ final class CanalGameplayHud extends JPanel {
         energy.setIcon(HudIcon.ENERGY);
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
-        inspection.setIcon(HudIcon.THERMOMETER);
+        inspection.setIcon(japan ? null : HudIcon.THERMOMETER);
+        secondStep.setVisible(!japan);
+        if (japan) {
+            deliver.setText("ส่งอาหาร");
+            deliver.getAccessibleContext().setAccessibleName("ส่งอาหาร");
+        }
         inspection.setHorizontalTextPosition(SwingConstants.LEFT);
         delivery.setHorizontalTextPosition(SwingConstants.LEFT);
 
         mission.add(heading);
+        mission.add(objectiveHeading);
+        mission.add(objective);
         mission.add(position);
         mission.add(status);
         mission.add(firstStep);
         mission.add(secondStep);
         mission.add(inspect);
         mission.add(deliver);
-        mission.add(lesson);
-        mission.add(nextLevel);
         mission.add(restart);
-        status.setOpaque(false);
-        status.setEditable(false);
-        status.setFocusable(false);
-        status.setLocale(Locale.forLanguageTag("th-TH"));
-        status.setLineWrap(true);
-        status.setWrapStyleWord(true);
-        status.setFont(UiFonts.create(Font.PLAIN, 14));
-        status.setForeground(INK);
-        status.getAccessibleContext().setAccessibleName("สถานะภารกิจ");
         footer.setBackground(INK);
         footer.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, PAPER));
         fillCard(routeChip, traveledRoute);
@@ -123,38 +122,40 @@ final class CanalGameplayHud extends JPanel {
         add(energyCard);
         add(mission);
         add(footer);
+        map.useCanalBoard(art);
+        add(map);
 
         back.addActionListener(event -> backAction.run());
         restart.addActionListener(event -> restartAction.run());
         inspect.addActionListener(event -> action.accept("inspect"));
         deliver.addActionListener(event -> action.accept("deliver"));
-        lesson.setFont(UiFonts.create(Font.BOLD, 16));
-        nextLevel.setFont(UiFonts.create(Font.BOLD, 16));
-        lesson.addActionListener(event -> lessonAction.run());
-        nextLevel.addActionListener(event -> nextLevelAction.run());
-    }
-
-    void attachMap() {
-        map.useCanalBoard(art);
-        add(map);
     }
 
     void update(GameplayViewState state, Set<String> completedLocations, List<MoveRecord> travelHistory) {
-        boolean inspected = completedLocations.contains("H");
         level.setText(state.levelTitle());
         levelName.setText(state.objective().lines().findFirst().orElseThrow());
+        String instructions = state.objectiveInstructions();
+        if (!objective.getText().equals(instructions)) {
+            objective.setText(instructions);
+            mission.revalidate();
+        }
         energy.setText(state.resources().stream().findFirst()
             .map(resource -> resource.label() + " " + resource.displayValue()).orElse(""));
         position.setText("ตำแหน่ง: " + state.currentNodeId());
-        firstStep.setFill(inspected ? DONE : GOLD);
-        secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
-        inspection.setText(inspected ? "1  ตรวจอุณหภูมิยาแล้ว" : "1  ตรวจอุณหภูมิยาที่ H");
-        delivery.setText(state.lessonAvailable() ? "2  ส่งยาสำเร็จ" : "2  ส่งยาที่โรงพยาบาล T");
-        delivery.setIcon(inspected ? null : HudIcon.LOCK);
+        if (japan) {
+            firstStep.setFill(state.lessonAvailable() ? DONE : GOLD);
+            inspection.setText(state.lessonAvailable() ? "1  ส่งอาหารสำเร็จ" : "1  ส่งอาหารที่ศูนย์เทศกาล T");
+        } else {
+            boolean inspected = completedLocations.contains("H");
+            firstStep.setFill(inspected ? DONE : GOLD);
+            secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
+            inspection.setText(inspected ? "1  ตรวจอุณหภูมิยาแล้ว" : "1  ตรวจอุณหภูมิยาที่ H");
+            delivery.setText(state.lessonAvailable() ? "2  ส่งยาสำเร็จ" : "2  ส่งยาที่โรงพยาบาล T");
+            delivery.setIcon(inspected ? null : HudIcon.LOCK);
+        }
         inspect.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("inspect")));
         deliver.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
-        lesson.setVisible(state.lessonAvailable());
-        nextLevel.setVisible(state.nextLevelAvailable());
+        restart.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
         showStatus(state.statusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
     }
@@ -171,7 +172,7 @@ final class CanalGameplayHud extends JPanel {
             traveledRoute.setText(route.toString());
         }
         int spent = moves.stream().mapToInt(MoveRecord::cost).sum();
-        spentEnergy.setText("ใช้พลังงาน " + spent + " หน่วย");
+        spentEnergy.setText(japan ? "เดิน " + spent + " ช่วงถนน" : "ใช้พลังงาน " + spent + " หน่วย");
         map.showTravelHistory(moves);
     }
 
@@ -209,20 +210,26 @@ final class CanalGameplayHud extends JPanel {
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
         heading.setBounds(inset, 10, contentWidth, 32);
-        position.setBounds(inset, 43, contentWidth, 23);
-        status.setBounds(inset, 68, contentWidth, 40);
-        int stepHeight = Math.max(0, Math.min(100, (cardHeight - 226) / 2));
-        firstStep.setBounds(inset, 110, contentWidth, stepHeight);
-        secondStep.setBounds(inset, 118 + stepHeight, contentWidth, stepHeight);
+        objectiveHeading.setBounds(inset, 43, contentWidth, 22);
+        var objectiveView = objective.getUI().getRootView(objective);
+        objectiveView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
+        int objectiveHeight = (int) Math.ceil(objectiveView.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 2;
+        objective.setBounds(inset, 65, contentWidth, objectiveHeight);
+        int positionY = 72 + objectiveHeight;
+        position.setBounds(inset, positionY, contentWidth, 23);
+        status.setBounds(inset, positionY + 24, contentWidth, 36);
+        int stepY = positionY + 63;
         int actionY = cardHeight - 108;
+        int restartY = cardHeight - 53;
+        int stepBottom = (inspect.isVisible() || deliver.isVisible() ? actionY : restartY) - 8;
+        int stepCount = japan ? 1 : 2;
+        int stepHeight = Math.clamp((stepBottom - stepY - 8 * (stepCount - 1)) / stepCount, 0, 100);
+        firstStep.setBounds(inset, stepY, contentWidth, stepHeight);
+        secondStep.setBounds(inset, stepY + stepHeight + 8, contentWidth, stepHeight);
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
-        int actionGap = 8;
-        int halfWidth = Math.max(0, (contentWidth - actionGap) / 2);
-        lesson.setBounds(inset, actionY, nextLevel.isVisible() ? halfWidth : contentWidth, 48);
-        nextLevel.setBounds(inset + halfWidth + actionGap, actionY, halfWidth, 48);
         int restartWidth = Math.min(168, contentWidth);
-        restart.setBounds((cardWidth - restartWidth) / 2, cardHeight - 53, restartWidth, 44);
+        restart.setBounds((cardWidth - restartWidth) / 2, restartY, restartWidth, 44);
 
         footer.setBounds(0, footerTop, width, footerHeight);
         map.setBounds(0, 0, mapWidth, height);
@@ -248,6 +255,20 @@ final class CanalGameplayHud extends JPanel {
         label.setForeground(INK);
         label.setFont(UiFonts.create(Font.BOLD, size));
         return label;
+    }
+
+    private static JTextArea readOnlyText(String name) {
+        JTextArea area = new JTextArea();
+        area.setOpaque(false);
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setLocale(Locale.forLanguageTag("th-TH"));
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setFont(UiFonts.create(Font.PLAIN, 14));
+        area.setForeground(INK);
+        area.getAccessibleContext().setAccessibleName(name);
+        return area;
     }
 
     private static JLabel centered(String text, int size) {

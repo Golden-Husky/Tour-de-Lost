@@ -12,6 +12,7 @@ import tourdelost.game.mission.MissionResult.Status;
 import tourdelost.ui.GameplayViewState.ActionAvailability;
 import tourdelost.ui.GameplayViewState.ActionItem;
 import tourdelost.ui.GameplayViewState.MissionItem;
+import tourdelost.ui.GameplayViewState.MissionOutcome;
 import tourdelost.ui.GameplayViewState.MissionStatus;
 import tourdelost.ui.GameplayViewState.ResourceItem;
 import tourdelost.world.MoveRecord;
@@ -143,7 +144,10 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
-        List<MoveRecord> travelHistory = level.id().equals("L01") ? session.travelHistory() : List.of();
+        List<MoveRecord> travelHistory = switch (level.id()) {
+            case "L01", "L02" -> session.travelHistory();
+            default -> List.of();
+        };
         gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),
             travelHistory);
     }
@@ -158,10 +162,14 @@ final class GameContent extends JPanel {
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
-        boolean won = status == MissionStatus.COMPLETED;
+        MissionOutcome outcome = switch (session.status()) {
+            case WON -> MissionOutcome.SUCCESS;
+            case LOST -> MissionOutcome.FAILURE;
+            case ACTIVE, REJECTED -> MissionOutcome.IN_PROGRESS;
+        };
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, progress, actions, session.message(), won,
-            won && Levels.nextAfter(level.id()).isPresent());
+            session.node(), resources, progress, actions, session.message(), outcome,
+            outcome == MissionOutcome.SUCCESS && Levels.nextAfter(level.id()).isPresent());
     }
 
     private void openNextLevel() {
@@ -180,7 +188,10 @@ final class GameContent extends JPanel {
             lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
                 new LessonViewState(level.title(),
                 lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),
-                step -> { }, () -> showScreen(ScreenId.GAMEPLAY));
+                step -> { }, () -> {
+                    showScreen(ScreenId.GAMEPLAY);
+                    gameplayPanel.focusResult();
+                });
             add(lessonPanel, ScreenId.LESSON.name());
             showScreen(ScreenId.LESSON);
         });

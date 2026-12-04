@@ -13,7 +13,7 @@ record GameplayViewState(
     List<MissionItem> missions,
     List<ActionItem> actions,
     String statusMessage,
-    boolean lessonAvailable,
+    MissionOutcome outcome,
     boolean nextLevelAvailable
 ) {
     GameplayViewState {
@@ -25,6 +25,16 @@ record GameplayViewState(
         missions = copyItems(missions, "missions");
         actions = copyItems(actions, "actions");
         statusMessage = requireText(statusMessage, "statusMessage");
+        Objects.requireNonNull(outcome, "outcome");
+    }
+
+    boolean lessonAvailable() {
+        return outcome == MissionOutcome.SUCCESS;
+    }
+
+    String objectiveInstructions() {
+        int headingEnd = objective.indexOf('\n');
+        return headingEnd < 0 ? objective : objective.substring(headingEnd + 1);
     }
 
     private static String requireText(String value, String fieldName) {
@@ -70,6 +80,12 @@ record GameplayViewState(
         ACTIVE,
         COMPLETED,
         FAILED
+    }
+
+    enum MissionOutcome {
+        IN_PROGRESS,
+        SUCCESS,
+        FAILURE
     }
 
     enum ActionAvailability {

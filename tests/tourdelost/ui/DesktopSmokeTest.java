@@ -20,6 +20,7 @@ import javax.swing.SwingUtilities;
 
 import static tourdelost.ui.GameplayLayoutTest.checkGuideScroll;
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
+import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
 import static tourdelost.ui.GameplayLayoutTest.click;
 import static tourdelost.ui.GameplayLayoutTest.clickMapCard;
 import static tourdelost.ui.GameplayLayoutTest.descendants;
@@ -105,6 +106,7 @@ public final class DesktopSmokeTest {
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
             checkIntro(game, "L01");
             click(game, "เริ่มเกม");
+            checkPlayingObjective(game, "L01");
             click(game, "ย้อนกลับไปหน้าก่อนหน้า");
             click(game, "ตั้งค่า");
             require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
@@ -134,12 +136,13 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id + "-intro"));
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
-                layout(game);
+                checkPlayingObjective(game, id);
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
             if (id.equals("L01")) {
                 SwingUtilities.invokeAndWait(() -> {
                     walkCanalRoute(game);
+                    checkPlayingObjective(game, "L01");
                     snapshot(game, snapshots, "L01-route");
                 });
             }
@@ -167,13 +170,16 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
-        require(map.nodeCenter("T").x == map.nodeCenter("D").x
+        require(map.nodeCenter("A").y < map.nodeCenter("H").y
+                && map.nodeCenter("H").y < map.nodeCenter("S").y
+                && map.nodeCenter("T").x < map.nodeCenter("D").x
                 && map.nodeCenter("T").y < map.nodeCenter("D").y,
-            "The ambulance bay must be directly below the hospital");
+            "Canal landmarks must use the staggered layout");
         for (String id : List.of("A", "H")) {
             Point point = map.nodeCenter(id);
             if (id.equals("A")) {
-                point.translate((point.x - map.nodeCenter("S").x) / 3, 0);
+                point.translate(75 * map.getWidth() / CanalMapArt.MAP_WIDTH,
+                    -60 * map.getHeight() / CanalMapArt.HEIGHT);
             }
             Point onScreen = SwingUtilities.convertPoint(map, point, game);
             require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,

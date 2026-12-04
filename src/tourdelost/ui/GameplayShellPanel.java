@@ -59,11 +59,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel actionListPanel;
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
-    private final UiButton lessonButton;
-    private final UiButton nextLevelButton;
+    private final UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final MissionBriefing briefing;
-    private final JPanel standardHud;
-    private final JPanel standardMapColumn;
+    private final MissionSummary summary;
     private final CanalGameplayHud canalHud;
 
     GameplayShellPanel(
@@ -91,16 +89,17 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
+        summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction);
+        add(summary);
         briefing = new MissionBriefing(
             () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
         add(briefing);
 
-        standardHud = new JPanel(new BorderLayout(16, 16));
+        JPanel standardHud = new JPanel(new BorderLayout(16, 16));
         standardHud.setOpaque(false);
         standardHud.setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
         standardHud.setAlignmentX(CENTER_ALIGNMENT);
         standardHud.setAlignmentY(CENTER_ALIGNMENT);
-        add(standardHud);
 
         titleLabel = createTitleLabel();
         currentNodeLabel = createCurrentNodeLabel();
@@ -112,14 +111,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        canalHud = levelId.equals("L01")
-            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, lessonAction,
-                nextLevelAction, backAction)
+        boolean japan = levelId.equals("L02");
+        canalHud = levelId.equals("L01") || japan
+            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, japan)
             : null;
-        lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
-        lessonButton.addActionListener(event -> lessonAction.run());
-        nextLevelButton = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
-        nextLevelButton.addActionListener(event -> nextLevelAction.run());
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -144,10 +139,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
-        standardMapColumn = createMapColumn();
-        content.add(standardMapColumn, BorderLayout.CENTER);
+        content.add(createMapColumn(), BorderLayout.CENTER);
         hudSidebar = createHudSidebar();
-        content.add(hudSidebar, BorderLayout.EAST);
+        content.add(createHudColumn(), BorderLayout.EAST);
         standardHud.add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
@@ -157,6 +151,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setFont(UiFonts.create(Font.BOLD, 15));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
         standardHud.add(statusLabel, BorderLayout.SOUTH);
+        add(canalHud == null ? standardHud : canalHud);
 
         updateView(graph, initialState, Map.of(), MapMarks.NONE, List.of());
     }
@@ -179,49 +174,34 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         objectiveArea.setCaretPosition(0);
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
         graphMapPanel.updateMissionMarks(marks);
-        lessonButton.setVisible(state.lessonAvailable());
-        nextLevelButton.setVisible(state.nextLevelAvailable());
+        restartButton.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
         resourceSection.setVisible(!state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
         updateActions(state);
-        updateCanalHud(state, marks, travelHistory);
+        if (canalHud != null) {
+            canalHud.update(state, marks.nodes(), travelHistory);
+        }
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
+        boolean resultWasVisible = summary.isVisible();
+        summary.update(state);
+        if (resultWasVisible && !summary.isVisible()) {
+            graphMapPanel.requestFocusInWindow();
+        }
         if (sidebarAtTop) {
             javax.swing.SwingUtilities.invokeLater(this::resetSidebarScroll);
         }
     }
 
-    private void updateCanalHud(GameplayViewState state, MapMarks marks, List<MoveRecord> travelHistory) {
-        if (canalHud == null) {
-            return;
-        }
-        if (briefing.isVisible()) {
-            if (canalHud.getParent() == this) {
-                remove(canalHud);
-                graphMapPanel.useStandardBoard();
-                standardMapColumn.add(graphMapPanel, BorderLayout.CENTER);
-                add(standardHud);
-                revalidate();
-                repaint();
-            }
-            return;
-        }
-        if (canalHud.getParent() != this) {
-            remove(standardHud);
-            canalHud.attachMap();
-            add(canalHud);
-            graphMapPanel.requestFocusInWindow();
-            revalidate();
-            repaint();
-        }
-        canalHud.update(state, marks.nodes(), travelHistory);
-    }
-
     void deactivate() {
         briefing.dismiss();
+        summary.setVisible(false);
         graphMapPanel.cancelCharacterAnimation();
+    }
+
+    void focusResult() {
+        summary.focusAction();
     }
 
     private static JLabel createTitleLabel() {
@@ -259,17 +239,33 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private JPanel createMapColumn() {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 4));
         controls.setOpaque(false);
-        UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
         restartButton.addActionListener(event -> restartAction.run());
         controls.add(restartButton);
-        controls.add(lessonButton);
-        controls.add(nextLevelButton);
 
         JPanel mapColumn = new JPanel(new BorderLayout(0, 8));
         mapColumn.setOpaque(false);
-        mapColumn.add(graphMapPanel, BorderLayout.CENTER);
+        if (canalHud == null) {
+            mapColumn.add(graphMapPanel, BorderLayout.CENTER);
+        }
         mapColumn.add(controls, BorderLayout.SOUTH);
         return mapColumn;
+    }
+
+    private JPanel createHudColumn() {
+        JPanel objective = createVerticalListPanel();
+        objective.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 10, SIDEBAR_PADDING));
+        objective.add(createSectionTitle("เป้าหมาย"));
+        objective.add(Box.createVerticalStrut(8));
+        objective.add(objectiveArea);
+
+        JPanel column = new JPanel(new BorderLayout());
+        column.setBackground(CREAM);
+        column.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
+        column.setMinimumSize(new Dimension(280, 320));
+        column.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
+        column.add(objective, BorderLayout.NORTH);
+        column.add(hudSidebar, BorderLayout.CENTER);
+        return column;
     }
 
     private JScrollPane createHudSidebar() {
@@ -279,10 +275,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
         sidebar.add(storySection);
-        sidebar.add(createSectionTitle("เป้าหมาย"));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(objectiveArea);
-        sidebar.add(Box.createVerticalStrut(18));
         sidebar.add(resourceSection);
         sidebar.add(actionSection);
         sidebar.add(createSectionTitle("ความคืบหน้า"));
@@ -291,9 +283,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
         scrollPane.getViewport().setBackground(CREAM);
-        scrollPane.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
-        scrollPane.setMinimumSize(new Dimension(280, 320));
-        scrollPane.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         return scrollPane;
@@ -477,7 +467,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void animateMove(String from, String to, Runnable completion) {
-        if (canalHud != null && canalHud.getParent() == this) {
+        if (canalHud != null) {
             canalHud.beginWalk(to);
         } else {
             populateActions(List.of());
