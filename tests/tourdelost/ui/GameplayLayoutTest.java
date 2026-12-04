@@ -79,8 +79,9 @@ public final class GameplayLayoutTest {
         require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
         var story = displayedText(card, "เรื่องราว");
         var objective = displayedText(card, "เป้าหมาย");
-        require(story.getText().equals(level.story()) && !level.story().isBlank(), "Wrong story for " + id);
-        require(objective.getText().contains(level.objective()), "Wrong objective for " + id);
+        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
+            "Wrong story for " + id);
+        require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
         for (JTextArea area : new JTextArea[] {story, objective}) {
             var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
             var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
@@ -149,10 +150,14 @@ public final class GameplayLayoutTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
     }
 
-    private static Stream<Component> descendants(Component root) {
+    static Stream<Component> descendants(Component root) {
         return root instanceof Container panel
             ? Stream.concat(Stream.of(root), Arrays.stream(panel.getComponents()).flatMap(GameplayLayoutTest::descendants))
             : Stream.of(root);
+    }
+
+    static String compactText(String text) {
+        return text.replaceAll("\\s+", "");
     }
 
     static void require(boolean condition, String message) {

@@ -367,7 +367,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private static int mapTopPadding(int height) {
-        return Math.min(150, Math.max(64, height / 4));
+        return height < 330 ? 100 : Math.min(150, Math.max(100, height / 3));
     }
 
     private static int mapBottomPadding(int height) {

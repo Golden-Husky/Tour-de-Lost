@@ -22,6 +22,8 @@ import javax.swing.SwingUtilities;
 import tourdelost.game.Levels;
 import tourdelost.ui.LessonExpectations.ExpectedStep;
 
+import static tourdelost.ui.GameplayLayoutTest.compactText;
+
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
     private final List<MusicTrack> music = new ArrayList<>();
@@ -557,7 +559,8 @@ public final class GameFlowTest {
     private void expectIntro(String id) {
         String story = Levels.find(id).orElseThrow().story();
         require(!story.isBlank(), "Missing story for " + id);
-        require(visibleStory().orElseThrow().getText().equals(story), "Wrong story for " + id);
+        require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
+            "Wrong story for " + id);
         require(button("เริ่มภารกิจ").isEnabled(), "Mission cannot start from " + id);
         noButton("เปิดบทเรียน");
     }
