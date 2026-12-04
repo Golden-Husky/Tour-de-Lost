@@ -45,8 +45,7 @@ final class GameContent extends JPanel {
         add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
         howToPlayPanel = new HowToPlayPanel(this::showTitle);
         add(howToPlayPanel, ScreenId.HOW_TO_PLAY.name());
-        add(new SettingsPanel(settings, audio::update, saveSettings,
-            () -> audio.play(AudioPlayback.Cue.ACTION), this::showTitle),
+        add(new SettingsPanel(settings, audio::update, saveSettings, this::showTitle),
             ScreenId.SETTINGS.name());
         showTitle();
     }
