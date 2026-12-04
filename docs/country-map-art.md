@@ -17,13 +17,15 @@ prompts and the transparency cleanup prompt are saved beside the PNGs in
 and placement.
 
 All 15 boards use `PixelMapBackdrop` for their terrain. It draws a cached,
-558-by-314 pixel scene and scales it with nearest-neighbor interpolation.
+837-by-471 pixel scene and scales it with nearest-neighbor interpolation.
 Country palettes, trees, canals, farmland, docks and alpine features are drawn
 directly in Java; these backgrounds do not require generated image assets.
 The renderer reserves the landmark bounds and connection corridors before
 placing scenery. Norway omits these reservations and clearings so its scenery
 does not outline undiscovered locations or connections. Terrain never adds
 walking routes or changes mission rules.
+Visible buildings receive soft ground transitions and contact shadows at their
+sprite baselines; hidden buildings do not cast shadows or reveal their positions.
 
 `CanalMapArt` renders pipe direction, live flow/capacity labels, closed valves,
 task dependencies, data links and candidate roads alongside walking roads.

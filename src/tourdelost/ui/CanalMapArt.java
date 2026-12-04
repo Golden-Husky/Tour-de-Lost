@@ -138,6 +138,9 @@ final class CanalMapArt {
                 visited.add(move.toNodeId());
             }
         }
+        for (Node node : graph.nodes()) {
+            paintBuildingFoundation(graphics, landmarks.get(node.id()));
+        }
         paintCandidates(graphics, candidates);
         paintRoutes(graphics, graph, latestByRoad, markedEdges);
         paintMissionConnections(graphics, graph, markedEdges, notes);
@@ -149,6 +152,41 @@ final class CanalMapArt {
             graphics.drawImage(place.icon(), transform, null);
         }
         paintDestinations(graphics, graph, places, current, hovered, visited);
+    }
+
+    private static void paintBuildingFoundation(Graphics2D graphics, Landmark place) {
+        double width = place.icon().getWidth() * place.scale();
+        double bottom = place.iconTop() + place.icon().getHeight() * place.scale();
+        double left = place.iconLeft();
+        double apronWidth = Math.max(width + 22,PLATE_WIDTH + 22);
+        double apronLeft = place.roadX() - apronWidth / 2;
+        double apronTop = bottom - 7;
+        double apronHeight = place.y() + 35 - apronTop;
+        graphics.setColor(new Color(103,98,73,22));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft-5,apronTop,apronWidth+10,apronHeight+4));
+        graphics.setColor(new Color(192,177,139,54));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft,apronTop+3,apronWidth,apronHeight-3));
+        graphics.setColor(new Color(37,46,35,24));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft+9,place.y()+16,apronWidth-18,15));
+        // Feather the soil into the surrounding terrain instead of placing a hard rectangular lot.
+        graphics.setColor(new Color(115,104,75,25));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left-9,bottom-17,width+18,34));
+        graphics.setColor(new Color(160,144,106,42));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left-4,bottom-12,width+8,24));
+        // Broad ambient shadow followed by a narrow contact shadow at the sprite's actual feet.
+        graphics.setColor(new Color(30,42,34,28));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+3,bottom-11,width+8,22));
+        graphics.setColor(new Color(27,36,30,45));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+width*.08,bottom-7,width*.86,13));
+        graphics.setColor(new Color(24,32,28,63));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+width*.18,bottom-4,width*.66,7));
+        // Small stones and worn edges tie the smooth landmark sprites to the finer pixel ground.
+        for (int index = 0; index < 10; index++) {
+            double x = left + width * (index + .5) / 10;
+            double y = place.y() + 27 + (index % 3 - 1) * 3;
+            graphics.setColor(new Color(index % 2 == 0 ? 137 : 188,145,112,95));
+            graphics.fillRect((int) x,(int) y,index % 3 == 0 ? 4 : 2,2);
+        }
     }
 
     private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad,
