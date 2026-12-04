@@ -1,0 +1,155 @@
+package tourdelost.ui;
+
+import java.awt.CardLayout;
+import java.io.Serial;
+import javax.swing.JPanel;
+import tourdelost.game.GameSession;
+import tourdelost.game.Level;
+import tourdelost.game.Levels;
+import tourdelost.ui.GameplayViewState.ActionAvailability;
+import tourdelost.ui.GameplayViewState.ActionItem;
+import tourdelost.ui.GameplayViewState.MissionItem;
+import tourdelost.ui.GameplayViewState.MissionStatus;
+import tourdelost.ui.GameplayViewState.ResourceItem;
+
+/** The same navigation and controls for the game window and headless Swing tests. */
+final class GameContent extends JPanel {
+    @Serial
+    private static final long serialVersionUID = 1L;
+    private final CardLayout screens = new CardLayout();
+    private final GamePanel titlePanel;
+    private GameplayShellPanel gameplayPanel;
+    private LessonShellPanel lessonPanel;
+    private ScreenId currentScreen;
+    private ScreenId gameplayBackScreen;
+    private Level level;
+    private GameSession session;
+
+    GameContent() {
+        setLayout(screens);
+        titlePanel = new GamePanel(this::handleMenuAction);
+        add(titlePanel, ScreenId.TITLE.name());
+        add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
+        add(new HowToPlayPanel(this::showTitle), ScreenId.HOW_TO_PLAY.name());
+        add(new SettingsPanel(SettingsViewState.standard(), state -> { }, this::showTitle),
+            ScreenId.SETTINGS.name());
+        showTitle();
+    }
+
+    private void handleMenuAction(MenuAction action) {
+        switch (action) {
+            case START_GAME -> {
+                var first = Levels.first();
+                if (first.isPresent()) {
+                    openLevel(first.get(), ScreenId.TITLE);
+                } else {
+                    showScreen(ScreenId.LEVEL_SELECT);
+                }
+            }
+            case SELECT_LEVEL -> showScreen(ScreenId.LEVEL_SELECT);
+            case HOW_TO_PLAY -> showScreen(ScreenId.HOW_TO_PLAY);
+            case SETTINGS -> showScreen(ScreenId.SETTINGS);
+        }
+    }
+
+    private void openSelectedLevel(String id) {
+        Levels.find(id).ifPresent(selected -> openLevel(selected, ScreenId.LEVEL_SELECT));
+    }
+
+    private void openLevel(Level selected, ScreenId backScreen) {
+        level = selected;
+        session = new GameSession(level);
+        gameplayBackScreen = backScreen;
+        if (gameplayPanel != null) {
+            remove(gameplayPanel);
+        }
+        gameplayPanel = new GameplayShellPanel(session.visibleGraph(), gameplayState(), this::walk,
+            this::perform, this::restart, this::openLesson, this::leaveGameplay);
+        add(gameplayPanel, ScreenId.GAMEPLAY.name());
+        refreshGameplay();
+        showScreen(ScreenId.GAMEPLAY);
+    }
+
+    private void walk(String node) {
+        if (session.isMoving()) {
+            return;
+        }
+        var move = session.requestMove(node);
+        if (move.isEmpty()) {
+            refreshGameplay();
+            return;
+        }
+        var approved = move.get();
+        var activeSession = session;
+        gameplayPanel.animateMove(approved.from(), approved.to(), () -> {
+            if (session == activeSession) {
+                session.completeMove(approved);
+                refreshGameplay();
+            }
+        });
+    }
+
+    private void perform(String id) {
+        session.perform(id);
+        refreshGameplay();
+    }
+
+    private void restart() {
+        session.restart();
+        refreshGameplay();
+    }
+
+    private void leaveGameplay() {
+        gameplayPanel.deactivate();
+        session.restart();
+        showScreen(gameplayBackScreen);
+    }
+
+    private void refreshGameplay() {
+        gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places());
+    }
+
+    private GameplayViewState gameplayState() {
+        MissionStatus status = switch (session.status()) {
+            case ACTIVE -> MissionStatus.ACTIVE;
+            case REJECTED, LOST -> MissionStatus.FAILED;
+            case WON -> MissionStatus.COMPLETED;
+        };
+        var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
+        var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
+        var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
+            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
+        return new GameplayViewState(level.title(), level.name() + "\n" + level.objective(),
+            session.node(), resources, progress, actions, session.message(), status == MissionStatus.COMPLETED);
+    }
+
+    private void openLesson() {
+        session.lesson().ifPresent(lesson -> {
+            if (lessonPanel != null) {
+                remove(lessonPanel);
+            }
+            var steps = lesson.steps().stream().map(step -> new LessonViewState.LessonStep(
+                step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges())).toList();
+            lessonPanel = new LessonShellPanel(lesson.graph(), new LessonViewState(level.title(),
+                lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),
+                step -> { }, () -> showScreen(ScreenId.GAMEPLAY));
+            add(lessonPanel, ScreenId.LESSON.name());
+            showScreen(ScreenId.LESSON);
+        });
+    }
+
+    private void showTitle() {
+        showScreen(ScreenId.TITLE);
+    }
+
+    private void showScreen(ScreenId screen) {
+        if (currentScreen == ScreenId.TITLE && screen != ScreenId.TITLE) {
+            titlePanel.pauseAnimation();
+        }
+        screens.show(this, screen.name());
+        currentScreen = screen;
+        if (screen == ScreenId.TITLE) {
+            titlePanel.resumeAnimation();
+        }
+    }
+}

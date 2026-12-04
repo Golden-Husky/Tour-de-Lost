@@ -9,6 +9,7 @@ import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.io.Serial;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -31,7 +32,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static final Color CREAM = new Color(255, 250, 237);
     private static final Color GREEN = new Color(28, 102, 78);
 
-    private final transient Consumer<String> nodeSelectedAction;
     private final transient Consumer<String> activitySelectedAction;
     private final transient Runnable restartAction;
     private final JLabel titleLabel;
@@ -42,7 +42,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel missionListPanel;
     private final JPanel actionListPanel;
     private final GraphMapPanel graphMapPanel;
-    private final UiButton walkButton;
+    private final UiButton lessonButton;
 
     GameplayShellPanel(
         Graph graph,
@@ -55,10 +55,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     ) {
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(initialState, "initialState");
-        this.nodeSelectedAction = Objects.requireNonNull(
-            nodeSelectedAction,
-            "nodeSelectedAction"
-        );
         this.activitySelectedAction = Objects.requireNonNull(
             activitySelectedAction,
             "activitySelectedAction"
@@ -77,10 +73,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel = new GraphMapPanel(
             graph,
             initialState.currentNodeId(),
-            this::handleNodeSelected
+            nodeSelectedAction
         );
-        walkButton = UiButton.primary("ทดลองเดิน A → B", "ทดลอง animation เดินจาก A ไป B");
-        walkButton.addActionListener(event -> startDemoWalk());
+        lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
+        lessonButton.addActionListener(event -> lessonAction.run());
 
         objectiveArea = createObjectiveArea();
         resourceListPanel = createVerticalListPanel();
@@ -89,7 +85,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
-        content.add(createMapColumn(lessonAction), BorderLayout.CENTER);
+        content.add(createMapColumn(), BorderLayout.CENTER);
         content.add(createHudSidebar(), BorderLayout.EAST);
         add(content, BorderLayout.CENTER);
 
@@ -101,26 +97,26 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
         add(statusLabel, BorderLayout.SOUTH);
 
-        updateView(initialState);
+        updateView(graph, initialState, Map.of());
     }
 
-    void updateView(GameplayViewState state) {
+    void updateView(Graph graph, GameplayViewState state, Map<String, String> places) {
         Objects.requireNonNull(state, "state");
         titleLabel.setText(state.levelTitle());
         currentNodeLabel.setText("ตำแหน่ง: " + state.currentNodeId());
         objectiveArea.setText(state.objective());
         objectiveArea.setCaretPosition(0);
-        graphMapPanel.resetView(state.currentNodeId());
-        walkButton.setEnabled(true);
+        graphMapPanel.updateMap(graph, state.currentNodeId(), places);
+        lessonButton.setVisible(state.lessonAvailable());
         populateResources(state.resources());
         populateMissions(state.missions());
         populateActions(state.actions());
         statusLabel.setText(state.statusMessage());
+        statusLabel.setToolTipText(state.statusMessage());
     }
 
     void deactivate() {
         graphMapPanel.cancelCharacterAnimation();
-        walkButton.setEnabled(true);
     }
 
     private static JLabel createTitleLabel() {
@@ -155,19 +151,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return header;
     }
 
-    private JPanel createMapColumn(Runnable lessonAction) {
-        UiButton cancelButton = UiButton.secondary("ยกเลิก", "ยกเลิก animation ตัวละคร");
-        cancelButton.addActionListener(event -> cancelDemoWalk());
-        UiButton lessonButton = UiButton.secondary(
-            "ดูบทเรียนตัวอย่าง",
-            "เปิดหน้าบทเรียนตัวอย่าง"
-        );
-        lessonButton.addActionListener(event -> lessonAction.run());
-
+    private JPanel createMapColumn() {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 4));
         controls.setOpaque(false);
-        controls.add(walkButton);
-        controls.add(cancelButton);
         controls.add(lessonButton);
 
         JPanel mapColumn = new JPanel(new BorderLayout(0, 8));
@@ -202,7 +188,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
         restartButton.setAlignmentX(CENTER_ALIGNMENT);
-        restartButton.addActionListener(event -> handleRestart());
+        restartButton.addActionListener(event -> restartAction.run());
         sidebar.add(restartButton);
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
@@ -292,7 +278,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             UiButton button = UiButton.primary(action.label(), action.label());
             button.setAlignmentX(LEFT_ALIGNMENT);
             button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
-            button.addActionListener(event -> handleActivitySelected(action.id(), action.label()));
+            button.addActionListener(event -> activitySelectedAction.accept(action.id()));
             actionListPanel.add(button);
             actionListPanel.add(Box.createVerticalStrut(8));
         }
@@ -326,6 +312,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             case PENDING -> "[รอ]";
             case ACTIVE -> "[กำลังทำ]";
             case COMPLETED -> "[สำเร็จ]";
+            case FAILED -> "[ไม่สำเร็จ]";
         };
     }
 
@@ -334,6 +321,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             case PENDING -> new Color(101, 109, 115);
             case ACTIVE -> new Color(219, 126, 33);
             case COMPLETED -> GREEN;
+            case FAILED -> new Color(174, 55, 42);
         };
     }
 
@@ -342,43 +330,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         panel.repaint();
     }
 
-    private void handleNodeSelected(String nodeId) {
-        statusLabel.setText(
-            "เลือกโหนด " + nodeId + " แล้ว • UI ส่งเฉพาะ nodeId และยังไม่แก้สถานะเกม"
-        );
-        nodeSelectedAction.accept(nodeId);
-    }
-
-    private void handleActivitySelected(String actionId, String actionLabel) {
-        statusLabel.setText("ส่งคำสั่งกิจกรรม: " + actionLabel);
-        activitySelectedAction.accept(actionId);
-    }
-
-    private void handleRestart() {
-        statusLabel.setText("ส่งคำสั่งเริ่มใหม่แล้ว • รอสถานะใหม่จาก GameSession");
-        restartAction.run();
-    }
-
-    private void startDemoWalk() {
-        graphMapPanel.resetView("A");
-        currentNodeLabel.setText("ตำแหน่งจำลอง: A");
-        walkButton.setEnabled(false);
-        statusLabel.setText("กำลังทดลอง animation A → B โดยยังไม่แก้ Player หรือทรัพยากร");
-        graphMapPanel.animateCharacter("A", "B", this::finishDemoWalk);
-    }
-
-    private void finishDemoWalk() {
-        graphMapPanel.resetView("B");
-        currentNodeLabel.setText("ตำแหน่งจำลอง: B");
-        walkButton.setEnabled(true);
-        statusLabel.setText("animation จบแล้วและ callback ถูกเรียก • ตัวอย่างเริ่มใหม่ได้");
-    }
-
-    private void cancelDemoWalk() {
-        graphMapPanel.resetView("A");
-        currentNodeLabel.setText("ตำแหน่งจำลอง: A");
-        walkButton.setEnabled(true);
-        statusLabel.setText("ยกเลิก animation แล้ว • ไม่มีการแก้ Player หรือทรัพยากร");
+    void animateMove(String from, String to, Runnable completion) {
+        populateActions(List.of());
+        statusLabel.setText("กำลังเดินไป " + to);
+        graphMapPanel.animateCharacter(from, to, completion);
     }
 
     private static final class HudSidebarPanel extends JPanel implements Scrollable {

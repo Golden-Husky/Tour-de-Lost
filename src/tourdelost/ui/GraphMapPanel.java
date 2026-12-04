@@ -47,7 +47,8 @@ final class GraphMapPanel extends JPanel {
     private static final int CHARACTER_WIDTH = 118;
     private static final int CHARACTER_HEIGHT = 132;
 
-    private final transient Graph graph;
+    private transient Graph graph;
+    private transient Map<String, String> places = Map.of();
     private final transient Consumer<String> nodeSelectedAction;
     private final DisplayMode displayMode;
     private final Font edgeFont;
@@ -149,6 +150,15 @@ final class GraphMapPanel extends JPanel {
         repaint();
     }
 
+    void updateMap(Graph updatedGraph, String nodeId, Map<String, String> updatedPlaces) {
+        if (graph != updatedGraph) {
+            graph = Objects.requireNonNull(updatedGraph, "updatedGraph");
+            nodeCenters.clear();
+        }
+        places = updatedPlaces;
+        resetView(nodeId);
+    }
+
     void animateCharacter(String fromNodeId, String toNodeId, Runnable completion) {
         validateNodeId(fromNodeId);
         validateNodeId(toNodeId);
@@ -199,8 +209,15 @@ final class GraphMapPanel extends JPanel {
             return;
         }
 
+        finishCharacterAnimation();
+    }
+
+    void finishCharacterAnimation() {
+        if (characterMotion == null) {
+            return;
+        }
         characterTimer.stop();
-        characterNodeId = motion.toNodeId();
+        characterNodeId = characterMotion.toNodeId();
         characterMotion = null;
         Runnable completion = characterCompletion;
         characterCompletion = null;
@@ -244,6 +261,7 @@ final class GraphMapPanel extends JPanel {
             return;
         }
         hoveredNodeId = nodeId;
+        setToolTipText(nodeId == null ? null : places.get(nodeId));
         setCursor(nodeId == null
             ? Cursor.getDefaultCursor()
             : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -347,7 +365,7 @@ final class GraphMapPanel extends JPanel {
                 graphics.draw(new Line2D.Double(from, to));
             }
             EdgeStyle style = EdgeStyle.from(edge.type());
-            if (displayMode == DisplayMode.PREVIEW && edge.type() != Edge.Type.ROAD
+            if (edge.type() != Edge.Type.ROAD
                 && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
                 paintParallelEdge(graphics, edge, from, to, style);
                 continue;
@@ -624,8 +642,7 @@ final class GraphMapPanel extends JPanel {
         int x = 24;
         int y = 32;
         for (Edge.Type type : Edge.Type.values()) {
-            if ((displayMode == DisplayMode.PREVIEW || type == Edge.Type.DEPENDENCY || type == Edge.Type.DATA_LINK)
-                && graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
+            if (graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
                 continue;
             }
             EdgeStyle style = EdgeStyle.from(type);

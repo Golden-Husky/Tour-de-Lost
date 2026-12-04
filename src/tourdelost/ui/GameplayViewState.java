@@ -11,7 +11,8 @@ record GameplayViewState(
     List<ResourceItem> resources,
     List<MissionItem> missions,
     List<ActionItem> actions,
-    String statusMessage
+    String statusMessage,
+    boolean lessonAvailable
 ) {
     GameplayViewState {
         levelTitle = requireText(levelTitle, "levelTitle");
@@ -64,7 +65,8 @@ record GameplayViewState(
     enum MissionStatus {
         PENDING,
         ACTIVE,
-        COMPLETED
+        COMPLETED,
+        FAILED
     }
 
     enum ActionAvailability {

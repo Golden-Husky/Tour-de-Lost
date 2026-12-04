@@ -1,0 +1,153 @@
+package tourdelost.game;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import tourdelost.game.mission.Mission;
+import tourdelost.game.mission.Mission.Action;
+import tourdelost.game.mission.Mission.Resource;
+import tourdelost.game.mission.MissionResult;
+import tourdelost.lesson.Lesson;
+import tourdelost.world.Edge;
+import tourdelost.world.Graph;
+import tourdelost.world.Player;
+
+/** Commands for a single attempt, called on the Swing event dispatch thread. */
+public final class GameSession {
+    private final Level level;
+    private final Player player;
+    private Mission mission;
+    private MissionResult result;
+    private Move pending;
+    private boolean started;
+    private int travelSpent;
+
+    public GameSession(Level level) {
+        this.level = level;
+        player = new Player(level.map().graph(), level.map().startNodeId());
+        restart();
+    }
+
+    public void restart() {
+        pending = null;
+        mission = level.mission().apply(level.map());
+        player.reset();
+        started = false;
+        travelSpent = 0;
+        result = MissionResult.active("อ่านโจทย์และดูแผนที่ แล้วกดเริ่มภารกิจ");
+    }
+
+    public Optional<Move> requestMove(String to) {
+        if (!started || pending != null || result.finished()) {
+            return Optional.empty();
+        }
+        String from = node();
+        if (from.equals(to)) {
+            return Optional.empty();
+        }
+        Optional<Edge> road = level.map().graph().roadEdgesBetween(from, to).stream()
+            .min(Comparator.comparingInt(Edge::cost));
+        if (road.isEmpty()) {
+            result = MissionResult.rejected("ไม่มีถนนตรงไป " + to);
+            return Optional.empty();
+        }
+        if (road.get().cost() > travelRemaining()) {
+            result = MissionResult.rejected("ทรัพยากรเดินทางไม่พอไป " + to);
+            return Optional.empty();
+        }
+        Optional<String> rejection = mission.rejectMove(from, to);
+        if (rejection.isPresent()) {
+            result = MissionResult.rejected(rejection.get());
+            return Optional.empty();
+        }
+        pending = new Move(from, to, road.get().id());
+        return Optional.of(pending);
+    }
+
+    public void completeMove(Move move) {
+        if (pending == null || move != pending) {
+            return;
+        }
+        pending = null;
+        var record = player.confirmMove(move.from(), move.to(), move.edgeId()).orElseThrow();
+        travelSpent += record.cost();
+        result = mission.moved(record);
+        checkStranded();
+    }
+
+    public void perform(String id) {
+        for (Action action : actions()) {
+            if (action.id().equals(id) && action.enabled()) {
+                result = action.perform().get();
+                checkStranded();
+                return;
+            }
+        }
+    }
+
+    private void checkStranded() {
+        if (started && !result.finished() && mission.travelBudget().isPresent()
+            && !mission.canFinishHere(node())
+            && level.map().graph().outgoingEdges(node()).stream()
+                .noneMatch(edge -> edge.type() == Edge.Type.ROAD && edge.cost() <= travelRemaining())) {
+            result = MissionResult.lost("ไม่สำเร็จ · ทรัพยากรเดินทางเหลือไม่พอไปทำภารกิจต่อ");
+        }
+    }
+
+    private int travelRemaining() {
+        return mission.travelBudget().map(budget -> budget.limit() - travelSpent)
+            .orElse(Integer.MAX_VALUE);
+    }
+
+    public List<Action> actions() {
+        if (pending != null || result.finished()) {
+            return List.of();
+        }
+        if (!started) {
+            return List.of(new Action("start", "เริ่มภารกิจ", () -> {
+                started = true;
+                return MissionResult.active("คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน");
+            }));
+        }
+        return mission.actions(node());
+    }
+
+    public List<Resource> resources() {
+        List<Resource> resources = new ArrayList<>();
+        mission.travelBudget().ifPresent(budget -> resources.add(new Resource(
+            budget.label(), travelRemaining() + " / " + budget.limit())));
+        resources.addAll(mission.resources());
+        return List.copyOf(resources);
+    }
+
+    public List<String> progress() {
+        return mission.progress();
+    }
+
+    public String node() {
+        return player.currentNodeId();
+    }
+
+    public boolean isMoving() {
+        return pending != null;
+    }
+
+    public Graph visibleGraph() {
+        return mission.visibleGraph();
+    }
+
+    public MissionResult.Status status() {
+        return result.status();
+    }
+
+    public String message() {
+        return pending == null ? result.message() : "กำลังเดินไป " + pending.to();
+    }
+
+    public Optional<Lesson> lesson() {
+        return status() == MissionResult.Status.WON ? Optional.of(mission.lesson()) : Optional.empty();
+    }
+
+    public record Move(String from, String to, String edgeId) { }
+}
