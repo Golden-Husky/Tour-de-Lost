@@ -3,7 +3,6 @@ package tourdelost.ui;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.GridBagConstraints;
@@ -34,13 +33,13 @@ final class MissionBriefing extends JPanel {
     private static final Color TEAL = new Color(28, 102, 78);
     private static final Locale THAI = Locale.forLanguageTag("th-TH");
     private static final int TYPING_INTERVAL_MS = 36;
+    private static final String SKIP_LABEL = "ข้ามแอนิเมชัน";
 
     private final JLabel mapTitle = label(Font.BOLD, 15, TEAL);
     private final JLabel missionTitle = label(Font.BOLD, 28, NAVY);
     private final JLabel pageTitle = label(Font.BOLD, 21, TEAL);
     private final JTextPane copy = new JTextPane();
-    private final UiButton skip = UiButton.secondary("ข้ามแอนิเมชัน", "ข้ามแอนิเมชัน");
-    private final UiButton advance = UiButton.success("ต่อไป", "ต่อไป");
+    private final UiButton advance = UiButton.success(SKIP_LABEL, SKIP_LABEL);
     private final transient BreakIterator characters = BreakIterator.getCharacterInstance(THAI);
     private final transient Timer typing = new Timer(TYPING_INTERVAL_MS, event -> typeNext());
     private String objective = "";
@@ -94,9 +93,12 @@ final class MissionBriefing extends JPanel {
 
         UiButton backButton = UiButton.secondary("ย้อนกลับ", "ย้อนกลับจากคำแนะนำภารกิจ");
         backButton.addActionListener(event -> back.run());
-        skip.addActionListener(event -> skipTyping());
+        advance.setPreferredSize(advance.getPreferredSize());
         advance.addActionListener(event -> {
-            if (showingObjective) {
+            if (typing.isRunning()) {
+                append(pageText.length());
+                finishTyping();
+            } else if (showingObjective) {
                 startMission.run();
             } else {
                 showingObjective = true;
@@ -105,11 +107,7 @@ final class MissionBriefing extends JPanel {
         });
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        JPanel secondary = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        secondary.setOpaque(false);
-        secondary.add(backButton);
-        secondary.add(skip);
-        footer.add(secondary, BorderLayout.WEST);
+        footer.add(backButton, BorderLayout.WEST);
         footer.add(advance, BorderLayout.EAST);
         card.add(footer, BorderLayout.SOUTH);
         add(card);
@@ -125,14 +123,13 @@ final class MissionBriefing extends JPanel {
         showPage("เรื่องราว", state.story());
         SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
-                skip.requestFocusInWindow();
+                advance.requestFocusInWindow();
             }
         });
     }
 
     void dismiss() {
         typing.stop();
-        advance.setVisible(false);
         setVisible(false);
     }
 
@@ -161,7 +158,7 @@ final class MissionBriefing extends JPanel {
     }
 
     private void showPage(String title, String text) {
-        advance.setVisible(false);
+        setAdvanceLabel(SKIP_LABEL);
         pageTitle.setText(title);
         pageText = text;
         copy.setText("");
@@ -183,21 +180,15 @@ final class MissionBriefing extends JPanel {
         shown = end;
     }
 
-    private void skipTyping() {
-        if (advance.isVisible()) {
-            return;
-        }
-        append(pageText.length());
-        finishTyping();
-    }
-
     private void finishTyping() {
         typing.stop();
         copy.setCaretPosition(0);
-        String label = showingObjective ? "เริ่มเกม" : "ต่อไป";
+        setAdvanceLabel(showingObjective ? "เริ่มเกม" : "ต่อไป");
+    }
+
+    private void setAdvanceLabel(String label) {
         advance.setText(label);
         advance.getAccessibleContext().setAccessibleName(label);
-        advance.setVisible(true);
     }
 
     private static JLabel label(int weight, int size, Color color) {

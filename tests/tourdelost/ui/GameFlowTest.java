@@ -561,7 +561,8 @@ public final class GameFlowTest {
         require(!story.isBlank(), "Missing story for " + id);
         require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
             "Wrong story for " + id);
-        require(button("ข้ามแอนิเมชัน").isEnabled(), "Briefing cannot be skipped for " + id);
+        require(buttons("ข้ามแอนิเมชัน").findAny().isPresent() || button("ต่อไป").isEnabled(),
+            "Briefing has no story action for " + id);
         noButton("เปิดบทเรียน");
     }
 
@@ -677,9 +678,9 @@ public final class GameFlowTest {
     }
 
     private void startMission() {
-        press("ข้ามแอนิเมชัน");
+        buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
         press("ต่อไป");
-        press("ข้ามแอนิเมชัน");
+        buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
         press("เริ่มเกม");
     }
 
