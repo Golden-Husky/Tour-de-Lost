@@ -60,7 +60,7 @@ record TitleAssets(
     }
 
     static TitleAssets load() {
-        BufferedImage world = Landscape.WORLD;
+        BufferedImage world = readScaled("world.png", 1280, 1920, BufferedImage.TYPE_INT_RGB);
         BufferedImage foliage = readScaled(
             "sakura-foliage.png",
             1280,
@@ -93,7 +93,11 @@ record TitleAssets(
         );
         BufferedImage logo = read("logo.png");
 
-        BufferedImage finalScene = lobbyLandscape();
+        BufferedImage finalScene = copyRegion(
+            world,
+            new Rectangle(0, 1200, 1280, 720),
+            BufferedImage.TYPE_INT_RGB
+        );
         BufferedImage foreground = composeForeground(leftTree, rightTree, leftBush, rightBush);
         return new TitleAssets(
             world,
@@ -114,17 +118,6 @@ record TitleAssets(
             readScaled("button-how-to.png", 810, 264, BufferedImage.TYPE_INT_ARGB_PRE),
             readScaled("button-settings.png", 770, 252, BufferedImage.TYPE_INT_ARGB_PRE)
         );
-    }
-
-    static BufferedImage lobbyLandscape() {
-        return Landscape.LOBBY;
-    }
-
-    private static final class Landscape {
-        private static final BufferedImage WORLD =
-            readScaled("world.png", 1280, 1920, BufferedImage.TYPE_INT_RGB);
-        private static final BufferedImage LOBBY =
-            copyRegion(WORLD, new Rectangle(0, 1200, 1280, 720), BufferedImage.TYPE_INT_RGB);
     }
 
     private static BufferedImage composeForeground(BufferedImage... layers) {
