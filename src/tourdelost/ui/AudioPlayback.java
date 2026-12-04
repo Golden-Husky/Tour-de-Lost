@@ -1,0 +1,26 @@
+package tourdelost.ui;
+
+interface AudioPlayback {
+    AudioPlayback SILENT = new AudioPlayback() {
+        @Override public void update(SettingsViewState state) { }
+        @Override public void play(Cue cue) { }
+    };
+
+    void update(SettingsViewState state);
+
+    void play(Cue cue);
+
+    enum Cue {
+        STEP("step"), ACTION("action"), SUCCESS("success"), REJECTED("rejected");
+
+        private final String file;
+
+        Cue(String file) {
+            this.file = file;
+        }
+
+        String file() {
+            return file;
+        }
+    }
+}

@@ -7,6 +7,7 @@ import javax.swing.JPanel;
 import tourdelost.game.GameSession;
 import tourdelost.game.Level;
 import tourdelost.game.Levels;
+import tourdelost.game.mission.MissionResult.Status;
 import tourdelost.ui.GameplayViewState.ActionAvailability;
 import tourdelost.ui.GameplayViewState.ActionItem;
 import tourdelost.ui.GameplayViewState.MissionItem;
@@ -19,6 +20,7 @@ final class GameContent extends JPanel {
     private static final long serialVersionUID = 1L;
     private final CardLayout screens = new CardLayout();
     private final GamePanel titlePanel;
+    private final transient AudioPlayback audio;
     private GameplayShellPanel gameplayPanel;
     private LessonShellPanel lessonPanel;
     private ScreenId currentScreen;
@@ -27,21 +29,24 @@ final class GameContent extends JPanel {
     private GameSession session;
 
     GameContent() {
-        this(SettingsViewState.standard(), state -> true);
+        this(SettingsViewState.standard(), state -> true, AudioPlayback.SILENT);
     }
 
-    GameContent(SettingsViewState settings, Predicate<SettingsViewState> saveSettings) {
+    GameContent(SettingsViewState settings, Predicate<SettingsViewState> saveSettings, AudioPlayback audio) {
+        this.audio = audio;
         setLayout(screens);
         titlePanel = new GamePanel(this::handleMenuAction);
         add(titlePanel, ScreenId.TITLE.name());
         add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
         add(new HowToPlayPanel(this::showTitle), ScreenId.HOW_TO_PLAY.name());
-        add(new SettingsPanel(settings, saveSettings, this::showTitle),
+        add(new SettingsPanel(settings, audio::update, saveSettings,
+            () -> audio.play(AudioPlayback.Cue.ACTION), this::showTitle),
             ScreenId.SETTINGS.name());
         showTitle();
     }
 
     private void handleMenuAction(MenuAction action) {
+        audio.play(AudioPlayback.Cue.ACTION);
         switch (action) {
             case START_GAME -> {
                 var first = Levels.first();
@@ -81,6 +86,9 @@ final class GameContent extends JPanel {
         }
         var move = session.requestMove(node);
         if (move.isEmpty()) {
+            if (session.status() == Status.REJECTED) {
+                audio.play(AudioPlayback.Cue.REJECTED);
+            }
             refreshGameplay();
             return;
         }
@@ -89,6 +97,7 @@ final class GameContent extends JPanel {
         gameplayPanel.animateMove(approved.from(), approved.to(), () -> {
             if (session == activeSession) {
                 session.completeMove(approved);
+                playOutcome(AudioPlayback.Cue.STEP);
                 refreshGameplay();
             }
         });
@@ -96,7 +105,16 @@ final class GameContent extends JPanel {
 
     private void perform(String id) {
         session.perform(id);
+        playOutcome(AudioPlayback.Cue.ACTION);
         refreshGameplay();
+    }
+
+    private void playOutcome(AudioPlayback.Cue activity) {
+        audio.play(switch (session.status()) {
+            case WON -> AudioPlayback.Cue.SUCCESS;
+            case LOST, REJECTED -> AudioPlayback.Cue.REJECTED;
+            case ACTIVE -> activity;
+        });
     }
 
     private void restart() {

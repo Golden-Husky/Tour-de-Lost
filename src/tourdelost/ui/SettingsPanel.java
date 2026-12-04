@@ -9,6 +9,7 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.Serial;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -26,6 +27,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
     private static final Color GREEN = new Color(28, 102, 78);
 
     private final transient Predicate<SettingsViewState> saveSettings;
+    private final transient Consumer<SettingsViewState> applyVolume;
     private final JSlider musicSlider;
     private final JSlider soundEffectSlider;
     private final JLabel musicValueLabel;
@@ -35,11 +37,14 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
     SettingsPanel(
         SettingsViewState initialState,
+        Consumer<SettingsViewState> applyVolume,
         Predicate<SettingsViewState> saveSettings,
+        Runnable previewEffect,
         Runnable backAction
     ) {
         Objects.requireNonNull(initialState, "initialState");
         this.saveSettings = Objects.requireNonNull(saveSettings, "saveSettings");
+        this.applyVolume = Objects.requireNonNull(applyVolume, "applyVolume");
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new BorderLayout(0, 16));
@@ -54,8 +59,10 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
         UiButton resetButton = UiButton.secondary("คืนค่าเริ่มต้น", "คืนค่าระดับเสียงมาตรฐาน");
         resetButton.addActionListener(event -> resetSettings());
+        UiButton previewButton = UiButton.secondary("ฟังเสียงตัวอย่าง", "ฟังเสียงเอฟเฟกต์ตัวอย่าง");
+        previewButton.addActionListener(event -> previewEffect.run());
         statusLabel = createStatusLabel();
-        add(createFooter(resetButton, statusLabel), BorderLayout.SOUTH);
+        add(createFooter(previewButton, resetButton, statusLabel), BorderLayout.SOUTH);
 
         applyState(initialState);
         installChangeListeners();
@@ -164,14 +171,11 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         return label;
     }
 
-    private static JPanel createFooter(UiButton resetButton, JLabel statusLabel) {
-        JPanel spacer = new JPanel();
-        spacer.setOpaque(false);
-        spacer.setPreferredSize(resetButton.getPreferredSize());
+    private static JPanel createFooter(UiButton previewButton, UiButton resetButton, JLabel statusLabel) {
 
         JPanel footer = new JPanel(new BorderLayout(18, 0));
         footer.setOpaque(false);
-        footer.add(spacer, BorderLayout.WEST);
+        footer.add(previewButton, BorderLayout.WEST);
         footer.add(statusLabel, BorderLayout.CENTER);
         footer.add(resetButton, BorderLayout.EAST);
         return footer;
@@ -188,6 +192,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         }
         SettingsViewState state = readState();
         updateDisplayedValues(state);
+        applyVolume.accept(state);
         if (!musicSlider.getValueIsAdjusting() && !soundEffectSlider.getValueIsAdjusting()) {
             save(state, "บันทึกระดับเสียงแล้ว");
         }
@@ -196,6 +201,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
     private void resetSettings() {
         SettingsViewState state = SettingsViewState.standard();
         applyState(state);
+        applyVolume.accept(state);
         save(state, "คืนระดับเสียงเริ่มต้นแล้ว");
     }
 

@@ -19,6 +19,7 @@ public final class AudioSettingsTest {
             require(store.load().equals(SettingsViewState.standard()), "Missing file should use defaults");
             Files.writeString(file, "music=200\neffects=31\n");
             require(store.load().equals(new SettingsViewState(70, 31)), "Invalid value should use its default");
+            checkSamplesAndMix();
             SwingUtilities.invokeAndWait(() -> checkControls(store));
         } finally {
             Files.deleteIfExists(file);
@@ -28,7 +29,8 @@ public final class AudioSettingsTest {
     }
 
     private static void checkControls(AudioSettingsStore store) {
-        var settings = openSettings(store);
+        var audio = new RecordingAudio();
+        var settings = openSettings(store, audio);
         var music = slider(settings, "ระดับเสียงเพลง");
         var effects = slider(settings, "ระดับเสียงเอฟเฟกต์");
         require(music.getValue() == 70 && effects.getValue() == 31, "Incorrect values on screen");
@@ -36,19 +38,44 @@ public final class AudioSettingsTest {
         music.setValueIsAdjusting(true);
         music.setValue(0);
         require(store.load().musicVolume() == 70, "Drag unexpectedly wrote settings to disk");
+        require(audio.volume.musicVolume() == 0, "Music gain did not update while dragging");
         music.setValueIsAdjusting(false);
         effects.setValue(45);
         require(store.load().equals(new SettingsViewState(0, 45)), "Settings not saved");
 
-        settings = openSettings(store);
+        settings = openSettings(store, audio);
         require(slider(settings, "ระดับเสียงเพลง").getValue() == 0, "Mute did not survive reopening");
         require(slider(settings, "ระดับเสียงเอฟเฟกต์").getValue() == 45, "Effect volume did not survive reopening");
+        button(settings, "ฟังเสียงเอฟเฟกต์ตัวอย่าง").doClick();
+        require(audio.cue == AudioPlayback.Cue.ACTION, "Preview did not send an effect");
         button(settings, "คืนค่าระดับเสียงมาตรฐาน").doClick();
+        require(audio.volume.equals(SettingsViewState.standard()), "Reset did not update live volume");
         require(store.load().equals(SettingsViewState.standard()), "Defaults not saved");
     }
 
-    private static Component openSettings(AudioSettingsStore store) {
-        var game = new GameContent(store.load(), store::save);
+    private static void checkSamplesAndMix() throws Exception {
+        require(DesktopAudio.read("canal-morning").length > 22_050, "Music loop is shorter than one second");
+        for (var cue : AudioPlayback.Cue.values()) {
+            require(DesktopAudio.read(cue.file()).length > 0, "Empty effect: " + cue);
+        }
+        require(DesktopAudio.mix((short) 6000, (short) 12000, new SettingsViewState(50, 0)) == 3000,
+            "Music and effect levels are not independent");
+        require(DesktopAudio.mix((short) 6000, (short) 12000, new SettingsViewState(0, 50)) == 6000,
+            "Music did not mute independently");
+        require(DesktopAudio.mix(Short.MAX_VALUE, Short.MAX_VALUE, new SettingsViewState(100, 100)) == Short.MAX_VALUE,
+            "Mixer overflow");
+    }
+
+    private static final class RecordingAudio implements AudioPlayback {
+        private SettingsViewState volume;
+        private Cue cue;
+
+        @Override public void update(SettingsViewState state) { volume = state; }
+        @Override public void play(Cue next) { cue = next; }
+    }
+
+    private static Component openSettings(AudioSettingsStore store, AudioPlayback audio) {
+        var game = new GameContent(store.load(), store::save, audio);
         button(game, "ตั้งค่า").doClick();
         return Arrays.stream(game.getComponents()).filter(SettingsPanel.class::isInstance)
             .filter(Component::isVisible).findFirst().orElseThrow();
