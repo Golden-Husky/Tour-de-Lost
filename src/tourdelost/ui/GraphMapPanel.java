@@ -404,9 +404,15 @@ final class GraphMapPanel extends JPanel {
         }
         double normalX = (from.y - to.y) / length;
         double normalY = (to.x - from.x) / length;
+        Point2D.Double labelFrom = shifted(from, normalX, normalY, 40);
+        Point2D.Double labelTo = shifted(to, normalX, normalY, 40);
+        if (edge.type() == Edge.Type.PIPE && from.x == to.x) {
+            // Separate the label from the capacity on the neighboring horizontal pipe.
+            labelFrom.y += 22;
+            labelTo.y += 22;
+        }
         paintEdge(graphics, edge, shifted(from, normalX, normalY, 15), shifted(to, normalX, normalY, 15),
-            shifted(from, normalX, normalY, 40), shifted(to, normalX, normalY, 40),
-            Integer.toString(edge.capacity().orElse(edge.cost())));
+            labelFrom, labelTo, Integer.toString(edge.capacity().orElse(edge.cost())));
     }
 
     private static Point2D.Double shifted(Point2D.Double point, double nx, double ny, double offset) {
