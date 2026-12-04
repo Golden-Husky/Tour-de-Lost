@@ -69,7 +69,7 @@ final class GameContent extends JPanel {
             case SELECT_LEVEL -> showScreen(ScreenId.LEVEL_SELECT);
             case HOW_TO_PLAY -> {
                 showScreen(ScreenId.HOW_TO_PLAY);
-                howToPlayPanel.scrollToTop();
+                howToPlayPanel.reset();
             }
             case SETTINGS -> showScreen(ScreenId.SETTINGS);
         }

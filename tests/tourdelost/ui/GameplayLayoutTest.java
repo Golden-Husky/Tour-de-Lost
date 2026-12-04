@@ -13,7 +13,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
-import javax.swing.JScrollPane;
+import javax.swing.JLabel;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.JViewport;
@@ -41,7 +41,7 @@ public final class GameplayLayoutTest {
         waitForMenu(game);
         for (Dimension size : new Dimension[] {MINIMUM, normal}) {
             SwingUtilities.invokeAndWait(() -> game.setSize(size));
-            checkGuideScroll(game);
+            checkGuideSlides(game);
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
@@ -71,31 +71,53 @@ public final class GameplayLayoutTest {
         }
     }
 
-    static void checkGuideScroll(GameContent game) throws Exception {
+    static void checkGuideSlides(GameContent game) throws Exception {
         SwingUtilities.invokeAndWait(() -> click(game, "วิธีเล่น"));
         SwingUtilities.invokeAndWait(() -> {
-            var scroll = guideScroll(game);
-            var viewport = scroll.getViewport();
-            require(viewport.getViewPosition().y == 0, "How to Play must open at the top");
-            var bar = scroll.getVerticalScrollBar();
-            int bottom = bar.getMaximum() - bar.getVisibleAmount();
-            bar.setValue(bottom);
-            require(viewport.getViewPosition().y == bottom, "How to Play should remain scrollable");
+            checkGuidePage(game, 1, "อ่านโจทย์ของด่าน");
+            require(!button(game, "ก่อนหน้า").isEnabled(), "The first slide has an enabled Previous button");
+            Rectangle nextBounds = button(game, "ถัดไป").getBounds();
+            click(game, "ถัดไป");
+            checkGuidePage(game, 2, "ดูทางก่อนเดิน");
+            click(game, "ก่อนหน้า");
+            checkGuidePage(game, 1, "อ่านโจทย์ของด่าน");
+            click(game, "ถัดไป");
+            click(game, "ถัดไป");
+            checkGuidePage(game, 3, "ทำตามกติกาของด่าน");
+            click(game, "ถัดไป");
+            checkGuidePage(game, 4, "เช็กผลแล้วเรียนรู้");
+            require(button(game, "จบวิธีเล่น").getBounds().equals(nextBounds),
+                "The forward button moved between guide slides");
+            click(game, "จบวิธีเล่น");
+            require(visibleCard(game) instanceof GamePanel, "Finishing the guide did not open the title");
+            click(game, "วิธีเล่น");
+            checkGuidePage(game, 1, "อ่านโจทย์ของด่าน");
+            click(game, "ถัดไป");
             click(game, "ย้อนกลับไปหน้าเริ่มเกม");
             click(game, "วิธีเล่น");
-        });
-        SwingUtilities.invokeAndWait(() -> {
-            require(guideScroll(game).getViewport().getViewPosition().y == 0,
-                "How to Play reopened at an old scroll position");
+            checkGuidePage(game, 1, "อ่านโจทย์ของด่าน");
             click(game, "ย้อนกลับไปหน้าเริ่มเกม");
         });
     }
 
-    private static JScrollPane guideScroll(GameContent game) {
+    private static void checkGuidePage(GameContent game, int page, String heading) {
         layout(game);
-        require(visibleCard(game) instanceof HowToPlayPanel, "How to Play did not open");
-        return descendants(visibleCard(game)).filter(JScrollPane.class::isInstance)
-            .map(JScrollPane.class::cast).findFirst().orElseThrow();
+        var guide = visibleCard(game);
+        require(guide instanceof HowToPlayPanel, "How to Play did not open");
+        var labels = descendants(guide).filter(JLabel.class::isInstance).map(JLabel.class::cast).toList();
+        require(labels.stream().anyMatch(label -> (page + " / 4").equals(label.getText())),
+            "Wrong guide page: " + page);
+        require(labels.stream().anyMatch(label -> heading.equals(label.getText())),
+            "Wrong guide heading on page " + page);
+        for (JLabel label : labels) {
+            require(label.getVisibleRect().equals(new Rectangle(label.getSize()))
+                    && label.getPreferredSize().height <= label.getHeight()
+                    && label.getPreferredSize().width <= label.getWidth()
+                    && Math.abs(label.getX() + label.getWidth() / 2.0 - guide.getWidth() / 2.0) <= 1,
+                "Guide text is clipped or off center on page " + page + ": " + label.getText()
+                    + ", bounds=" + label.getBounds() + ", visible=" + label.getVisibleRect()
+                    + ", preferred=" + label.getPreferredSize() + ", guide=" + guide.getSize());
+        }
     }
 
     static void waitForMenu(GameContent game) throws Exception {

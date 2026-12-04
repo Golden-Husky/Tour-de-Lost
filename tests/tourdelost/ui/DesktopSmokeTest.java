@@ -20,7 +20,7 @@ import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
 import static tourdelost.ui.GameplayLayoutTest.button;
-import static tourdelost.ui.GameplayLayoutTest.checkGuideScroll;
+import static tourdelost.ui.GameplayLayoutTest.checkGuideSlides;
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
 import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
 import static tourdelost.ui.GameplayLayoutTest.click;
@@ -102,7 +102,10 @@ public final class DesktopSmokeTest {
     }
 
     private static void checkScreens(GameContent game, Path snapshots) throws Exception {
-        checkGuideScroll(game);
+        checkGuideSlides(game);
+        if (snapshots != null) {
+            SwingUtilities.invokeAndWait(() -> captureGuideSlides(game, snapshots));
+        }
         SwingUtilities.invokeAndWait(() -> {
             click(game, "เริ่มเกม");
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
@@ -116,6 +119,16 @@ public final class DesktopSmokeTest {
         });
         SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "settings"));
         checkLevelCards(game, snapshots);
+    }
+
+    private static void captureGuideSlides(GameContent game, Path snapshots) {
+        click(game, "วิธีเล่น");
+        for (int page = 1; page < 4; page++) {
+            snapshot(game, snapshots, "guide-" + page);
+            click(game, "ถัดไป");
+        }
+        snapshot(game, snapshots, "guide-4");
+        click(game, "จบวิธีเล่น");
     }
 
     private static void checkLevelCards(GameContent game, Path snapshots) throws Exception {
