@@ -143,7 +143,7 @@ public final class GameFlowTest {
         move("T");
         expect("1 / 11");
         press("ส่งยา");
-        wins("Dijkstra");
+        wins("Dijkstra", LessonExpectations.delivery());
         press("เริ่มใหม่");
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
@@ -168,7 +168,7 @@ public final class GameFlowTest {
             walk(route.get(0), route.get(1), "T");
             expect("0 / 3");
             press("ส่งอาหาร");
-            wins("BFS");
+            wins("BFS", LessonExpectations.foodDelivery());
         }
     }
 
@@ -194,7 +194,7 @@ public final class GameFlowTest {
         press("ต่อสายไป G (1)");
         press("ต่อสายไป C (3)");
         expect("0 / 19", "7 / 7");
-        wins("Prim");
+        wins("Prim", LessonExpectations.powerExpansion());
     }
 
     private void checkL06() {
@@ -300,7 +300,7 @@ public final class GameFlowTest {
         press("ทำงานที่ F");
         walk("G");
         press("เปิดประตูท่าเรือ");
-        wins("Topological Sort");
+        wins("Topological Sort", LessonExpectations.harborTasks());
         press("เริ่มใหม่");
         expect("0 / 7", "ตำแหน่ง: A");
     }
@@ -318,7 +318,7 @@ public final class GameFlowTest {
         press("เริ่มบันทึกวงที่ B");
         walk("E", "F", "C", "B");
         press("ส่งหลักฐานวง");
-        wins("Acyclic Checker");
+        wins("Acyclic Checker", LessonExpectations.cycleTrace());
         press("เริ่มใหม่");
         expect("ตำแหน่ง: G", "เลือกจุดเริ่มบันทึกได้เอง");
     }
@@ -341,7 +341,7 @@ public final class GameFlowTest {
         press("ปลด B→F");
         walk("B");
         press("ส่งแผนซ่อม");
-        wins("Acyclic Checker");
+        wins("Acyclic Checker", LessonExpectations.cycleRepair());
         press("เริ่มใหม่");
         expect("1 / 1", "ยังไม่ปลดเงื่อนไข");
     }
@@ -364,7 +364,7 @@ public final class GameFlowTest {
         expect("ดูแลถนน 9 / 9");
         press("ส่งแผนจุดตรวจ");
         expect("ใช้ 4 จุด");
-        wins("Approximated Vertex Cover");
+        wins("Approximated Vertex Cover", LessonExpectations.checkpoints());
         press("เริ่มใหม่");
         expect("6 / 6", "ดูแลถนน 0 / 9");
     }
@@ -471,7 +471,7 @@ public final class GameFlowTest {
         expect("ตรวจแล้ว 7 / 7");
         noButton("เปิดบทเรียน");
         walk("E", "A", "S");
-        wins("DFS");
+        wins("DFS", LessonExpectations.fogSurvey());
         press("เริ่มใหม่");
         expect("ตรวจแล้ว 1 / 7", "ตำแหน่ง: S");
     }
@@ -499,7 +499,7 @@ public final class GameFlowTest {
         walk("B");
         press("ต่อสาย B–C (7)");
         expect("0 / 22");
-        wins("Kruskal");
+        wins("Kruskal", LessonExpectations.districtPower());
         press("เริ่มใหม่");
         expect("22 / 22", "เริ่มงานแล้ว 0 / 2");
     }
@@ -626,36 +626,30 @@ public final class GameFlowTest {
         return map;
     }
 
-    private void wins(String algorithm) {
-        wins(algorithm, List.of());
-    }
-
     private void wins(String algorithm, List<ExpectedStep> expectedSteps) {
         expect("สำเร็จ");
         int musicRequests = music.size();
         press("เปิดบทเรียน");
-        expect(algorithm, "ขั้น 1 / ");
-        int step = 0;
-        while (true) {
-            GraphMapPanel map = paintMap();
-            if (!expectedSteps.isEmpty()) {
-                require(step < expectedSteps.size(), algorithm + " has an unexpected step " + (step + 1));
-                checkLessonStep(expectedSteps.get(step), map, step + 1);
+        expect(algorithm);
+        int total = expectedSteps.size();
+        require(total >= 2, "Missing worked steps for " + algorithm);
+        require(!button("ขั้นก่อนหน้า").isEnabled(), "The first step must not have a predecessor");
+        for (int index = 0; index < total; index++) {
+            int step = index + 1;
+            expect("ขั้น " + step + " / " + total);
+            checkLessonStep(expectedSteps.get(index), paintMap(), step);
+            boolean hasNext = step < total;
+            require(button("ขั้นถัดไป").isEnabled() == hasNext, algorithm + " next button at step " + step);
+            if (hasNext) {
+                press("ขั้นถัดไป");
             }
-            if (!button("ขั้นถัดไป").isEnabled()) {
-                break;
-            }
-            press("ขั้นถัดไป");
-            step++;
-            expect("ขั้น " + (step + 1) + " / ");
         }
-        require(step > 0 && (expectedSteps.isEmpty() || step + 1 == expectedSteps.size()),
-            algorithm + " ended after " + (step + 1) + " steps");
+        press("ขั้นก่อนหน้า");
+        expect("ขั้น " + (total - 1) + " / " + total);
+        checkLessonStep(expectedSteps.get(total - 2), paintMap(), total - 1);
         press("เริ่มสาธิตใหม่");
-        expect("ขั้น 1 / ");
-        if (!expectedSteps.isEmpty()) {
-            checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
-        }
+        expect("ขั้น 1 / " + total);
+        checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         press("ย้อนกลับ");
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");

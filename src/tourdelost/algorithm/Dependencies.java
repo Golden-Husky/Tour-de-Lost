@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
 import tourdelost.lesson.Lesson.Step;
@@ -114,21 +115,27 @@ public final class Dependencies {
     public static Lesson repairLesson(Graph graph, String removed, Set<String> candidates) {
         List<Step> steps = new ArrayList<>();
         candidates.stream().sorted().filter(id -> !id.equals(removed)).forEach(id -> {
-            var cycle = findCycle(graph, Set.of(id));
+            Graph diagram = withoutDependency(graph, id);
+            var cycle = findCycle(diagram, Set.of());
             Edge attempted = graph.findEdge(id).orElseThrow();
             steps.add(new Step("ลองปลด " + attempted.fromNodeId() + " → " + attempted.toNodeId(),
                 "วงที่เหลือยังผ่านเงื่อนไขที่ใช้ร่วมกัน",
                 String.join(" → ", cycle.stream().map(Edge::fromNodeId).toList())
                     + " → " + cycle.getLast().toNodeId(),
                 Set.copyOf(cycle.stream().map(Edge::fromNodeId).toList()),
-                Set.copyOf(cycle.stream().map(Edge::id).toList())));
+                Set.copyOf(cycle.stream().map(Edge::id).toList()), Optional.of(diagram)));
         });
         Edge fixed = graph.findEdge(removed).orElseThrow();
-        var order = topologicalOrder(graph, Set.of(removed), new ArrayList<>());
+        Graph repaired = withoutDependency(graph, removed);
+        var order = topologicalOrder(repaired, Set.of(), new ArrayList<>());
         steps.add(new Step("ปลด " + fixed.fromNodeId() + " → " + fixed.toNodeId(),
             "งานที่เหลือเรียงได้ครบตามลูกศร จึงไม่มีวงรอ",
-            String.join(" → ", order), Set.of(fixed.fromNodeId(), fixed.toNodeId()), Set.of(removed)));
+            String.join(" → ", order), Set.of(fixed.fromNodeId(), fixed.toNodeId()), Set.of(), Optional.of(repaired)));
         return new Lesson(graph, "Acyclic Checker", "ตรวจวงหลังทดลองปลดทีละเส้น แล้วเปรียบเทียบเงื่อนไขที่วงใช้ร่วมกัน", steps);
+    }
+
+    private static Graph withoutDependency(Graph graph, String id) {
+        return new Graph(graph.nodes(), graph.edges().stream().filter(edge -> !edge.id().equals(id)).toList());
     }
 
     private static boolean isDependency(Edge edge, Set<String> excluded) {

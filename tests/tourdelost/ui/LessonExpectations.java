@@ -19,6 +19,111 @@ final class LessonExpectations {
     private LessonExpectations() {
     }
 
+    static List<ExpectedStep> delivery() {
+        var graph = levelMap("L01").graph();
+        return List.of(
+            step(graph, "S → S = 0", "S"),
+            step(graph, "S → B = 2", "B", "road-sb"),
+            step(graph, "S → A = 3", "A", "road-sa"),
+            step(graph, "S → C = 4", "C", "road-bc"),
+            step(graph, "S → H = 8", "H", "road-ah"),
+            step(graph, "H → H = 0", "H"),
+            step(graph, "H → T = 2", "T", "road-ht"),
+            step(graph, "8 + 2 = 10 หน่วย", "SHT"));
+    }
+
+    static List<ExpectedStep> foodDelivery() {
+        var graph = levelMap("L02").graph();
+        return List.of(
+            step(graph, "ระยะ 0 ช่วง · S", "S", "road-sa", "road-sc"),
+            step(graph, "ระยะ 1 ช่วง · A, C", "AC", "road-ab", "road-ad"),
+            step(graph, "ระยะ 2 ช่วง · B, D", "BD", "road-bt", "road-de"),
+            step(graph, "ระยะ 3 ช่วง · E, T", "ET"));
+    }
+
+    static List<ExpectedStep> fogSurvey() {
+        var graph = levelMap("L03").graph();
+        return List.of(
+            step(graph, "ตรวจแล้ว S", "S"),
+            step(graph, "ตรวจแล้ว S, A", "SA"),
+            step(graph, "ตรวจแล้ว S, A, B", "SAB"),
+            step(graph, "ตรวจแล้ว S, A, B, D", "SABD"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C", "SABDC"),
+            step(graph, "ตรวจแล้ว 5 จุด", "CD", "road-cd"),
+            step(graph, "ตรวจแล้ว 5 จุด", "DB", "road-db"),
+            step(graph, "ตรวจแล้ว 5 จุด", "BA", "road-ab"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C, E", "SABDCE"),
+            step(graph, "ตรวจแล้ว S, A, B, D, C, E, F", "SABDCEF"),
+            step(graph, "ตรวจแล้ว 7 จุด", "FE", "road-ef"),
+            step(graph, "ตรวจแล้ว 7 จุด", "EA", "road-ae"),
+            step(graph, "ตรวจแล้ว 7 จุด", "AS", "road-sa"));
+    }
+
+    static List<ExpectedStep> powerExpansion() {
+        var graph = levelMap("L04").graph();
+        return List.of(
+            step(graph, "งบที่ใช้ 0", "A"),
+            marked(graph, "เพิ่ม 3 · รวม 3 หน่วย", "AB", "power-", "ab"),
+            marked(graph, "เพิ่ม 4 · รวม 7 หน่วย", "ABE", "power-", "ab be"),
+            marked(graph, "เพิ่ม 2 · รวม 9 หน่วย", "ABDE", "power-", "ab be de"),
+            marked(graph, "เพิ่ม 5 · รวม 14 หน่วย", "ABDEF", "power-", "ab be de ef"),
+            marked(graph, "เพิ่ม 1 · รวม 15 หน่วย", "ABDEFG", "power-", "ab be de ef fg"),
+            marked(graph, "เพิ่ม 3 · รวม 18 หน่วย", "ABCDEFG", "power-", "ab be de ef fg cf"));
+    }
+
+    static List<ExpectedStep> districtPower() {
+        var graph = levelMap("L05").graph();
+        return List.of(
+            marked(graph, "งบที่ใช้ 1 · เหลือ 7 กลุ่ม", "DH", "power-", "dh"),
+            marked(graph, "งบที่ใช้ 3 · เหลือ 6 กลุ่ม", "AB", "power-", "dh ab"),
+            marked(graph, "งบที่ใช้ 5 · เหลือ 5 กลุ่ม", "CD", "power-", "dh ab cd"),
+            marked(graph, "งบที่ใช้ 8 · เหลือ 4 กลุ่ม", "EF", "power-", "dh ab cd ef"),
+            marked(graph, "งบที่ใช้ 11 · เหลือ 3 กลุ่ม", "GH", "power-", "dh ab cd ef gh"),
+            marked(graph, "งบที่ใช้ 15 · เหลือ 2 กลุ่ม", "BF", "power-", "dh ab cd ef gh bf"),
+            step(graph, "งบที่ใช้ 15", "CG", "power-cg"),
+            step(graph, "งบที่ใช้ 15", "AE", "power-ae"),
+            marked(graph, "งบที่ใช้ 21 · เหลือ 1 กลุ่ม", "FG", "power-", "dh ab cd ef gh bf fg"));
+    }
+
+    static List<ExpectedStep> harborTasks() {
+        var graph = levelMap("L09").graph();
+        return List.of(
+            step(graph, "งานพร้อมทำต่อ · B, D", "A", "dependency-ab", "dependency-ad"),
+            step(graph, "งานพร้อมทำต่อ · D, C", "B", "dependency-bc", "dependency-be"),
+            step(graph, "งานพร้อมทำต่อ · C, E", "D", "dependency-de"),
+            step(graph, "งานพร้อมทำต่อ · E", "C", "dependency-cf"),
+            step(graph, "งานพร้อมทำต่อ · F", "E", "dependency-ef"),
+            step(graph, "งานพร้อมทำต่อ · G", "F", "dependency-fg"),
+            step(graph, "งานพร้อมทำต่อ · ไม่มี", "G"),
+            step(graph, "A → B → D → C → E → F → G", "ABCDEFG"));
+    }
+
+    static List<ExpectedStep> cycleTrace() {
+        var graph = levelMap("L10").graph();
+        return List.of(
+            marked(graph, "A → B", "AB", "dependency-", "ab"),
+            marked(graph, "A → B → E", "ABE", "dependency-", "ab be"),
+            marked(graph, "A → B → E → D", "ABED", "dependency-", "ab be ed"),
+            marked(graph, "A → B → E → D → A", "ABED", "dependency-", "ab be ed da"));
+    }
+
+    static List<ExpectedStep> cycleRepair() {
+        var graph = levelMap("L11").graph();
+        return List.of(
+            marked(withoutEdge(graph, "dependency-ab"), "B → F → G → C → B", "BFGC", "dependency-", "bf fg gc cb"),
+            marked(withoutEdge(graph, "dependency-fg"), "A → B → F → E → A", "ABFE", "dependency-", "ab bf fe ea"),
+            step(withoutEdge(graph, "dependency-bf"), "F → E → G → A → C → H → B → D", "BF"));
+    }
+
+    static List<ExpectedStep> checkpoints() {
+        var graph = levelMap("L12").graph();
+        return List.of(
+            step(graph, "จุดตรวจ A, B", "AB", "road-ab"),
+            step(graph, "จุดตรวจ A, B, C, D", "ABCD", "road-ab", "road-cd"),
+            step(graph, "จุดตรวจ A, B, C, D, E, F", "ABCDEF", "road-ab", "road-cd", "road-ef"),
+            step(graph, "ใช้ 6 จุด · อาจมีแผนที่ใช้จุดน้อยกว่านี้", "ABCDEF", "road-ab", "road-cd", "road-ef"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {
@@ -104,13 +209,21 @@ final class LessonExpectations {
     }
 
     private static ExpectedStep flow(Graph graph, String calculation, String nodes, String pipes) {
+        return marked(graph, calculation, nodes, "pipe-", pipes);
+    }
+
+    private static ExpectedStep marked(Graph graph, String calculation, String nodes, String prefix, String links) {
         return step(graph, calculation, nodes,
-            Arrays.stream(pipes.split(" ")).map(pipe -> "pipe-" + pipe).toArray(String[]::new));
+            Arrays.stream(links.split(" ")).map(link -> prefix + link).toArray(String[]::new));
     }
 
     private static ExpectedStep step(Graph graph, String calculation, String nodes, String... edges) {
         var places = nodes.chars().mapToObj(value -> Character.toString((char) value)).collect(Collectors.toSet());
         return new ExpectedStep(graph, calculation, places, Set.of(edges));
+    }
+
+    private static Graph withoutEdge(Graph graph, String removed) {
+        return new Graph(graph.nodes(), graph.edges().stream().filter(edge -> !edge.id().equals(removed)).toList());
     }
 
     private static WorldLevelMaps.LevelMap levelMap(String id) {
