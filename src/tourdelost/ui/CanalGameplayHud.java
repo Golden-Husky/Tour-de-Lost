@@ -63,9 +63,9 @@ final class CanalGameplayHud extends JPanel {
 
     private final JPanel resourceRows = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
     private final JLabel heading = label("ภารกิจ", 25);
-    private final JLabel position = label("", 15);
-    private final JLabel inspection = centered("1  ตรวจอุณหภูมิยาที่ H", 16);
-    private final JLabel delivery = centered("2  ส่งยาที่โรงพยาบาล T", 16);
+    private final JLabel position = label("", 17);
+    private final JLabel inspection = centered("1  ตรวจอุณหภูมิยาที่ H", 18);
+    private final JLabel delivery = centered("2  ส่งยาที่โรงพยาบาล T", 18);
     private final JTextArea status = new JTextArea();
     private final JLabel traveledRoute = centered("", 17);
     private final JLabel spentEnergy = centered("", 17);
@@ -151,7 +151,7 @@ final class CanalGameplayHud extends JPanel {
         status.setLocale(Locale.forLanguageTag("th-TH"));
         status.setLineWrap(true);
         status.setWrapStyleWord(true);
-        status.setFont(UiFonts.create(Font.PLAIN, 14));
+        status.setFont(UiFonts.create(Font.PLAIN, 16));
         status.setForeground(INK);
         status.getAccessibleContext().setAccessibleName("สถานะภารกิจ");
         footer.setBackground(INK);
@@ -255,7 +255,7 @@ final class CanalGameplayHud extends JPanel {
                 : UiButton.secondary(item.label(), item.label());
             button.setEnabled(available);
             button.setToolTipText(item.label());
-            button.setFont(UiFonts.create(Font.BOLD, 15));
+            button.setFont(UiFonts.create(Font.BOLD, 18));
             button.setAlignmentX(LEFT_ALIGNMENT);
             button.setMargin(new Insets(6, 10, 6, 10));
             button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
@@ -266,7 +266,7 @@ final class CanalGameplayHud extends JPanel {
             });
             button.addActionListener(event -> activityAction.accept(item.id()));
             missionContent.add(button);
-            missionContent.add(javax.swing.Box.createVerticalStrut(6));
+            missionContent.add(javax.swing.Box.createVerticalStrut(10));
         }
         for (var item : state.missions()) {
             JTextArea progress = missionText(item.description());
@@ -274,7 +274,7 @@ final class CanalGameplayHud extends JPanel {
             progressCard.setLayout(new BorderLayout());
             progressCard.add(progress, BorderLayout.CENTER);
             missionContent.add(progressCard);
-            missionContent.add(javax.swing.Box.createVerticalStrut(8));
+            missionContent.add(javax.swing.Box.createVerticalStrut(14));
         }
         inspect.setVisible(false);
         deliver.setVisible(false);
@@ -303,8 +303,8 @@ final class CanalGameplayHud extends JPanel {
         area.setWrapStyleWord(true);
         area.setOpaque(false);
         area.setForeground(INK);
-        area.setFont(UiFonts.create(Font.BOLD, 15));
-        area.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        area.setFont(UiFonts.create(Font.PLAIN, 20));
+        area.setBorder(BorderFactory.createEmptyBorder(12, 14, 14, 14));
         area.setAlignmentX(LEFT_ALIGNMENT);
         return area;
     }
@@ -379,8 +379,8 @@ final class CanalGameplayHud extends JPanel {
         int mapWidth = (int) Math.round(width * (double) CanalMapArt.MAP_WIDTH / CanalMapArt.WIDTH);
         int right = width - pad;
         int backWidth = 132;
-        int energyWidth = Math.max(176, width / 6);
-        int headerHeight = Math.max(58, height / 9);
+        int energyWidth = Math.max(190, width / 6);
+        int headerHeight = Math.max(76, height / 9);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
         int titleSize = 27;
@@ -404,14 +404,14 @@ final class CanalGameplayHud extends JPanel {
         lesson.setText(contentWidth < 280 ? "บทเรียน" : "เปิดบทเรียน");
         undoStep.setToolTipText("ย้อนขั้นก่อนหน้า · คืนตำแหน่ง พลังงาน และสถานะก่อนขั้นล่าสุด");
         heading.setBounds(inset, 10, contentWidth, 32);
-        position.setBounds(inset, 43, contentWidth, 23);
-        status.setBounds(inset, 68, contentWidth, 40);
-        int stepHeight = Math.max(0, Math.min(100, (cardHeight - 226) / 2));
-        firstStep.setBounds(inset, 110, contentWidth, stepHeight);
-        secondStep.setBounds(inset, 118 + stepHeight, contentWidth, stepHeight);
+        position.setBounds(inset, 45, contentWidth, 27);
+        status.setBounds(inset, 77, contentWidth, 52);
+        int stepHeight = Math.max(0, Math.min(100, (cardHeight - 264) / 2));
+        firstStep.setBounds(inset, 140, contentWidth, stepHeight);
+        secondStep.setBounds(inset, 148 + stepHeight, contentWidth, stepHeight);
         int actionY = cardHeight - 108;
         int scrollBottom = lesson.isVisible() || nextLevel.isVisible() ? actionY : cardHeight - 62;
-        missionScroll.setBounds(inset, 110, contentWidth, Math.max(0, scrollBottom - 118));
+        missionScroll.setBounds(inset, 140, contentWidth, Math.max(0, scrollBottom - 148));
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
         int buttonGap = 8;
