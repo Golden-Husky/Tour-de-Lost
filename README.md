@@ -1,110 +1,98 @@
 # Tour de Lost
 
-เกม Java 2D สำหรับเรียนรู้ Graph Algorithms ผ่านภารกิจ 15 ด่าน ผู้เล่นเลือกเส้นทางและกิจกรรมเอง หลังผ่านด่านจึงเปิดบทเรียนพร้อมการสาธิตบนกราฟของด่าน
+Tour de Lost is a mission-based 2D Java game for learning graph algorithms, developed as an Object-Oriented Programming course project.
 
-## สถานะปัจจุบัน
+The game takes players through 15 city-themed levels. Each level turns a graph problem into a practical task, such as delivering medicine within an energy budget, building a power network, or keeping a road network connected when a building closes. After completing a mission, the player can open a step-by-step lesson that illustrates the underlying algorithm on the same map.
 
-เปิดด้วย `.\run` แล้วกด **เลือกด่าน** เพื่อเล่น L01–L15 หรือกด **เริ่มเกม** เพื่อเปิด L01 อ่านเรื่องราวและโจทย์พร้อมดูแผนที่ก่อนกด **เริ่มภารกิจ** จากนั้นคลิกโหนดติดกันทีละจุดและใช้ปุ่มกิจกรรมในแถบด้านข้าง กด **เริ่มใหม่** เพื่อคืนตำแหน่ง ทรัพยากร และสถานะรอบนั้น แล้วเล่นรอบใหม่ได้ทันที
+## Requirements and setup
 
-| ด่าน | ประเทศ | ภารกิจ | บทเรียนหลังผ่าน |
-| --- | --- | --- | --- |
-| L01 | Thailand | ตรวจอุณหภูมิและส่งยาในงบพลังงาน | Dijkstra |
-| L02 | Japan | ส่งอาหารภายใน 3 ช่วงถนน | BFS |
-| L03 | Norway | สำรวจในหมอกแล้วม้วนสายกลับฐาน | DFS |
-| L04 | Iceland | ขยายไฟจากโรงไฟฟ้าในงบ 19 หน่วย | Prim |
-| L05 | Germany | เริ่มต่อไฟคนละเขตแล้วรวมเครือข่ายในงบ 22 หน่วย | Kruskal |
-| L06 | Netherlands | จัดน้ำให้ถึงถังกลาง 8 หน่วยต่อรอบ | Maximum Flow |
-| L07 | India | ปิดวาล์วตัดทางน้ำด้วยความจุรวมไม่เกิน 4 | Minimum Cut |
-| L08 | Egypt | ปรับแผนน้ำเดิมจาก 5 เป็น 7 หน่วยต่อรอบ | Maximum Flow |
-| L09 | Italy | ทำงานตามเงื่อนไขและเปิดท่าเรือ | Topological Sort |
-| L10 | South Korea | บันทึกวงตามลูกศรแล้วส่งหลักฐาน | Acyclic Checker |
-| L11 | Sweden | ปลดฟิวส์หนึ่งเส้นเพื่อตัดทุกวง | Acyclic Checker |
-| L12 | Brazil | ตั้งจุดตรวจไม่เกิน 6 จุดให้ครอบคลุมทุกถนน | Approximated Vertex Cover |
-| L13 | New Zealand | สร้างถนนสำรองแล้วทดสอบปิดอาคารทีละแห่ง | Biconnected Components |
-| L14 | Switzerland | ประมวลผลทุกเครื่องด้วยคู่ข้อมูลใหม่สะสมไม่เกิน 2 | Cholesky (symbolic) |
-| L15 | Singapore | มอบหมายสถานีโดยรักษาช่องสื่อสารทุกเส้น | Endomorphism Animator |
+- Windows with PowerShell for the included build and launch scripts.
+- Java Development Kit (JDK) 21 or later. The build targets Java 21 and uses Swing and Java 2D from the JDK.
+- Optional for editor-based development: VS Code with the Extension Pack for Java.
 
-หน้าเล่นและบทเรียนใช้สีและสัญลักษณ์ของเมืองประจำด่าน ดูสถานที่ได้ด้วยการชี้ที่โหนดบนแผนที่
-
-ตั้งระดับเพลงและเอฟเฟกต์ได้ที่ **ตั้งค่าเสียง** ใช้ 0% เพื่อปิดช่องนั้น ค่าจะกลับมาเมื่อเปิดเกมใหม่ บน Windows เก็บที่ `%LOCALAPPDATA%\Tour de Lost\audio.properties` เพลงประกอบและเสียงเอฟเฟกต์อยู่ใน `resources/sounds/` แต่ละด่านมีเพลงของตัวเองและเล่นต่อในบทเรียน ดู [รายชื่อเพลงและแหล่งอ้างอิง](docs/level-soundtracks.md)
-
-กติกาอ้างอิงคู่มือออกแบบ 15 ด่านของทีม ฉบับวันที่ 29 พฤศจิกายน 2569 รวมผังและกติกาของ L03, L05 และ L15 อ่านรายละเอียดและตัวอย่างผ่านได้ใน [สเปก L01–L15](docs/level-specs.md)
-
-## เครื่องมือ
-
-- JDK 21 หรือใหม่กว่า สคริปต์คอมไพล์ด้วย `--release 21` จึงได้ไฟล์ที่รันบน Java 21 ขึ้นไป
-- VS Code และ Extension Pack for Java หากต้องการ Run/Debug ใน editor
-- PowerShell สำหรับสคริปต์ Build/Run บน Windows
-- ใช้ Swing + Java2D ใน JDK ไม่มีไลบรารีภายนอกที่ต้องดาวน์โหลด
-
-ควรตกลง JDK รุ่นเดียวกันในทีม เครื่องที่ใช้เตรียมโครงนี้มี JDK 26 และคอมไพล์เป็นเป้าหมาย Java 21
-
-## Build และ Run
-
-เปิด Terminal ในโฟลเดอร์โปรเจกต์:
+Extract the project ZIP and open PowerShell in the folder that contains `run.cmd`. Build and launch the game with the following command.
 
 ```powershell
-# คอมไพล์แล้วเปิดเกมแบบสั้น
-.\run
-
-# คอมไพล์
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
-
-# คอมไพล์แล้วเปิดเกมด้วยคำสั่งเต็ม
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
+.\run.cmd
 ```
 
-คำสั่ง `.\run` เรียก `run.cmd` ซึ่งส่งต่อไปยัง `scripts\run.ps1` พร้อมตั้งค่า Execution Policy เฉพาะ process ที่ใช้เปิดเกม จึงไม่เปลี่ยนการตั้งค่า PowerShell ของเครื่องแบบถาวร สคริปต์ใช้คลาสจาก `work/cli` แยกจากไฟล์ที่ VS Code คอมไพล์อัตโนมัติลง `bin`
+To compile the source without launching the game, run this command from the same folder.
 
-ใน VS Code:
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+```
 
-1. เปิดโฟลเดอร์โปรเจกต์นี้ทั้งโฟลเดอร์
-2. กด `Ctrl+Shift+B` เพื่อ Build
-3. เลือก `Terminal > Run Task > Tour de Lost: Run` เพื่อรัน
-4. หรือกด `F5` แล้วเลือก `Tour de Lost` เพื่อ Debug
+The build writes compiled classes and copies game resources to `work/cli/`. If the launcher cannot find the JDK, set `JAVA_HOME` to the JDK installation folder. For example, use `C:\Program Files\Java\jdk-21` without adding `\bin`. In VS Code, use **Ctrl+Shift+B** to build or **F5** to debug with the **Tour de Lost** configuration.
 
-สคริปต์หา JDK จาก `JAVA_HOME`, PATH ที่ชี้ไปยัง JDK จริง และโฟลเดอร์ติดตั้งทั่วไป โดยข้าม Oracle `javapath` launcher shims หากหาไม่พบ ให้ตั้ง `JAVA_HOME` ไปยังโฟลเดอร์ JDK เช่น `C:\Program Files\Java\jdk-26` โดยไม่ต่อท้าย `bin`
+## How to play
 
-หาก Run Task ใช้งานได้ แต่ F5 หา JDK ไม่พบ ให้เลือก JDK ในคำสั่ง `Java: Configure Java Runtime` ของ VS Code อย่า commit path เครื่องส่วนตัวลงไฟล์ตั้งค่าส่วนกลาง
+The game interface is in Thai. The English names below identify the corresponding buttons.
 
-## ทดสอบ
+1. Select **Start Game** (**เริ่มเกม**) to open L01, or **Select Level** (**เลือกด่าน**) to choose any of the 15 levels.
+2. Read the story and objective, inspect the map, and select **Start Mission** (**เริ่มเกม**). In L01, location names appear beneath the buildings. In other levels, hover over a node to see its location.
+3. Click a neighboring node connected by a road to move. Use the action buttons in the side panel to perform tasks at your current location. The panel shows mission progress, feedback, and any resources the level tracks.
+4. Select **Open Lesson** (**เปิดบทเรียน**) after completing the objective. Use the previous and next buttons to follow the algorithm’s decisions, calculations, and graph highlights.
+5. To retry, select **Restart** (**เริ่มใหม่**). This resets the player position, resources, travel history, and mission progress so you can play again immediately. The story and objective briefing appears when you enter a level from the menu.
 
-GitHub Actions รันชุด world, game และตรวจ layout แบบ headless บน Windows ด้วย JDK 21 เมื่ออัปเดต PR เข้า `main` และเมื่อมี push เข้า `main`
+The **Audio Settings** menu (**ตั้งค่าเสียง**) controls music and sound effects independently. Set either slider to 0% to mute it. The game remembers the settings between launches.
+
+## Missions and lessons
+
+| Level | Country | Mission | Lesson topic |
+| --- | --- | --- | --- |
+| L01 | Thailand | Check the medicine’s temperature and deliver it within the energy budget. | Dijkstra’s shortest-path algorithm |
+| L02 | Japan | Deliver food in at most three road segments. | Breadth-first search (BFS) |
+| L03 | Norway | Survey buildings in the fog and rewind the signal cable back to base. | Depth-first search (DFS) |
+| L04 | Iceland | Extend power from a single plant within the construction budget. | Prim’s minimum spanning tree algorithm |
+| L05 | Germany | Build in two districts, then merge them within the construction budget. | Kruskal’s minimum spanning tree algorithm |
+| L06 | Netherlands | Send eight units of water per round to the central tank. | Maximum flow |
+| L07 | India | Isolate the water supply by closing valves with a total capacity of at most four. | Minimum cut |
+| L08 | Egypt | Increase the existing water flow from five to seven units per round. | Maximum flow |
+| L09 | Italy | Complete prerequisite tasks and open the harbor. | Topological sorting |
+| L10 | South Korea | Record a directed cycle and submit it as evidence. | Directed cycle detection |
+| L11 | Sweden | Remove one fuse to break every directed cycle. | Directed cycle detection |
+| L12 | Brazil | Cover every road with at most six checkpoints. | Vertex cover approximation |
+| L13 | New Zealand | Build a backup road and test what happens when each building closes. | Biconnected components |
+| L14 | Switzerland | Choose a processing order that adds at most two new data links. | Symbolic Cholesky factorization |
+| L15 | Singapore | Reassign services while preserving communication links. | Graph endomorphisms |
+
+See the [level specifications](docs/level-specs.md) for the full rules and example solutions.
+
+## How the program works
+
+`tourdelost.Main` launches the Swing interface. Each level combines a graph, a starting node, a story, and a mission. Nodes represent locations or equipment. Edges represent roads, cables, pipes, or dependencies, depending on the level. The graph records the direction, cost, or capacity that applies to each connection.
+
+`GameSession` tracks one attempt. It checks movement and travel costs, records the player’s moves, and hands mission-specific actions to the current `Mission`. Individual mission classes define their own actions, objectives, and completion rules through the same abstract class. For example, the medicine delivery mission checks the delivery location and temperature inspection, while a water mission checks the flow through pipes.
+
+On success, the mission makes a `Lesson` available. A lesson contains an ordered sequence of explanations, calculations, and graph highlights that the interface displays as the player steps through it.
+
+| Path | Contents |
+| --- | --- |
+| `src/tourdelost/world/` | Graph, node, edge, and player models, movement records, and level maps |
+| `src/tourdelost/game/` | Level definitions, game session, and mission-specific rules |
+| `src/tourdelost/algorithm/` | Graph algorithm implementations and demonstration logic |
+| `src/tourdelost/lesson/` | Lesson and step data models |
+| `src/tourdelost/ui/` | Swing screens, map rendering, animation, input, and audio |
+| `resources/images/` and `resources/sounds/` | Bundled graphics, music, and sound effects |
+| `scripts/` and `tests/` | Build and launch scripts and automated Java tests |
+
+The game’s input data consists of authored level graphs and mission definitions. [WorldLevelMaps.java](src/tourdelost/world/WorldLevelMaps.java) defines the map layouts, starting nodes, and connections. [Levels.java](src/tourdelost/game/Levels.java) defines the stories, objectives, location names, and mission bindings. The project uses deterministic game rules and graph algorithms, so an external dataset and a trained model are unnecessary to run it.
+
+See the [game design notes](docs/game-design.md), [module interfaces](docs/interfaces.md), and [soundtrack credits](docs/level-soundtracks.md) for supporting documentation.
+
+## Tests
+
+Run the world and gameplay tests from PowerShell in the project folder.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-world.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-game.ps1
 ```
 
-ชุด world ตรวจกราฟ การเดิน ต้นทุน ประวัติ และ Swing Preview ส่วนชุด game ใช้หน้าหลักของเกมแบบ headless เพื่อตรวจเมนูเลือกด่าน เรื่องราวก่อนเริ่มภารกิจ การเดิน กิจกรรม ผลภารกิจ การเริ่มใหม่ และบทเรียนครบ 15 ด่าน พร้อมตรวจค่าคำนวณและภาพผังที่ไฮไลต์ของบทเรียนทุกขั้นใน L01–L15 เมื่อรันครบชุด ระบบจะตรวจเรื่องราว เป้าหมาย และปุ่มเริ่มของทั้ง 15 ด่านที่ขนาดเล็กสุดและขนาดปกติ ระบุรหัสด่านท้ายคำสั่งเพื่อทดสอบแยกด่าน เช่น `-File .\scripts\test-game.ps1 L01`
+The world tests cover graph traversal, movement costs and history, and the map preview. The gameplay tests cover mission flows, lesson steps, and screen layout across all 15 levels. To run a single level’s gameplay tests, append its ID to the second command, for example `L01`.
 
-ตรวจหน้าต่าง Swing จริงบน Windows และบันทึกภาพก่อนและหลังเริ่มภารกิจทั้ง 15 ด่าน รวมถึงหน้าตั้งค่าที่ขนาดหน้าต่างขั้นต่ำและขนาดปกติได้ด้วยคำสั่งนี้
+To open real Swing windows and capture screenshots on a Windows desktop, run the desktop smoke test.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-desktop.ps1 -Snapshots work\desktop-qa
 ```
-
-## โครงสร้างและเจ้าของงาน
-
-```text
-src/tourdelost/
-  Main.java       จุดเริ่มโปรแกรมและการเชื่อมระบบ
-  world/          Pai: กราฟ ผู้เล่น และการเดิน
-  ui/             Dream: หน้าจอ เมาส์ แอนิเมชัน และธีมเมือง
-  game/           Book: ด่าน ทรัพยากร กิจกรรม และสถานะเกม
-    mission/      Book: กติกาและผลภารกิจ
-  algorithm/      Korn: อัลกอริทึม ผลอ้างอิง และขั้นตอนสาธิต
-  lesson/         Korn: เนื้อหาและการควบคุมบทเรียน
-resources/        ภาพ เสียง ข้อมูลด่าน และบทเรียน
-run.cmd           คำสั่งสั้นสำหรับคอมไพล์และเปิดเกมบน Windows
-scripts/          Build/Run บน Windows
-docs/             กติกาเกมและข้อตกลงของทีม
-bin/              ผลคอมไพล์จาก VS Code
-work/cli/         ผลคอมไพล์จากสคริปต์ Build, Run และ Test
-```
-
-เมื่อเพิ่มไฟล์ข้อมูล ให้ใช้ UTF-8 และอ่าน resource ผ่าน classpath เช่น `Main.class.getResource("/images/player/hero.png")` สคริปต์และ launch configuration ใส่ `resources/` ใน classpath แล้ว หากอ่าน `.properties` ที่มีภาษาไทย ให้ใช้ Reader ที่กำหนด UTF-8
-
-## พัฒนาร่วมกัน
-
-อ่าน `docs/game-design.md` สำหรับกติกากลาง และ `docs/interfaces.md` สำหรับการเชื่อมกราฟ หน้าจอ ภารกิจ และบทเรียน ติดตามงานใน GitHub Issues ของ `Golden-Husky/Tour-de-Lost`
