@@ -172,6 +172,13 @@ public final class GameplayLayoutTest {
 
     static void checkPlayingObjective(GameContent game, String id) {
         layout(game);
+        for (String name : new String[] {"ย้อนขั้นก่อนหน้า", "ส่งคำสั่งเริ่มด่านใหม่"}) {
+            AbstractButton control = button(game, name);
+            require(control.getVisibleRect().equals(new Rectangle(control.getSize())),
+                "Shared mission control is clipped: " + name + " at " + game.getSize());
+            require(control.getFontMetrics(control.getFont()).stringWidth(control.getText()) < control.getWidth() - 12,
+                "Shared mission control text is clipped: " + name);
+        }
         var card = visibleCard(game);
         var map = mapOf(card);
         var objective = displayedText(card, "เป้าหมาย");

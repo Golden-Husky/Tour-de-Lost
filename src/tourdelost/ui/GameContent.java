@@ -119,6 +119,13 @@ final class GameContent extends JPanel {
     }
 
     private void perform(String id) {
+        if (id.equals(GameSession.UNDO_ACTION_ID)) {
+            if (session.undo()) {
+                audio.play(AudioPlayback.Cue.ACTION);
+                refreshGameplay();
+            }
+            return;
+        }
         session.perform(id);
         playOutcome(AudioPlayback.Cue.ACTION);
         refreshGameplay();
@@ -144,10 +151,7 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
-        List<MoveRecord> travelHistory = switch (level.id()) {
-            case "L01", "L02", "L03", "L04" -> session.travelHistory();
-            default -> List.of();
-        };
+        List<MoveRecord> travelHistory = session.travelHistory();
         gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),
             travelHistory);
     }
@@ -160,8 +164,10 @@ final class GameContent extends JPanel {
         };
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
-        var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
-            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
+        var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
+            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
+        actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
+            session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));
         MissionOutcome outcome = switch (session.status()) {
             case WON -> MissionOutcome.SUCCESS;
             case LOST -> MissionOutcome.FAILURE;
@@ -174,7 +180,10 @@ final class GameContent extends JPanel {
 
     private void openNextLevel() {
         if (session.status() == Status.WON) {
-            Levels.nextAfter(level.id()).ifPresent(next -> openLevel(next, gameplayBackScreen));
+            Levels.nextAfter(level.id()).ifPresent(next -> {
+                audio.play(AudioPlayback.Cue.ACTION);
+                openLevel(next, gameplayBackScreen);
+            });
         }
     }
 

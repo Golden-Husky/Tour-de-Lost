@@ -45,8 +45,9 @@ final class MissionSummary extends JPanel {
     private final UiButton restart = UiButton.primary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton next = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
     private final UiButton back = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
+    private final UiButton undo = UiButton.secondary("ย้อนขั้น", "ย้อนขั้นก่อนหน้า");
 
-    MissionSummary(Runnable openLesson, Runnable nextLevel, Runnable retry, Runnable leave) {
+    MissionSummary(Runnable openLesson, Runnable nextLevel, Runnable retry, Runnable leave, Runnable undoStep) {
         super(new GridBagLayout());
         setOpaque(false);
         setVisible(false);
@@ -80,6 +81,7 @@ final class MissionSummary extends JPanel {
         card.add(contents, BorderLayout.CENTER);
 
         back.addActionListener(event -> leave.run());
+        undo.addActionListener(event -> undoStep.run());
         restart.addActionListener(event -> retry.run());
         lesson.addActionListener(event -> openLesson.run());
         next.addActionListener(event -> nextLevel.run());
@@ -89,7 +91,14 @@ final class MissionSummary extends JPanel {
         footer.add(restart);
         footer.add(lesson);
         footer.add(next);
-        card.add(footer, BorderLayout.SOUTH);
+        JPanel undoRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        undoRow.setOpaque(false);
+        undoRow.add(undo);
+        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        controls.setOpaque(false);
+        controls.add(undoRow, BorderLayout.NORTH);
+        controls.add(footer, BorderLayout.SOUTH);
+        card.add(controls, BorderLayout.SOUTH);
         add(card);
     }
 
@@ -109,6 +118,10 @@ final class MissionSummary extends JPanel {
         detail.setParagraphAttributes(alignment, false);
         lesson.setVisible(success);
         next.setVisible(state.nextLevelAvailable());
+        undo.setEnabled(state.actions().stream().anyMatch(action ->
+            action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
+                && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
+        undo.setPreferredSize(new Dimension(162, 40));
         var buttonSize = new Dimension(next.isVisible() ? 132 : 162, 56);
         for (UiButton action : new UiButton[] {back, restart, lesson, next}) {
             action.setPreferredSize(buttonSize);
@@ -140,7 +153,7 @@ final class MissionSummary extends JPanel {
         private ResultCard() {
             super(new BorderLayout(0, 12));
             setOpaque(false);
-            setPreferredSize(new Dimension(634, 328));
+            setPreferredSize(new Dimension(634, 376));
             setBorder(BorderFactory.createEmptyBorder(22, 26, 23, 26));
         }
 
