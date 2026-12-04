@@ -42,6 +42,7 @@ public final class GameFlowTest {
             case "L08" -> checkL08();
             case "L09" -> checkL09();
             case "L10" -> checkL10();
+            case "L11" -> checkL11();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -255,6 +256,29 @@ public final class GameFlowTest {
         wins("Acyclic Checker");
         press("เริ่มใหม่");
         expect("ตำแหน่ง: G", "เลือกจุดเริ่มบันทึกได้เอง");
+    }
+
+    private void checkL11() {
+        start("L11");
+        press("ปลด A→B");
+        walk("B");
+        press("ปลด B→F");
+        expect("ปลดได้ครั้งละหนึ่งเส้น");
+        press("ส่งแผนซ่อม");
+        expect("ยังมีวงรอ");
+        noButton("เปิดบทเรียน");
+        press("กู้คืน A→B");
+        walk("F");
+        press("ปลด F→G");
+        press("ส่งแผนซ่อม");
+        expect("ยังมีวงรอ");
+        press("กู้คืน F→G");
+        press("ปลด B→F");
+        walk("B");
+        press("ส่งแผนซ่อม");
+        wins("Acyclic Checker");
+        press("เริ่มใหม่");
+        expect("1 / 1", "ยังไม่ปลดเงื่อนไข");
     }
 
     private void select(String id) {

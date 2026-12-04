@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.RepairCycleMission;
 import tourdelost.game.mission.RecordCycleMission;
 import tourdelost.game.mission.HarborTasksMission;
 import tourdelost.game.mission.ValveCutMission;
@@ -42,7 +43,10 @@ public final class Levels {
             Map.of("A", "สำนักงานอนุญาต", "B", "จุดตรวจท่าเรือ", "C", "สถานีวิทยุ", "D", "สถานีระบบน้ำ", "E", "ลานขนถ่าย", "F", "ศูนย์ตรวจความปลอดภัย", "G", "ประตูท่าเรือ"), HarborTasksMission::new),
         level("L10", "South Korea", "หาวงรอในย่านโรงงาน",
             "เดินไปเลือกจุดเริ่มบันทึก ตามลูกศรจริงโดยไม่ซ้ำจุดระหว่างทาง ปิดวงที่จุดเดิมแล้วส่งหลักฐาน",
-            Map.of("A", "สำนักงานใบสั่งงาน", "B", "ฝ่ายต้นแบบ", "C", "แผนกบรรจุ", "D", "ห้องตรวจคุณภาพ", "E", "ฝ่ายรับรอง", "F", "คลังสินค้า", "G", "ลานจัดส่ง"), RecordCycleMission::new)
+            Map.of("A", "สำนักงานใบสั่งงาน", "B", "ฝ่ายต้นแบบ", "C", "แผนกบรรจุ", "D", "ห้องตรวจคุณภาพ", "E", "ฝ่ายรับรอง", "F", "คลังสินค้า", "G", "ลานจัดส่ง"), RecordCycleMission::new),
+        level("L11", "Sweden", "ซ่อมวงรอด้วยฟิวส์ตัวเดียว",
+            "เลือกปลด A→B, B→F หรือ F→G ได้ครั้งละหนึ่งเส้น ยืนที่ปลายเส้นแล้วส่งแผนเมื่อไม่มีวงรอ",
+            Map.of("A", "สำนักงานใบอนุญาต", "B", "ฝ่ายประปา", "C", "คลังส่งของ", "D", "โรงเรียนเทศบาล", "E", "ฝ่ายไฟฟ้า", "F", "ศูนย์ทดสอบ", "G", "ศูนย์ชุมชน", "H", "สถานีรถโดยสาร"), RepairCycleMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,
