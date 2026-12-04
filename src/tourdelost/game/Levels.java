@@ -1,5 +1,6 @@
 package tourdelost.game;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -98,6 +99,11 @@ public final class Levels {
 
     public static Optional<Level> find(String id) {
         return PLAYABLE.stream().filter(level -> level.id().equals(id)).findFirst();
+    }
+
+    public static Optional<Level> nextAfter(Level current) {
+        return PLAYABLE.stream().filter(level -> level.id().compareTo(current.id()) > 0)
+            .min(Comparator.comparing(Level::id));
     }
 
     public static Optional<Level> first() {

@@ -112,6 +112,7 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         startMission();
         require(visibleStory().isEmpty(), "Starting should clear the story from the gameplay HUD");
+        noButton("ด่านถัดไป");
         expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
 
         GraphMapPanel map = clickMap("A");
@@ -134,6 +135,7 @@ public final class GameFlowTest {
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         noButton("เปิดบทเรียน");
+        noButton("ด่านถัดไป");
 
         press("เริ่มใหม่");
         walk("A", "H");
@@ -143,16 +145,15 @@ public final class GameFlowTest {
         expect("1 / 11");
         press("ส่งยา");
         wins("Dijkstra", LessonExpectations.delivery());
-        press("เริ่มใหม่");
-        expect("ตำแหน่ง: S", "11 / 11");
-        noButton("เปิดบทเรียน");
+        press("ด่านถัดไป");
+        expectIntro("L02");
+        startMission();
+        expect("ตำแหน่ง: S", "3 / 3");
+        noButton("ด่านถัดไป");
         press("ย้อนกลับ");
         require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
-        require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.MENU)),
-            "Returning to the selector should restore menu music once");
-        press("เลือกด่าน L02");
-        expectIntro("L02");
-        require(music.getLast() == MusicTrack.L02, "Selecting another level should switch the soundtrack");
+        require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.L02, MusicTrack.MENU)),
+            "Continuing should cue the next soundtrack, then Back should restore menu music");
     }
 
     private void checkL02() {
@@ -168,6 +169,9 @@ public final class GameFlowTest {
             press("ส่งอาหาร");
             wins("BFS", LessonExpectations.foodDelivery());
         }
+        press("ด่านถัดไป");
+        expectIntro("L03");
+        require(music.getLast() == MusicTrack.L03, "Progression should follow the displayed level numbers");
     }
 
     private void checkL04() {
@@ -531,6 +535,7 @@ public final class GameFlowTest {
         press("มอบ H ให้ C");
         press("ส่งแผนมอบหมาย");
         wins("Endomorphism Animator", LessonExpectations.service("B", "A", "B", "C"));
+        noButton("ด่านถัดไป");
     }
 
     private void select(String id) {
