@@ -24,13 +24,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
 import tourdelost.world.Node;
 
-/** วางป้ายและเส้นทางจริงของด่านแรกลงบนภาพชุมชนริมคลอง */
+/** วาดสถานที่ ป้าย และทางเดินจริงบนฉากของด่าน */
 final class CanalMapArt {
     static final int WIDTH = 1672;
     static final int HEIGHT = 941;
@@ -48,7 +49,7 @@ final class CanalMapArt {
     private static final Font NODE_FONT = UiFonts.create(Font.BOLD, 30);
     private static final Font PLACE_FONT = UiFonts.create(Font.BOLD, 22);
     private static final double LANDMARK_SCALE = .60;
-    private static final Map<String, Landmark> LANDMARKS = Map.of(
+    private static final Map<String, Landmark> THAILAND_LANDMARKS = Map.of(
         "S", new Landmark(158, 376, -154, -153, loadIcon("S")),
         "A", new Landmark(482, 300, -152, -142, loadIcon("A")),
         "H", new Landmark(887, 326, -157, -146, loadIcon("H")),
@@ -57,34 +58,49 @@ final class CanalMapArt {
         "T", new Landmark(884, 551, -167, -144, loadIcon("T")),
         "D", new Landmark(947, 813, -172, -129, loadIcon("D"))
     );
+    private final Map<String, Landmark> landmarks;
+    private final Consumer<Graphics2D> backdrop;
+
+    CanalMapArt() {
+        this(THAILAND_LANDMARKS, CanalMapArt::paintThailandBackdrop);
+    }
+
+    CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop) {
+        this.landmarks = Map.copyOf(landmarks);
+        this.backdrop = backdrop;
+    }
 
     void paintBackdrop(Graphics2D graphics, int width, int height) {
         Graphics2D scene = (Graphics2D) graphics.create();
         try {
             scene.scale(width / (double) WIDTH, height / (double) HEIGHT);
             scene.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            scene.setPaint(new GradientPaint(0, 0, new Color(0xf9dccb), 0, HEIGHT, new Color(0xfff1df)));
-            scene.fillRect(0, 0, WIDTH, HEIGHT);
-            Path2D canal = new Path2D.Double();
-            canal.moveTo(-85, 604);
-            canal.curveTo(80, 624, 70, 825, 302, 840);
-            canal.curveTo(471, 858, 551, 784, 690, 804);
-            canal.curveTo(883, 835, 881, 951, 1144, 901);
-            canal.curveTo(1390, 867, 1500, 764, 1740, 790);
-            scene.setStroke(new BasicStroke(96, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            scene.setColor(new Color(0xd2e0c8));
-            scene.draw(canal);
-            scene.setStroke(new BasicStroke(70, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            scene.setColor(new Color(0xa9d5ce));
-            scene.draw(canal);
-            scene.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-                10, new float[] {28, 37}, 0));
-            scene.setColor(new Color(0xd5eae0));
-            scene.draw(canal);
-            paintCanalDetails(scene);
+            backdrop.accept(scene);
         } finally {
             scene.dispose();
         }
+    }
+
+    private static void paintThailandBackdrop(Graphics2D scene) {
+        scene.setPaint(new GradientPaint(0, 0, new Color(0xf9dccb), 0, HEIGHT, new Color(0xfff1df)));
+        scene.fillRect(0, 0, WIDTH, HEIGHT);
+        Path2D canal = new Path2D.Double();
+        canal.moveTo(-85, 604);
+        canal.curveTo(80, 624, 70, 825, 302, 840);
+        canal.curveTo(471, 858, 551, 784, 690, 804);
+        canal.curveTo(883, 835, 881, 951, 1144, 901);
+        canal.curveTo(1390, 867, 1500, 764, 1740, 790);
+        scene.setStroke(new BasicStroke(96, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        scene.setColor(new Color(0xd2e0c8));
+        scene.draw(canal);
+        scene.setStroke(new BasicStroke(70, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        scene.setColor(new Color(0xa9d5ce));
+        scene.draw(canal);
+        scene.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+            10, new float[] {28, 37}, 0));
+        scene.setColor(new Color(0xd5eae0));
+        scene.draw(canal);
+        paintCanalDetails(scene);
     }
 
     private static void paintCanalDetails(Graphics2D scene) {
@@ -168,7 +184,7 @@ final class CanalMapArt {
     }
 
     Point2D.Double center(String nodeId, int width, int height) {
-        Landmark place = LANDMARKS.get(nodeId);
+        Landmark place = landmarks.get(nodeId);
         return new Point2D.Double(place.x() * width / (double) MAP_WIDTH, place.y() * height / (double) HEIGHT);
     }
 
@@ -178,7 +194,7 @@ final class CanalMapArt {
         }
         double x = point.x * (double) MAP_WIDTH / width;
         double y = point.y * (double) HEIGHT / height;
-        return LANDMARKS.entrySet().stream()
+        return landmarks.entrySet().stream()
             .filter(entry -> entry.getValue().hit(x, y))
             .map(Map.Entry::getKey)
             .findFirst();
@@ -196,19 +212,19 @@ final class CanalMapArt {
         paintRoutes(graphics, graph, latestByRoad);
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         for (Node node : graph.nodes()) {
-            Landmark place = LANDMARKS.get(node.id());
+            Landmark place = landmarks.get(node.id());
             AffineTransform transform = AffineTransform.getTranslateInstance(place.iconLeft(), place.iconTop());
-            transform.scale(LANDMARK_SCALE, LANDMARK_SCALE);
+            transform.scale(place.scale(), place.scale());
             graphics.drawImage(place.icon(), transform, null);
         }
         paintDestinations(graphics, graph, places, current, hovered, visited);
     }
 
-    private static void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad) {
+    private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad) {
         graphics.setFont(COST_FONT);
         for (Edge edge : graph.edges()) {
-            Landmark from = LANDMARKS.get(edge.fromNodeId());
-            Landmark to = LANDMARKS.get(edge.toNodeId());
+            Landmark from = landmarks.get(edge.fromNodeId());
+            Landmark to = landmarks.get(edge.toNodeId());
             Line2D.Double road = roadSegment(from, to);
             graphics.setColor(INK);
             graphics.setStroke(new BasicStroke(17, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -219,11 +235,11 @@ final class CanalMapArt {
             graphics.draw(road);
             if (traveled != null) {
                 paintTravelDirection(graphics,
-                    roadSegment(LANDMARKS.get(traveled.fromNodeId()), LANDMARKS.get(traveled.toNodeId())));
+                    roadSegment(landmarks.get(traveled.fromNodeId()), landmarks.get(traveled.toNodeId())));
             }
         }
         for (Edge edge : graph.edges()) {
-            Line2D.Double road = roadSegment(LANDMARKS.get(edge.fromNodeId()), LANDMARKS.get(edge.toNodeId()));
+            Line2D.Double road = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
             int x = (int) Math.round((road.x1 + road.x2) / 2.0);
             int y = (int) Math.round((road.y1 + road.y2) / 2.0);
             paintCard(graphics, x - 20, y - 17, 40, 34, PAPER);
@@ -244,8 +260,8 @@ final class CanalMapArt {
     }
 
     Point2D.Double walkPosition(String fromId, String toId, double progress, int width, int height) {
-        Landmark from = LANDMARKS.get(fromId);
-        Landmark to = LANDMARKS.get(toId);
+        Landmark from = landmarks.get(fromId);
+        Landmark to = landmarks.get(toId);
         Line2D.Double road = roadSegment(from, to);
         final double entrance = .18;
         Point2D.Double position;
@@ -283,11 +299,11 @@ final class CanalMapArt {
         graphics.draw(chevron);
     }
 
-    private static void paintDestinations(Graphics2D graphics, Graph graph, Map<String, String> places, String current,
+    private void paintDestinations(Graphics2D graphics, Graph graph, Map<String, String> places, String current,
                                           String hovered, Set<String> visited) {
         for (Node node : graph.nodes()) {
             String id = node.id();
-            Landmark place = LANDMARKS.get(id);
+            Landmark place = landmarks.get(id);
             boolean here = id.equals(current);
             int left = place.left();
             int top = place.y() - NODE_RADIUS;
@@ -355,7 +371,10 @@ final class CanalMapArt {
         }
     }
 
-    private record Landmark(int x, int y, int offsetX, int offsetY, BufferedImage icon) {
+    record Landmark(int x, int y, int offsetX, int offsetY, BufferedImage icon, double scale) {
+        Landmark(int x, int y, int offsetX, int offsetY, BufferedImage icon) {
+            this(x, y, offsetX, offsetY, icon, LANDMARK_SCALE);
+        }
         private int left() {
             return x - NODE_RADIUS;
         }
@@ -373,16 +392,16 @@ final class CanalMapArt {
         }
 
         private double iconLeft() {
-            return roadX() + offsetX * LANDMARK_SCALE;
+            return roadX() + offsetX * scale;
         }
 
         private double iconTop() {
-            return y - PLATE_HALF_HEIGHT - 5 + offsetY * LANDMARK_SCALE;
+            return y - PLATE_HALF_HEIGHT - 5 + offsetY * scale;
         }
 
         private boolean hit(double pointerX, double pointerY) {
-            int iconX = (int) Math.floor((pointerX - iconLeft()) / LANDMARK_SCALE);
-            int iconY = (int) Math.floor((pointerY - iconTop()) / LANDMARK_SCALE);
+            int iconX = (int) Math.floor((pointerX - iconLeft()) / scale);
+            int iconY = (int) Math.floor((pointerY - iconTop()) / scale);
             return new RoundRectangle2D.Double(left() - 8, y - PLATE_HALF_HEIGHT - 8, PLATE_WIDTH + 16,
                 2 * PLATE_HALF_HEIGHT + 16, 2 * PLATE_HALF_HEIGHT, 2 * PLATE_HALF_HEIGHT).contains(pointerX, pointerY)
                 || Point2D.distanceSq(x, y, pointerX, pointerY) <= (NODE_RADIUS + 8) * (NODE_RADIUS + 8)

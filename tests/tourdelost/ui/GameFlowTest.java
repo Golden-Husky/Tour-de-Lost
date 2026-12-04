@@ -589,7 +589,8 @@ public final class GameFlowTest {
         require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
         BufferedImage rendered = renderMap(map);
         if (map.getParent() instanceof CanalGameplayHud) {
-            require(expectedTheme.equals(CityTheme.forLevel("L01")), "The canal HUD appeared on a different level");
+            require(expectedTheme.equals(CityTheme.forLevel("L01")) || expectedTheme.equals(CityTheme.forLevel("L02")),
+                "The shared illustrated HUD appeared on a different level");
             var center = map.nodeCenter("S");
             require((rendered.getRGB(center.x, center.y) >>> 24) != 0, "The illustrated map did not draw the start");
         } else {

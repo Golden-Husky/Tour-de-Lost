@@ -30,14 +30,15 @@ import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
 
-/** หน้าภารกิจยาด่วนริมคลองที่ใช้ทั้งขณะอ่าน briefing และระหว่างเล่น */
+/** โครงหน้าภารกิจของด่านที่ใช้ฉากเต็มขอบ */
 final class CanalGameplayHud extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final Color MUTED = new Color(0xe7ddc7);
     private static final Color DONE = new Color(0xb2e9cf);
 
-    private final transient CanalMapArt art = new CanalMapArt();
+    private final transient CanalMapArt art;
+    private final boolean japan;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
@@ -62,9 +63,11 @@ final class CanalGameplayHud extends JPanel {
     private final GraphMapPanel map;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable backAction) {
+                     Runnable backAction, boolean japan) {
         super(null);
         this.map = map;
+        this.japan = japan;
+        art = japan ? JapanMapArt.createBoard() : new CanalMapArt();
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -77,7 +80,12 @@ final class CanalGameplayHud extends JPanel {
         energy.setIcon(HudIcon.ENERGY);
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
-        inspection.setIcon(HudIcon.THERMOMETER);
+        inspection.setIcon(japan ? null : HudIcon.THERMOMETER);
+        secondStep.setVisible(!japan);
+        if (japan) {
+            deliver.setText("ส่งอาหาร");
+            deliver.getAccessibleContext().setAccessibleName("ส่งอาหาร");
+        }
         inspection.setHorizontalTextPosition(SwingConstants.LEFT);
         delivery.setHorizontalTextPosition(SwingConstants.LEFT);
 
@@ -129,17 +137,22 @@ final class CanalGameplayHud extends JPanel {
     }
 
     void update(GameplayViewState state, Set<String> completedLocations, List<MoveRecord> travelHistory) {
-        boolean inspected = completedLocations.contains("H");
         level.setText(state.levelTitle());
         levelName.setText(state.objective().lines().findFirst().orElseThrow());
         energy.setText(state.resources().stream().findFirst()
             .map(resource -> resource.label() + " " + resource.displayValue()).orElse(""));
         position.setText("ตำแหน่ง: " + state.currentNodeId());
-        firstStep.setFill(inspected ? DONE : GOLD);
-        secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
-        inspection.setText(inspected ? "1  ตรวจอุณหภูมิยาแล้ว" : "1  ตรวจอุณหภูมิยาที่ H");
-        delivery.setText(state.lessonAvailable() ? "2  ส่งยาสำเร็จ" : "2  ส่งยาที่โรงพยาบาล T");
-        delivery.setIcon(inspected ? null : HudIcon.LOCK);
+        if (japan) {
+            firstStep.setFill(state.lessonAvailable() ? DONE : GOLD);
+            inspection.setText(state.lessonAvailable() ? "1  ส่งอาหารสำเร็จ" : "1  ส่งอาหารที่ศูนย์เทศกาล T");
+        } else {
+            boolean inspected = completedLocations.contains("H");
+            firstStep.setFill(inspected ? DONE : GOLD);
+            secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
+            inspection.setText(inspected ? "1  ตรวจอุณหภูมิยาแล้ว" : "1  ตรวจอุณหภูมิยาที่ H");
+            delivery.setText(state.lessonAvailable() ? "2  ส่งยาสำเร็จ" : "2  ส่งยาที่โรงพยาบาล T");
+            delivery.setIcon(inspected ? null : HudIcon.LOCK);
+        }
         inspect.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("inspect")));
         deliver.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
         restart.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
@@ -159,7 +172,7 @@ final class CanalGameplayHud extends JPanel {
             traveledRoute.setText(route.toString());
         }
         int spent = moves.stream().mapToInt(MoveRecord::cost).sum();
-        spentEnergy.setText("ใช้พลังงาน " + spent + " หน่วย");
+        spentEnergy.setText(japan ? "เดิน " + spent + " ช่วงถนน" : "ใช้พลังงาน " + spent + " หน่วย");
         map.showTravelHistory(moves);
     }
 

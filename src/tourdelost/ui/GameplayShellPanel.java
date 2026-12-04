@@ -109,11 +109,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        if (levelId.equals("L02")) {
-            graphMapPanel.useJapanBoard();
-        }
-        canalHud = levelId.equals("L01")
-            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction)
+        boolean japan = levelId.equals("L02");
+        canalHud = levelId.equals("L01") || japan
+            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, japan)
             : null;
 
         storyArea = createTextArea("เรื่องราว");
@@ -181,8 +179,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         updateActions(state);
         if (canalHud != null) {
             canalHud.update(state, marks.nodes(), travelHistory);
-        } else {
-            graphMapPanel.showTravelHistory(travelHistory);
         }
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());

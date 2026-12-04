@@ -90,9 +90,9 @@ public final class GameplayLayoutTest {
         require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
         var map = mapOf(card);
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
-        if (id.equals("L01")) {
+        if (id.equals("L01") || id.equals("L02")) {
             require(map.getParent() instanceof CanalGameplayHud,
-                "L01 briefing should render over the illustrated canal board");
+                "Briefing should render over the full-width illustrated board for " + id);
         } else {
             checkSidebar(game, card, level);
         }

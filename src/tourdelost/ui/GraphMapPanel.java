@@ -75,7 +75,6 @@ final class GraphMapPanel extends JPanel {
     private transient List<Edge> candidateRoads = List.of();
     private transient Map<String, EdgeNote> edgeNotes = Map.of();
     private transient CanalMapArt canalArt;
-    private boolean japanBoard;
     private transient List<Point2D.Double> canalFootAnchors = List.of();
     private transient List<MoveRecord> travelHistory = List.of();
     private transient CharacterMotion characterMotion;
@@ -124,11 +123,6 @@ final class GraphMapPanel extends JPanel {
 
     void useTheme(CityTheme theme) {
         this.theme = theme;
-    }
-
-    void useJapanBoard() {
-        japanBoard = true;
-        nodeCenters.clear();
     }
 
     void useCanalBoard(CanalMapArt art) {
@@ -331,10 +325,7 @@ final class GraphMapPanel extends JPanel {
             return canalArt.findNodeAt(point, getWidth(), getHeight());
         }
         return nodeCenters.entrySet().stream()
-            .filter(entry -> japanBoard
-                ? JapanMapArt.hitsPlace(entry.getValue(), point, places.get(entry.getKey()),
-                    JapanMapArt.iconSize(getHeight()))
-                : entry.getValue().distance(point) <= NODE_HIT_RADIUS)
+            .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
             .min(Comparator.comparingDouble(entry -> entry.getValue().distanceSq(point)))
             .map(Map.Entry::getKey);
     }
@@ -349,10 +340,6 @@ final class GraphMapPanel extends JPanel {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             if (canalArt != null) {
                 paintCanalBoard(copy);
-                return;
-            }
-            if (japanBoard) {
-                paintJapanBoard(copy);
                 return;
             }
             paintMapBackground(copy);
@@ -381,22 +368,6 @@ final class GraphMapPanel extends JPanel {
         } finally {
             copy.dispose();
         }
-    }
-
-    private void paintJapanBoard(Graphics2D graphics) {
-        JapanMapArt.paintGround(graphics, getWidth(), getHeight());
-        nodeCenters.clear();
-        for (Node node : graph.nodes()) {
-            nodeCenters.put(node.id(), JapanMapArt.position(node.id(), getWidth(), getHeight()));
-        }
-        paintEdges(graphics);
-        int size = JapanMapArt.iconSize(getHeight());
-        for (Node node : graph.nodes()) {
-            String id = node.id();
-            JapanMapArt.paintPlace(graphics, requireNodeCenter(id), id, places.get(id), size,
-                id.equals(currentNodeId), id.equals(hoveredNodeId));
-        }
-        paintCharacter(graphics);
     }
 
     private void paintCanalBoard(Graphics2D graphics) {
@@ -501,21 +472,6 @@ final class GraphMapPanel extends JPanel {
     private void paintEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to,
                            Point2D.Double labelFrom, Point2D.Double labelTo, String label) {
         Shape line = edge.type() == Edge.Type.ROAD ? roadShape(from, to) : new Line2D.Double(from, to);
-        if (japanBoard && edge.type() == Edge.Type.ROAD) {
-            graphics.setColor(JapanMapArt.ROAD_EDGE);
-            graphics.setStroke(new BasicStroke(8, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(line);
-            boolean traveled = travelHistory.stream().anyMatch(move -> move.edgeId().equals(edge.id()));
-            graphics.setColor(traveled ? new Color(0x80aa89) : JapanMapArt.ROAD_FILL);
-            graphics.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(line);
-            if (Math.abs(from.x - to.x) < Math.abs(from.y - to.y) * .4) {
-                labelFrom = shifted(labelFrom, 1, 0, 11);
-                labelTo = shifted(labelTo, 1, 0, 11);
-            }
-            paintEdgeLabel(graphics, label, labelFrom, labelTo);
-            return;
-        }
         if (markedEdgeIds.contains(edge.id())) {
             graphics.setColor(new Color(255, 151, 64, 185));
             graphics.setStroke(new BasicStroke(12.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -694,8 +650,7 @@ final class GraphMapPanel extends JPanel {
         double bounce = 0.0;
         if (motion == null) {
             Point2D.Double center = requireNodeCenter(characterNodeId);
-            double offset = japanBoard ? JapanMapArt.iconSize(getHeight()) * .74 : 28;
-            position = canalArt == null ? new Point2D.Double(center.x - offset, center.y) : center;
+            position = canalArt == null ? new Point2D.Double(center.x - 28, center.y) : center;
             pose = new CharacterPose(0, false);
         } else {
             long now = System.nanoTime();
@@ -717,7 +672,7 @@ final class GraphMapPanel extends JPanel {
             pose = walkingPose(from, to, motion.elapsedNanos(now));
         }
         if (canalArt == null) {
-            paintCharacterShadow(graphics, position, japanBoard ? .70 : 1.0);
+            paintCharacterShadow(graphics, position);
             paintCharacterSprite(graphics, position, pose, bounce);
         } else {
             paintCanalCharacter(graphics, position, pose);
@@ -790,13 +745,13 @@ final class GraphMapPanel extends JPanel {
         return new CharacterPose(step == 0 ? 0 : 2, false);
     }
 
-    private static void paintCharacterShadow(Graphics2D graphics, Point2D.Double position, double scale) {
+    private static void paintCharacterShadow(Graphics2D graphics, Point2D.Double position) {
         graphics.setColor(new Color(11, 40, 67, 65));
         graphics.fill(new Ellipse2D.Double(
-            position.x - 27.0 * scale,
-            position.y + 10.0 * scale,
-            54.0 * scale,
-            14.0 * scale
+            position.x - 27.0,
+            position.y + 10.0,
+            54.0,
+            14.0
         ));
     }
 
@@ -808,9 +763,6 @@ final class GraphMapPanel extends JPanel {
     ) {
         BufferedImage image = playerSprites.frame(pose.frameIndex());
         double scale = Math.min(1.0, getHeight() / 400.0);
-        if (japanBoard) {
-            scale *= .70;
-        }
         double spriteWidth = CHARACTER_WIDTH * scale;
         double spriteHeight = CHARACTER_HEIGHT * scale;
         double x = position.x - (spriteWidth / 2.0);

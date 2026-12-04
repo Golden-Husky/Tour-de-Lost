@@ -2,60 +2,37 @@ package tourdelost.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Map;
 import javax.imageio.ImageIO;
 
-/** Festival-district art and presentation coordinates for L02 gameplay. */
+/** ฉากเทศกาลและภาพสถานที่ของด่าน L02 */
 final class JapanMapArt {
-    private static final Color GROUND = CityTheme.forLevel("L02").map();
-    static final Color ROAD_EDGE = new Color(0x8b645e);
-    static final Color ROAD_FILL = new Color(0xe8c0a6);
-    private static final Color INK = new Color(0x412c39);
-    private static final Color PAPER = new Color(0xfff9e9);
-    private static final Font PLACE_FONT = UiFonts.create(Font.BOLD, 13);
-    private static final Map<String, Place> PLACES = Map.of(
-        "S", new Place(.17, .31, 0),
-        "A", new Place(.46, .25, 1),
-        "B", new Place(.76, .32, 2),
-        "C", new Place(.23, .67, 3),
-        "D", new Place(.49, .57, 4),
-        "T", new Place(.80, .67, 5),
-        "E", new Place(.53, .88, 6)
-    );
-
     private JapanMapArt() {
     }
 
-    static Point2D.Double position(String id, int width, int height) {
-        Place place = PLACES.get(id);
-        return new Point2D.Double(place.x() * width, place.y() * height);
+    static CanalMapArt createBoard() {
+        return new CanalMapArt(Map.of(
+            "S", landmark(157, 365, 0),
+            "A", landmark(485, 312, 1),
+            "B", landmark(881, 351, 2),
+            "C", landmark(218, 674, 3),
+            "D", landmark(541, 604, 4),
+            "T", landmark(894, 649, 5),
+            "E", landmark(600, 825, 6)
+        ), JapanMapArt::paintBackdrop);
     }
 
-    static int iconSize(int height) {
-        return Math.clamp(height / 5, 51, 90);
-    }
-
-    static boolean hitsPlace(Point2D.Double center, java.awt.Point point, String name, int size) {
-        int halfWidth = Math.max(size / 2, 22 + (name == null ? 0 : name.length() * 3));
-        return Math.abs(point.x - center.x) <= halfWidth
-            && point.y >= center.y - size && point.y <= center.y + 23;
-    }
-
-    static void paintGround(Graphics2D graphics, int width, int height) {
+    private static void paintBackdrop(Graphics2D graphics) {
         Graphics2D map = (Graphics2D) graphics.create();
         try {
-            map.clip(new RoundRectangle2D.Double(0, 0, width, height, 30, 30));
-            map.scale(width / 1000.0, height / 500.0);
-            map.setColor(GROUND);
+            map.scale(CanalMapArt.WIDTH / 1000.0, CanalMapArt.HEIGHT / 500.0);
+            map.setPaint(new GradientPaint(0, 0, new Color(0xf5dce2), 0, 500, new Color(0xfff1df)));
             map.fillRect(0, 0, 1000, 500);
 
             Path2D hills = new Path2D.Double();
@@ -68,11 +45,11 @@ final class JapanMapArt {
             map.setColor(new Color(0xe5e4c2));
             map.fill(hills);
 
-            paintBlossoms(map, 66, 407, 1.0);
-            paintBlossoms(map, 883, 85, 1.0);
-            paintBlossoms(map, 922, 433, .76);
-            paintBlossoms(map, 352, 410, .63);
-            paintLanterns(map, 154, 52);
+            paintBlossoms(map, 56, 283, 1.0);
+            paintBlossoms(map, 653, 122, .92);
+            paintBlossoms(map, 672, 404, .76);
+            paintBlossoms(map, 242, 414, .63);
+            paintLanterns(map, 170, 100);
         } finally {
             map.dispose();
         }
@@ -114,36 +91,33 @@ final class JapanMapArt {
         }
     }
 
-    static void paintPlace(Graphics2D graphics, Point2D.Double point, String id, String name,
-                           int size, boolean current, boolean hovered) {
-        int x = (int) Math.round(point.x);
-        int y = (int) Math.round(point.y);
-        int index = PLACES.get(id).sprite();
+    private static CanalMapArt.Landmark landmark(int x, int y, int index) {
         BufferedImage atlas = Sprites.ATLAS;
         int tileWidth = atlas.getWidth() / 4;
         int tileHeight = atlas.getHeight() / 2;
         int sourceX = index % 4 * tileWidth;
         int sourceY = index / 4 * tileHeight;
-        int iconWidth = size;
-        int iconHeight = Math.min(size, size * tileHeight / tileWidth);
-        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        graphics.setColor(new Color(124, 77, 80, 30));
-        graphics.fillOval(x - size / 2, y - 12, size, 14);
-        graphics.drawImage(atlas, x - iconWidth / 2, y - iconHeight, x - iconWidth / 2 + iconWidth, y,
-            sourceX, sourceY, sourceX + tileWidth, sourceY + tileHeight, null);
-
-        String label = name == null ? id : id + "  " + name;
-        graphics.setFont(PLACE_FONT);
-        int textWidth = graphics.getFontMetrics().stringWidth(label);
-        int left = x - textWidth / 2 - 7;
-        int plateWidth = textWidth + 14;
-        graphics.setColor(current ? new Color(0xffd487) : hovered ? Color.WHITE : PAPER);
-        graphics.fillRoundRect(left, y - 2, plateWidth, 22, 11, 11);
-        graphics.setColor(hovered ? new Color(0xb04d5e) : ROAD_EDGE);
-        graphics.setStroke(new BasicStroke(hovered ? 2 : 1));
-        graphics.drawRoundRect(left, y - 2, plateWidth, 22, 11, 11);
-        graphics.setColor(INK);
-        graphics.drawString(label, x - textWidth / 2, y + 13);
+        BufferedImage tile = atlas.getSubimage(sourceX, sourceY, tileWidth, tileHeight);
+        int left = tileWidth;
+        int top = tileHeight;
+        int right = 0;
+        int bottom = 0;
+        for (int row = 0; row < tileHeight; row++) {
+            for (int col = 0; col < tileWidth; col++) {
+                if ((tile.getRGB(col, row) >>> 24) >= 192) {
+                    left = Math.min(left, col);
+                    top = Math.min(top, row);
+                    right = Math.max(right, col);
+                    bottom = Math.max(bottom, row);
+                }
+            }
+        }
+        if (right < left || bottom < top) {
+            throw new IllegalStateException("Missing Japan landmark in atlas cell " + index);
+        }
+        BufferedImage icon = tile.getSubimage(left, top, right - left + 1, bottom - top + 1);
+        double scale = Math.min(186.0 / icon.getWidth(), 135.0 / icon.getHeight());
+        return new CanalMapArt.Landmark(x, y, -icon.getWidth() / 2, -icon.getHeight(), icon, scale);
     }
 
     private static final class Sprites {
@@ -164,8 +138,5 @@ final class JapanMapArt {
                 throw new UncheckedIOException(failure);
             }
         }
-    }
-
-    private record Place(double x, double y, int sprite) {
     }
 }
