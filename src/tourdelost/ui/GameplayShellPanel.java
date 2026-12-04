@@ -31,6 +31,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static final long serialVersionUID = 1L;
     private static final Color NAVY = new Color(11, 40, 67);
     private static final Color CREAM = new Color(255, 250, 237);
+    private static final int SIDEBAR_WIDTH = 332;
+    private static final int SIDEBAR_PADDING = 12;
     private static final Color GREEN = new Color(28, 102, 78);
 
     private final transient Consumer<String> activitySelectedAction;
@@ -179,7 +181,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(new Color(255, 250, 237, 238));
-        sidebar.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
+        sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
         sidebar.add(createSectionTitle("เป้าหมาย"));
         sidebar.add(Box.createVerticalStrut(8));
@@ -195,7 +197,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(missionListPanel);
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
-        scrollPane.setPreferredSize(new Dimension(310, 480));
+        scrollPane.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
         scrollPane.setMinimumSize(new Dimension(280, 320));
         scrollPane.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
@@ -204,16 +206,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     private static JTextArea createObjectiveArea() {
-        JTextArea area = new JTextArea();
-        area.setEditable(false);
-        area.setFocusable(false);
-        area.setOpaque(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
+        JTextArea area = new SidebarText("");
         area.setForeground(new Color(49, 61, 70));
         area.setFont(UiFonts.create(Font.PLAIN, 16));
-        area.setRows(3);
-        area.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
         return area;
     }
 
@@ -252,19 +247,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private void populateMissions(List<GameplayViewState.MissionItem> missions) {
         missionListPanel.removeAll();
         for (GameplayViewState.MissionItem mission : missions) {
-            String prefix = missionPrefix(mission.status());
-            JTextArea row = new JTextArea(prefix + "  " + mission.description());
-            row.setEditable(false);
-            row.setFocusable(false);
-            row.setOpaque(false);
-            row.setLineWrap(true);
-            row.setWrapStyleWord(true);
-            row.setRows(2);
+            JTextArea row = new SidebarText(mission.description());
             row.setFont(UiFonts.create(Font.BOLD, 15));
             row.setForeground(missionColor(mission.status()));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
             row.setAlignmentX(LEFT_ALIGNMENT);
-            row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 58));
             missionListPanel.add(row);
         }
         refreshList(missionListPanel);
@@ -275,15 +262,24 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         for (GameplayViewState.ActionItem action : actions) {
             if (action.availability() == GameplayViewState.ActionAvailability.DISABLED) {
                 actionListPanel.add(createDisabledActionLabel(action.label()));
-                actionListPanel.add(Box.createVerticalStrut(8));
+                actionListPanel.add(Box.createVerticalStrut(4));
                 continue;
             }
             UiButton button = UiButton.primary(action.label(), action.label());
             button.setAlignmentX(LEFT_ALIGNMENT);
-            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 54));
+            button.setFont(UiFonts.create(Font.BOLD, 16));
+            button.setMargin(new java.awt.Insets(5, 12, 5, 12));
+            button.setPreferredSize(new Dimension(button.getPreferredSize().width, 40));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+            button.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusGained(java.awt.event.FocusEvent event) {
+                    button.scrollRectToVisible(new Rectangle(button.getSize()));
+                }
+            });
             button.addActionListener(event -> activitySelectedAction.accept(action.id()));
             actionListPanel.add(button);
-            actionListPanel.add(Box.createVerticalStrut(8));
+            actionListPanel.add(Box.createVerticalStrut(4));
         }
         refreshList(actionListPanel);
     }
@@ -296,10 +292,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         disabledLabel.setFont(UiFonts.create(Font.BOLD, 15));
         disabledLabel.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(new Color(178, 173, 162), 1, true),
-            BorderFactory.createEmptyBorder(12, 8, 12, 8)
+            BorderFactory.createEmptyBorder(8, 8, 8, 8)
         ));
         disabledLabel.setAlignmentX(LEFT_ALIGNMENT);
-        disabledLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        disabledLabel.setPreferredSize(new Dimension(disabledLabel.getPreferredSize().width, 40));
+        disabledLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         return disabledLabel;
     }
 
@@ -310,19 +307,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return label;
     }
 
-    private static String missionPrefix(GameplayViewState.MissionStatus status) {
-        return switch (status) {
-            case PENDING -> "[รอ]";
-            case ACTIVE -> "[กำลังทำ]";
-            case COMPLETED -> "[สำเร็จ]";
-            case FAILED -> "[ไม่สำเร็จ]";
-        };
-    }
-
     private static Color missionColor(GameplayViewState.MissionStatus status) {
         return switch (status) {
             case PENDING -> new Color(101, 109, 115);
-            case ACTIVE -> new Color(219, 126, 33);
+            case ACTIVE -> new Color(49, 61, 70);
             case COMPLETED -> GREEN;
             case FAILED -> new Color(174, 55, 42);
         };
@@ -337,6 +325,37 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         populateActions(List.of());
         statusLabel.setText("กำลังเดินไป " + to);
         graphMapPanel.animateCharacter(from, to, completion);
+    }
+
+    private static final class SidebarText extends JTextArea {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private SidebarText(String text) {
+            super(text);
+            setEditable(false);
+            setFocusable(false);
+            setOpaque(false);
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setAlignmentX(LEFT_ALIGNMENT);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int scrollbar = javax.swing.UIManager.getInt("ScrollBar.width");
+            int width = SIDEBAR_WIDTH - 2 * (SIDEBAR_PADDING + 3) - scrollbar;
+            var insets = getInsets();
+            var view = getUI().getRootView(this);
+            view.setSize(width - insets.left - insets.right, Integer.MAX_VALUE);
+            int height = (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS));
+            return new Dimension(width, height + insets.top + insets.bottom);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
     }
 
     private static final class HudSidebarPanel extends JPanel implements Scrollable {

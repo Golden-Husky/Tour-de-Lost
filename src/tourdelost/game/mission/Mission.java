@@ -1,6 +1,7 @@
 package tourdelost.game.mission;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -56,15 +57,23 @@ public abstract class Mission {
 
     public abstract Lesson lesson();
 
-    public record MapMarks(Set<String> nodes, Set<String> edges, List<Edge> candidates) {
+    public record MapMarks(Set<String> nodes, Set<String> edges, List<Edge> candidates,
+                           Map<String, EdgeNote> edgeNotes) {
+        public MapMarks(Set<String> nodes, Set<String> edges, List<Edge> candidates) {
+            this(nodes, edges, candidates, Map.of());
+        }
+
         public static final MapMarks NONE = new MapMarks(Set.of(), Set.of(), List.of());
 
         public MapMarks {
             nodes = Set.copyOf(nodes);
             edges = Set.copyOf(edges);
             candidates = List.copyOf(candidates);
+            edgeNotes = Map.copyOf(edgeNotes);
         }
     }
+
+    public record EdgeNote(String label, boolean inactive) { }
 
     public record Resource(String label, String value) { }
 
