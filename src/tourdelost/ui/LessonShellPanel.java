@@ -35,6 +35,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private final JTextArea explanationArea;
     private final JTextArea calculationArea;
     private final GraphMapPanel graphMapPanel;
+    private final transient Graph defaultGraph;
     private final UiButton previousButton;
     private final UiButton nextButton;
     private transient LessonViewState lesson;
@@ -48,7 +49,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         Runnable backAction
     ) {
         super(theme);
-        Objects.requireNonNull(graph, "graph");
+        defaultGraph = Objects.requireNonNull(graph, "graph");
         lesson = Objects.requireNonNull(initialLesson, "initialLesson");
         this.stepChangedAction = Objects.requireNonNull(
             stepChangedAction,
@@ -261,7 +262,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         explanationArea.setCaretPosition(0);
         calculationArea.setText(step.calculation());
         calculationArea.setCaretPosition(0);
-        graphMapPanel.updateLessonHighlights(
+        graphMapPanel.updateLessonDiagram(
+            step.diagram().orElse(defaultGraph),
             step.highlightedNodeIds(),
             step.highlightedEdgeIds()
         );

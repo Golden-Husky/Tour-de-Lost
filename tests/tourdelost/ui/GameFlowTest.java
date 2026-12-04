@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +20,9 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import tourdelost.game.Levels;
+import tourdelost.ui.LessonExpectations.ExpectedStep;
+
+import static tourdelost.ui.GameplayLayoutTest.compactText;
 
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
@@ -216,7 +220,7 @@ public final class GameFlowTest {
         walk("E");
         adjust("E→T เพิ่มน้ำ", 3);
         press("ทดสอบแผนน้ำ");
-        wins("Maximum Flow");
+        wins("Maximum Flow", LessonExpectations.water("L06"));
         press("เริ่มใหม่");
         expect("น้ำถึง T 0 / 8");
     }
@@ -245,7 +249,7 @@ public final class GameFlowTest {
         press("ปิด E→T");
         expect("0 / 4");
         press("ทดสอบวาล์ว");
-        wins("Minimum Cut");
+        wins("Minimum Cut", LessonExpectations.water("L07"));
         press("เริ่มใหม่");
         expect("4 / 4", "A→C · เปิด");
     }
@@ -266,7 +270,7 @@ public final class GameFlowTest {
         adjust("C→T เพิ่มน้ำ", 2);
         press("ทดสอบแผนน้ำ");
         expect("7 หน่วยต่อรอบ");
-        wins("Maximum Flow");
+        wins("Maximum Flow", LessonExpectations.water("L08"));
         press("เริ่มใหม่");
         expect("น้ำถึง T 5 / 7", "C→D · 2 / 2");
     }
@@ -405,7 +409,7 @@ public final class GameFlowTest {
             press("ทดสอบปิด " + node);
         }
         press("ส่งผลทดสอบถนน");
-        wins("Biconnected Components");
+        wins("Biconnected Components", LessonExpectations.roads("road-fg"));
         press("เริ่มใหม่");
         press("เริ่มภารกิจ");
         walk("F", "E");
@@ -415,7 +419,7 @@ public final class GameFlowTest {
             press("ทดสอบปิด " + node);
         }
         press("ส่งผลทดสอบถนน");
-        wins("Biconnected Components");
+        wins("Biconnected Components", LessonExpectations.roads("road-eh"));
     }
 
     private void checkL14() {
@@ -441,7 +445,7 @@ public final class GameFlowTest {
         press("ประมวลผล B");
         walk("E");
         press("ประมวลผล E");
-        wins("Cholesky (symbolic)");
+        wins("Cholesky (symbolic)", LessonExpectations.forecast());
         press("เริ่มใหม่");
         expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
     }
@@ -519,7 +523,7 @@ public final class GameFlowTest {
         walk("G", "F", "E");
         press("มอบ E ให้ B");
         press("ส่งแผนมอบหมาย");
-        wins("Endomorphism Animator");
+        wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"));
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
         press("เริ่มภารกิจ");
@@ -532,7 +536,7 @@ public final class GameFlowTest {
         walk("H");
         press("มอบ H ให้ C");
         press("ส่งแผนมอบหมาย");
-        wins("Endomorphism Animator");
+        wins("Endomorphism Animator", LessonExpectations.service("B", "A", "B", "C"));
     }
 
     private void select(String id) {
@@ -567,10 +571,6 @@ public final class GameFlowTest {
             .filter(area -> area.isVisible() && area.getParent().isVisible()).findFirst();
     }
 
-    private static String compactText(String text) {
-        return text.replaceAll("\\s+", "");
-    }
-
     private void start(String id) {
         select(id);
         press("เริ่มภารกิจ");
@@ -593,6 +593,11 @@ public final class GameFlowTest {
         GraphMapPanel map = components(current()).filter(GraphMapPanel.class::isInstance)
             .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
         require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
+        require(renderMap(map).getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");
+        return map;
+    }
+
+    private static BufferedImage renderMap(GraphMapPanel map) {
         var image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
         var graphics = image.createGraphics();
         try {
@@ -600,8 +605,7 @@ public final class GameFlowTest {
         } finally {
             graphics.dispose();
         }
-        require(image.getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");
-        return map;
+        return image;
     }
 
     private static void layout(Container container) {
@@ -623,23 +627,55 @@ public final class GameFlowTest {
     }
 
     private void wins(String algorithm) {
+        wins(algorithm, List.of());
+    }
+
+    private void wins(String algorithm, List<ExpectedStep> expectedSteps) {
         expect("สำเร็จ");
         int musicRequests = music.size();
         press("เปิดบทเรียน");
         expect(algorithm, "ขั้น 1 / ");
-        paintMap();
-        press("ขั้นถัดไป");
-        expect("ขั้น 2 / ");
-        paintMap();
-        while (button("ขั้นถัดไป").isEnabled()) {
+        int step = 0;
+        while (true) {
+            GraphMapPanel map = paintMap();
+            if (!expectedSteps.isEmpty()) {
+                require(step < expectedSteps.size(), algorithm + " has an unexpected step " + (step + 1));
+                checkLessonStep(expectedSteps.get(step), map, step + 1);
+            }
+            if (!button("ขั้นถัดไป").isEnabled()) {
+                break;
+            }
             press("ขั้นถัดไป");
-            paintMap();
+            step++;
+            expect("ขั้น " + (step + 1) + " / ");
         }
+        require(step > 0 && (expectedSteps.isEmpty() || step + 1 == expectedSteps.size()),
+            algorithm + " ended after " + (step + 1) + " steps");
         press("เริ่มสาธิตใหม่");
         expect("ขั้น 1 / ");
+        if (!expectedSteps.isEmpty()) {
+            checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
+        }
         press("ย้อนกลับ");
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
+    }
+
+    private void checkLessonStep(ExpectedStep expected, GraphMapPanel map, int step) {
+        String context = expectedTheme + " lesson step " + step;
+        boolean calculationMatches = screenText().contains(expected.calculation());
+        require(calculationMatches,
+            context + " expected calculation " + expected.calculation() + " in " + screenText());
+        var reference = GraphMapPanel.createLessonMap(expected.graph());
+        reference.useTheme(expectedTheme);
+        reference.setSize(map.getSize());
+        reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
+        require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
+            context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+    }
+
+    private static int[] renderedPixels(GraphMapPanel map) {
+        return ((DataBufferInt) renderMap(map).getRaster().getDataBuffer()).getData();
     }
 
     private Component current() {

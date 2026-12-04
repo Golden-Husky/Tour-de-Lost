@@ -1,0 +1,121 @@
+package tourdelost.ui;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.Collectors;
+import tourdelost.world.Edge;
+import tourdelost.world.Graph;
+import tourdelost.world.WorldLevelMaps;
+
+/** Worked examples checked against the routes and values in docs/level-specs.md. */
+final class LessonExpectations {
+    private static final String ALL_PLACES = "ABCDEFGH";
+
+    private LessonExpectations() {
+    }
+
+    static List<ExpectedStep> water(String id) {
+        Graph graph = levelMap(id).graph();
+        return switch (id) {
+            case "L06" -> List.of(
+                step(graph, "น้ำถึง T = 0", "ST"),
+                flow(graph, "S→A +4, A→C +4, C→T +4 · รวม 4", "SACT", "sa ac ct"),
+                flow(graph, "S→B +3, B→D +3, D→E +3, E→T +3 · รวม 7", "SBDET", "sb bd de et"),
+                flow(graph, "S→B +1, B→D +1, D→C +1, C→T +1 · รวม 8", "SBDCT", "sb bd dc ct"),
+                step(graph, "ปริมาณสูงสุด = 8 หน่วยต่อรอบ", "ST"));
+            case "L07" -> List.of(
+                step(graph, "น้ำถึง T = 0", "ST"),
+                flow(graph, "S→A +2, A→C +2, C→T +2 · รวม 2", "SACT", "sa ac ct"),
+                flow(graph, "S→B +1, B→D +1, D→E +1, E→T +1 · รวม 3", "SBDET", "sb bd de et"),
+                flow(graph, "S→B +1, B→D +1, D→C +1, C→T +1 · รวม 4", "SBDCT", "sb bd dc ct"),
+                step(graph, "A, B, D, E, S", "ABDES"),
+                flow(graph, "2 + 1 + 1 = 4", "ABDES", "ac dc et"));
+            case "L08" -> List.of(
+                flow(graph, "น้ำถึง T = 5", "ST", "sa sb ac bd ct de et cd"),
+                flow(graph, "S→B +2, B→D +2, C→D −2, C→T +2 · รวม 7", "SBDCT", "sb bd cd ct"),
+                step(graph, "ปริมาณสูงสุด = 7 หน่วยต่อรอบ", "ST"));
+            default -> throw new IllegalArgumentException(id);
+        };
+    }
+
+    static List<ExpectedStep> roads(String builtId) {
+        var map = levelMap("L13");
+        Graph before = map.graph();
+        Edge built = map.candidateRoads().stream().filter(edge -> edge.id().equals(builtId)).findFirst().orElseThrow();
+        var roads = new ArrayList<>(before.edges());
+        roads.add(built);
+        Graph after = new Graph(before.nodes(), roads);
+        return List.of(
+            step(before, "C, D, G, H", "CDGH", "road-cd", "road-dh", "road-hg", "road-gc"),
+            step(before, "B, C", "BC", "road-bc"),
+            step(before, "A, B, E, F", "ABEF", "road-ab", "road-bf", "road-fe", "road-ea"),
+            step(after, "ตรวจกลุ่มถนนในผังใหม่", built.fromNodeId() + built.toNodeId(), builtId),
+            step(after, "A, B, C, D, E, F, G, H", ALL_PLACES, roads.stream().map(Edge::id).toArray(String[]::new)));
+    }
+
+    static List<ExpectedStep> forecast() {
+        return List.of(
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 0", "DG", "ab bc ad be cf de ef dg fh"),
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 0", "FH", "ab bc ad be cf de ef fh"),
+            forecastStep("เพิ่ม B–D · สะสม 1", "ABD", "ab bc ad be cf de ef bd", "data-bd"),
+            forecastStep("เพิ่ม B–F · สะสม 2", "BCF", "bc be cf de ef bd bf", "data-bf"),
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 2", "BDE", "be de ef bd bf"),
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 2", "BEF", "be ef bf"),
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 2", "BE", "be"),
+            forecastStep("ไม่เพิ่มคู่ใหม่ · สะสม 2", "E", ""));
+    }
+
+    static List<ExpectedStep> service(String e, String f, String g, String h) {
+        Graph graph = levelMap("L15").graph();
+        Map<String, String> assigned = Map.of("A", "A", "B", "B", "C", "C", "D", "D", "E", e, "F", f, "G", g, "H", h);
+        var steps = new ArrayList<ExpectedStep>();
+        steps.add(step(graph, "E → " + e + " · F → " + f + " · G → " + g + " · H → " + h, "ABCD"));
+        for (String channel : List.of("AB", "BC", "CD", "AE", "BF", "CG", "DH", "EF", "FG", "GH")) {
+            String from = channel.substring(0, 1);
+            String to = channel.substring(1);
+            String mappedFrom = assigned.get(from);
+            String mappedTo = assigned.get(to);
+            String mapped = mappedFrom.compareTo(mappedTo) < 0 ? mappedFrom + mappedTo : mappedTo + mappedFrom;
+            String[] highlights = List.of(channel, mapped).stream().distinct()
+                .map(pair -> "data-" + pair.toLowerCase(Locale.ROOT)).toArray(String[]::new);
+            steps.add(step(graph, from + "–" + to + " → " + mappedFrom + "–" + mappedTo,
+                channel + mapped, highlights));
+        }
+        return steps;
+    }
+
+    private static ExpectedStep forecastStep(String calculation, String nodes, String edges, String... newLinks) {
+        var initial = levelMap("L14").graph();
+        var links = new ArrayList<Edge>();
+        if (!edges.isEmpty()) {
+            for (String pair : edges.split(" ")) {
+                var link = initial.findEdge("data-" + pair).orElseGet(() -> new Edge("data-" + pair,
+                    pair.substring(0, 1).toUpperCase(Locale.ROOT), pair.substring(1).toUpperCase(Locale.ROOT),
+                    Edge.Direction.BIDIRECTIONAL, Edge.Type.DATA_LINK, 1, OptionalInt.empty()));
+                links.add(link);
+            }
+        }
+        return step(new Graph(initial.nodes(), links), calculation, nodes, newLinks);
+    }
+
+    private static ExpectedStep flow(Graph graph, String calculation, String nodes, String pipes) {
+        return step(graph, calculation, nodes,
+            Arrays.stream(pipes.split(" ")).map(pipe -> "pipe-" + pipe).toArray(String[]::new));
+    }
+
+    private static ExpectedStep step(Graph graph, String calculation, String nodes, String... edges) {
+        var places = nodes.chars().mapToObj(value -> Character.toString((char) value)).collect(Collectors.toSet());
+        return new ExpectedStep(graph, calculation, places, Set.of(edges));
+    }
+
+    private static WorldLevelMaps.LevelMap levelMap(String id) {
+        return WorldLevelMaps.find(id).orElseThrow();
+    }
+
+    record ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges) { }
+}

@@ -69,14 +69,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
 
 ## ทดสอบ
 
-GitHub Actions รันชุด world และ game บน Windows ด้วย JDK 21 เมื่ออัปเดต PR เข้า `main` และเมื่อมี push เข้า `main`
+GitHub Actions รันชุด world, game และตรวจ layout แบบ headless บน Windows ด้วย JDK 21 เมื่ออัปเดต PR เข้า `main` และเมื่อมี push เข้า `main`
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-world.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-game.ps1
 ```
 
-ชุด world ตรวจกราฟ การเดิน ต้นทุน ประวัติ และ Swing Preview ส่วนชุด game ใช้หน้าหลักของเกมแบบ headless เพื่อตรวจเมนูเลือกด่าน เรื่องราวก่อนเริ่มภารกิจ การเดิน กิจกรรม ผลภารกิจ การเริ่มใหม่ และบทเรียนครบ 15 ด่าน ระบุรหัสด่านท้ายคำสั่งเพื่อทดสอบแยกด่าน เช่น `-File .\scripts\test-game.ps1 L01`
+ชุด world ตรวจกราฟ การเดิน ต้นทุน ประวัติ และ Swing Preview ส่วนชุด game ใช้หน้าหลักของเกมแบบ headless เพื่อตรวจเมนูเลือกด่าน เรื่องราวก่อนเริ่มภารกิจ การเดิน กิจกรรม ผลภารกิจ การเริ่มใหม่ และบทเรียนครบ 15 ด่าน พร้อมตรวจค่าคำนวณและผังตามขั้นของ L06–L08 และ L13–L15 เมื่อรันครบชุด ระบบจะตรวจเรื่องราว เป้าหมาย และปุ่มเริ่มของทั้ง 15 ด่านที่ขนาดเล็กสุดและขนาดปกติ ระบุรหัสด่านท้ายคำสั่งเพื่อทดสอบแยกด่าน เช่น `-File .\scripts\test-game.ps1 L01`
 
 ตรวจหน้าต่าง Swing จริงบน Windows และบันทึกภาพก่อนและหลังเริ่มภารกิจทั้ง 15 ด่าน รวมถึงหน้าตั้งค่าที่ขนาดหน้าต่างขั้นต่ำและขนาดปกติได้ด้วยคำสั่งนี้
 

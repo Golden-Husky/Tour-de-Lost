@@ -154,7 +154,7 @@ final class GameContent extends JPanel {
                 remove(lessonPanel);
             }
             var steps = lesson.steps().stream().map(step -> new LessonViewState.LessonStep(
-                step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges())).toList();
+                step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges(), step.diagram())).toList();
             lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
                 new LessonViewState(level.title(),
                 lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),

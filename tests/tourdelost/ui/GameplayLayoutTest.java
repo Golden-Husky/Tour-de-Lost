@@ -1,0 +1,168 @@
+package tourdelost.ui;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
+import java.awt.event.MouseEvent;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
+import javax.swing.AbstractButton;
+import javax.swing.JTextArea;
+import javax.swing.JViewport;
+import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
+import tourdelost.game.Levels;
+
+/** Checks the production Swing screen without depending on a desktop window. */
+public final class GameplayLayoutTest {
+    // Minimum content area after allowing for Windows title bar and frame borders.
+    private static final Dimension MINIMUM = new Dimension(944, 501);
+
+    public static void main(String[] args) throws Exception {
+        var create = new FutureTask<>(GameContent::new);
+        SwingUtilities.invokeAndWait(create);
+        GameContent game = create.get();
+        var title = (GamePanel) visibleCard(game);
+        var normal = title.getPreferredSize();
+        SwingUtilities.invokeAndWait(() -> {
+            game.setSize(MINIMUM);
+            title.getActionMap().get("skipIntro").actionPerformed(new ActionEvent(title, 0, "skipIntro"));
+        });
+        waitForMenu(game);
+        SwingUtilities.invokeAndWait(() -> {
+            for (Dimension size : new Dimension[] {MINIMUM, normal}) {
+                game.setSize(size);
+                click(game, "เริ่มเกม");
+                checkIntro(game, "L01");
+                click(game, "เริ่มภารกิจ");
+                click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+                click(game, "เลือกด่าน");
+                for (int number = 1; number <= 15; number++) {
+                    String id = String.format(Locale.ROOT, "L%02d", number);
+                    click(game, "เลือกด่าน " + id);
+                    checkIntro(game, id);
+                    click(game, "เริ่มภารกิจ");
+                    click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+                }
+                click(game, "กลับหน้าเริ่มเกม");
+                System.out.println("PASS headless gameplay layout for L01–L15 at " + size.width + "×" + size.height);
+            }
+        });
+    }
+
+    static void waitForMenu(GameContent game) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+        while (System.nanoTime() < deadline) {
+            var ready = new FutureTask<>(() -> {
+                layout(game);
+                var button = button(game, "ตั้งค่า");
+                return button.isVisible() && button.getX() + button.getWidth() < game.getWidth();
+            });
+            SwingUtilities.invokeLater(ready);
+            if (ready.get(2, TimeUnit.SECONDS)) {
+                return;
+            }
+            Thread.sleep(40);
+        }
+        throw new AssertionError("Title menu did not settle");
+    }
+
+    static void checkIntro(GameContent game, String id) {
+        layout(game);
+        var level = Levels.find(id).orElseThrow();
+        var card = visibleCard(game);
+        require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
+        var story = displayedText(card, "เรื่องราว");
+        var objective = displayedText(card, "เป้าหมาย");
+        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
+            "Wrong story for " + id);
+        require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
+        for (JTextArea area : new JTextArea[] {story, objective}) {
+            var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
+            var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
+            require(area.isVisible() && area.getParent().isVisible() && viewport.getViewRect().contains(bounds),
+                area.getAccessibleContext().getAccessibleName() + " is clipped at " + game.getSize() + " in " + id);
+            checkLastLine(area, id);
+        }
+
+        var map = descendants(card).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
+        require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
+        var start = button(game, "เริ่มภารกิจ");
+        require(start.getVisibleRect().equals(new Rectangle(start.getSize())),
+            "Start button is clipped at " + game.getSize() + " in " + id);
+    }
+
+    private static void checkLastLine(JTextArea area, String id) {
+        try {
+            var lastCaret = area.modelToView2D(area.getDocument().getLength());
+            // Swing can round the fractional caret and the text view height differently.
+            require(lastCaret != null && lastCaret.getMaxY() <= area.getHeight() + 1,
+                area.getAccessibleContext().getAccessibleName() + " cuts off the last line in " + id
+                    + ": last line " + lastCaret + ", text area " + area.getSize());
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Could not locate the last line in " + id, failure);
+        }
+    }
+
+    private static JTextArea displayedText(Component card, String name) {
+        return descendants(card).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
+    }
+
+    static void click(GameContent game, String name) {
+        layout(game);
+        var button = button(game, name);
+        int x = button.getWidth() / 2;
+        int y = button.getHeight() / 2;
+        var point = SwingUtilities.convertPoint(button, x, y, game);
+        require(button.isVisible() && button.isEnabled() &&
+                SwingUtilities.getDeepestComponentAt(game, point.x, point.y) == button,
+            "Button did not receive the mouse at its center: " + name + " at " + game.getSize());
+        long time = System.currentTimeMillis();
+        button.dispatchEvent(new MouseEvent(button, MouseEvent.MOUSE_PRESSED, time,
+            MouseEvent.BUTTON1_DOWN_MASK, x, y, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+        button.dispatchEvent(new MouseEvent(button, MouseEvent.MOUSE_RELEASED, time,
+            0, x, y, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+    }
+
+    static void layout(Container container) {
+        container.doLayout();
+        for (Component child : container.getComponents()) {
+            if (child.isVisible() && child instanceof Container panel) {
+                layout(panel);
+            }
+        }
+    }
+
+    static Component visibleCard(GameContent game) {
+        return Arrays.stream(game.getComponents()).filter(Component::isVisible).findFirst().orElseThrow();
+    }
+
+    static AbstractButton button(GameContent game, String name) {
+        return descendants(visibleCard(game)).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
+            .filter(child -> name.equals(child.getText()) || name.equals(child.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
+    }
+
+    static Stream<Component> descendants(Component root) {
+        return root instanceof Container panel
+            ? Stream.concat(Stream.of(root), Arrays.stream(panel.getComponents()).flatMap(GameplayLayoutTest::descendants))
+            : Stream.of(root);
+    }
+
+    static String compactText(String text) {
+        return text.replaceAll("\\s+", "");
+    }
+
+    static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

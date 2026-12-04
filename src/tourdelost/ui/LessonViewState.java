@@ -2,7 +2,9 @@ package tourdelost.ui;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import tourdelost.world.Graph;
 
 /** ข้อมูลอ่านอย่างเดียวสำหรับแสดงบทเรียนโดยไม่คำนวณอัลกอริทึมใน UI */
 record LessonViewState(
@@ -36,7 +38,8 @@ record LessonViewState(
         String explanation,
         String calculation,
         Set<String> highlightedNodeIds,
-        Set<String> highlightedEdgeIds
+        Set<String> highlightedEdgeIds,
+        Optional<Graph> diagram
     ) {
         LessonStep {
             title = requireText(title, "step title");
@@ -44,6 +47,7 @@ record LessonViewState(
             calculation = requireText(calculation, "step calculation");
             Objects.requireNonNull(highlightedNodeIds, "highlightedNodeIds");
             Objects.requireNonNull(highlightedEdgeIds, "highlightedEdgeIds");
+            Objects.requireNonNull(diagram, "diagram");
             highlightedNodeIds = Set.copyOf(highlightedNodeIds);
             highlightedEdgeIds = Set.copyOf(highlightedEdgeIds);
         }
