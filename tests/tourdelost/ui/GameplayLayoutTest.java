@@ -51,6 +51,7 @@ public final class GameplayLayoutTest {
                 require(map == mapOf(visibleCard(game)) && briefingMapBounds.equals(
                         SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), game)),
                     "L01 map changed position or size when dismissing the briefing");
+                checkPlayingObjective(game, "L01");
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
                 for (int number = 1; number <= 15; number++) {
@@ -58,6 +59,7 @@ public final class GameplayLayoutTest {
                     clickMapCard(game, id);
                     checkIntro(game, id);
                     click(game, "เริ่มเกม");
+                    checkPlayingObjective(game, id);
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
@@ -133,17 +135,29 @@ public final class GameplayLayoutTest {
     private static void checkSidebar(GameContent game, Component card, tourdelost.game.Level level) {
         String id = level.id();
         var story = displayedText(card, "เรื่องราว");
-        var objective = displayedText(card, "เป้าหมาย");
         require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
             "Wrong story for " + id);
+        var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, story);
+        var bounds = SwingUtilities.convertRectangle(story.getParent(), story.getBounds(), viewport.getView());
+        require(story.isVisible() && story.getParent().isVisible() && viewport.getViewRect().contains(bounds),
+            "Story is clipped at " + game.getSize() + " in " + id);
+        checkLastLine(story, id);
+    }
+
+    static void checkPlayingObjective(GameContent game, String id) {
+        layout(game);
+        var card = visibleCard(game);
+        var map = mapOf(card);
+        var objective = displayedText(card, "เป้าหมาย");
+        var level = Levels.find(id).orElseThrow();
+        var objectiveBounds = SwingUtilities.convertRectangle(objective.getParent(), objective.getBounds(), card);
+        var mapBounds = SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), card);
         require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
-        for (JTextArea area : new JTextArea[] {story, objective}) {
-            var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
-            var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
-            require(area.isVisible() && area.getParent().isVisible() && viewport.getViewRect().contains(bounds),
-                area.getAccessibleContext().getAccessibleName() + " is clipped at " + game.getSize() + " in " + id);
-            checkLastLine(area, id);
-        }
+        require(objective.isVisible() && objective.getVisibleRect().equals(new Rectangle(objective.getSize()))
+                && objectiveBounds.x >= mapBounds.x + mapBounds.width
+                && SwingUtilities.getAncestorOfClass(JViewport.class, objective) == null,
+            "Objective must stay visible beside the map at " + game.getSize() + " in " + id);
+        checkLastLine(objective, id);
     }
 
     private static String briefingText(JTextPane briefing) {

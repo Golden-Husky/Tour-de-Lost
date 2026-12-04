@@ -31,6 +31,11 @@ record GameplayViewState(
         return outcome == MissionOutcome.SUCCESS;
     }
 
+    String objectiveInstructions() {
+        int headingEnd = objective.indexOf('\n');
+        return headingEnd < 0 ? objective : objective.substring(headingEnd + 1);
+    }
+
     private static String requireText(String value, String fieldName) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(fieldName + " must not be blank.");

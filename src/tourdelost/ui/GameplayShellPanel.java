@@ -139,7 +139,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         content.setOpaque(false);
         content.add(createMapColumn(), BorderLayout.CENTER);
         hudSidebar = createHudSidebar();
-        content.add(hudSidebar, BorderLayout.EAST);
+        content.add(createHudColumn(), BorderLayout.EAST);
         standardHud.add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
@@ -249,6 +249,23 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return mapColumn;
     }
 
+    private JPanel createHudColumn() {
+        JPanel objective = createVerticalListPanel();
+        objective.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 10, SIDEBAR_PADDING));
+        objective.add(createSectionTitle("เป้าหมาย"));
+        objective.add(Box.createVerticalStrut(8));
+        objective.add(objectiveArea);
+
+        JPanel column = new JPanel(new BorderLayout());
+        column.setBackground(CREAM);
+        column.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
+        column.setMinimumSize(new Dimension(280, 320));
+        column.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
+        column.add(objective, BorderLayout.NORTH);
+        column.add(hudSidebar, BorderLayout.CENTER);
+        return column;
+    }
+
     private JScrollPane createHudSidebar() {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
@@ -256,10 +273,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
         sidebar.add(storySection);
-        sidebar.add(createSectionTitle("เป้าหมาย"));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(objectiveArea);
-        sidebar.add(Box.createVerticalStrut(18));
         sidebar.add(resourceSection);
         sidebar.add(actionSection);
         sidebar.add(createSectionTitle("ความคืบหน้า"));
@@ -268,9 +281,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
         scrollPane.getViewport().setBackground(CREAM);
-        scrollPane.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
-        scrollPane.setMinimumSize(new Dimension(280, 320));
-        scrollPane.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scrollPane.getVerticalScrollBar().setUnitIncrement(16);
         return scrollPane;

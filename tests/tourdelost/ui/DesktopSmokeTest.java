@@ -19,6 +19,7 @@ import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
+import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
 import static tourdelost.ui.GameplayLayoutTest.click;
 import static tourdelost.ui.GameplayLayoutTest.clickMapCard;
 import static tourdelost.ui.GameplayLayoutTest.descendants;
@@ -103,6 +104,7 @@ public final class DesktopSmokeTest {
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
             checkIntro(game, "L01");
             click(game, "เริ่มเกม");
+            checkPlayingObjective(game, "L01");
             click(game, "ย้อนกลับไปหน้าก่อนหน้า");
             click(game, "ตั้งค่า");
             require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
@@ -132,12 +134,13 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id + "-intro"));
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
-                layout(game);
+                checkPlayingObjective(game, id);
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
             if (id.equals("L01")) {
                 SwingUtilities.invokeAndWait(() -> {
                     walkCanalRoute(game);
+                    checkPlayingObjective(game, "L01");
                     snapshot(game, snapshots, "L01-route");
                 });
             }
