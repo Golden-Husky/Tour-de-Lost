@@ -59,6 +59,18 @@ final class LessonExpectations {
             step(graph, "ตรวจแล้ว 7 จุด", "AS", "road-sa"));
     }
 
+    static List<ExpectedStep> powerExpansion() {
+        var graph = levelMap("L04").graph();
+        return List.of(
+            step(graph, "งบที่ใช้ 0", "A"),
+            marked(graph, "เพิ่ม 3 · รวม 3 หน่วย", "AB", "power-", "ab"),
+            marked(graph, "เพิ่ม 4 · รวม 7 หน่วย", "ABE", "power-", "ab be"),
+            marked(graph, "เพิ่ม 2 · รวม 9 หน่วย", "ABDE", "power-", "ab be de"),
+            marked(graph, "เพิ่ม 5 · รวม 14 หน่วย", "ABDEF", "power-", "ab be de ef"),
+            marked(graph, "เพิ่ม 1 · รวม 15 หน่วย", "ABDEFG", "power-", "ab be de ef fg"),
+            marked(graph, "เพิ่ม 3 · รวม 18 หน่วย", "ABCDEFG", "power-", "ab be de ef fg cf"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {
@@ -144,8 +156,12 @@ final class LessonExpectations {
     }
 
     private static ExpectedStep flow(Graph graph, String calculation, String nodes, String pipes) {
+        return marked(graph, calculation, nodes, "pipe-", pipes);
+    }
+
+    private static ExpectedStep marked(Graph graph, String calculation, String nodes, String prefix, String links) {
         return step(graph, calculation, nodes,
-            Arrays.stream(pipes.split(" ")).map(pipe -> "pipe-" + pipe).toArray(String[]::new));
+            Arrays.stream(links.split(" ")).map(link -> prefix + link).toArray(String[]::new));
     }
 
     private static ExpectedStep step(Graph graph, String calculation, String nodes, String... edges) {

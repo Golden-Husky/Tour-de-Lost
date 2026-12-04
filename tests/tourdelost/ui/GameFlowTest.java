@@ -194,7 +194,7 @@ public final class GameFlowTest {
         press("ต่อสายไป G (1)");
         press("ต่อสายไป C (3)");
         expect("0 / 19", "7 / 7");
-        wins("Prim");
+        wins("Prim", LessonExpectations.powerExpansion());
     }
 
     private void checkL06() {
