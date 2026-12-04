@@ -16,9 +16,11 @@ import javax.swing.SwingUtilities;
 
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
 import static tourdelost.ui.GameplayLayoutTest.click;
+import static tourdelost.ui.GameplayLayoutTest.clickMapCard;
 import static tourdelost.ui.GameplayLayoutTest.descendants;
 import static tourdelost.ui.GameplayLayoutTest.layout;
 import static tourdelost.ui.GameplayLayoutTest.require;
+import static tourdelost.ui.GameplayLayoutTest.revealMapCard;
 import static tourdelost.ui.GameplayLayoutTest.visibleCard;
 import static tourdelost.ui.GameplayLayoutTest.waitForMenu;
 
@@ -81,13 +83,14 @@ public final class DesktopSmokeTest {
             click(game, "ย้อนกลับไปหน้าเริ่มเกม");
             click(game, "เลือกด่าน");
             require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
+            revealMapCard(game, "L01");
         });
         SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "level-select"));
 
         for (int index = 1; index <= 15; index++) {
             String id = String.format(Locale.ROOT, "L%02d", index);
             SwingUtilities.invokeAndWait(() -> {
-                click(game, "เลือกด่าน " + id);
+                clickMapCard(game, id);
                 require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
                 checkIntro(game, id);
                 layout(game);
@@ -100,7 +103,11 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
             SwingUtilities.invokeAndWait(() -> click(game, "ย้อนกลับไปหน้าก่อนหน้า"));
         }
-        SwingUtilities.invokeAndWait(() -> click(game, "กลับหน้าเริ่มเกม"));
+        SwingUtilities.invokeAndWait(() -> {
+            snapshot(game, snapshots, "level-select-end");
+            revealMapCard(game, "L01");
+            click(game, "กลับหน้าเริ่มเกม");
+        });
     }
 
     private static void snapshot(GameContent game, Path snapshots, String name) {

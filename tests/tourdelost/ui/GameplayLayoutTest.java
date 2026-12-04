@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
@@ -15,6 +16,8 @@ import javax.swing.AbstractButton;
 import javax.swing.JTextArea;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.event.ChangeListener;
 import javax.swing.text.BadLocationException;
 import tourdelost.game.Levels;
 
@@ -44,7 +47,7 @@ public final class GameplayLayoutTest {
                 click(game, "เลือกด่าน");
                 for (int number = 1; number <= 15; number++) {
                     String id = String.format(Locale.ROOT, "L%02d", number);
-                    click(game, "เลือกด่าน " + id);
+                    clickMapCard(game, id);
                     checkIntro(game, id);
                     click(game, "เริ่มภารกิจ");
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
@@ -113,6 +116,61 @@ public final class GameplayLayoutTest {
         return descendants(card).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
             .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
             .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
+    }
+
+    static void clickMapCard(GameContent game, String id) {
+        revealMapCard(game, id);
+        click(game, "เลือกด่าน " + id);
+    }
+
+    static void revealMapCard(GameContent game, String id) {
+        layout(game);
+        var card = button(game, "เลือกด่าน " + id);
+        var viewport = (JViewport) card.getParent().getParent();
+        require(card.getY() == 0 && card.getHeight() == viewport.getHeight(),
+            "Map card is outside the single carousel row: " + id);
+        int center = card.getX() + card.getWidth() / 2;
+        for (int step = 0; step < 15; step++) {
+            var visible = viewport.getViewRect();
+            if (visible.contains(center, card.getHeight() / 2)) {
+                return;
+            }
+            int direction = center < visible.x ? -1 : 1;
+            scrollMapRow(game, viewport, direction);
+        }
+        throw new AssertionError("Could not scroll to map card: " + id);
+    }
+
+    private static void scrollMapRow(GameContent game, JViewport viewport, int direction) {
+        int start = viewport.getViewPosition().x;
+        var first = button(game, "เลือกด่าน L01");
+        var second = button(game, "เลือกด่าน L02");
+        int stride = second.getX() - first.getX();
+        int limit = viewport.getViewSize().width - viewport.getExtentSize().width;
+        int target = Math.clamp(start + direction * stride, 0, limit);
+        var loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
+        boolean[] passedThrough = {false};
+        ChangeListener motion = event -> {
+            int x = viewport.getViewPosition().x;
+            if (x > Math.min(start, target) && x < Math.max(start, target)) {
+                passedThrough[0] = true;
+            }
+        };
+        // Let the row finish the short rebound before checking its final alignment.
+        var settle = new Timer(420, event -> loop.exit());
+        settle.setRepeats(false);
+        viewport.addChangeListener(motion);
+        try {
+            click(game, direction < 0 ? "แผนที่ก่อนหน้า" : "แผนที่ถัดไป");
+            require(viewport.getViewPosition().x == start, "Map carousel jumped on click");
+            settle.start();
+            loop.enter();
+            require(passedThrough[0] && viewport.getViewPosition().x == target,
+                "Map carousel did not slide through to its target");
+        } finally {
+            settle.stop();
+            viewport.removeChangeListener(motion);
+        }
     }
 
     static void click(GameContent game, String name) {
