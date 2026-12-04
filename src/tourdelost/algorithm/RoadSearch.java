@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -71,7 +72,7 @@ public final class RoadSearch {
 
         for (int depth = 0; !queue.isEmpty(); depth++) {
             Set<String> layer = Set.copyOf(queue);
-            Set<String> edges = new java.util.LinkedHashSet<>();
+            Set<String> edges = new LinkedHashSet<>();
             int count = queue.size();
             for (int index = 0; index < count; index++) {
                 String from = queue.remove();
@@ -95,6 +96,29 @@ public final class RoadSearch {
             }
         }
         return new Lesson(graph, "BFS", "เมื่อทุกถนนนับหนึ่งช่วง ค้นหาจากจุดเริ่มทีละชั้นเพื่อหาระยะสั้นที่สุด", steps);
+    }
+
+    public static Lesson depthFirst(Graph graph, String start) {
+        Set<String> visited = new LinkedHashSet<>();
+        List<Step> steps = new ArrayList<>();
+        exploreDepth(graph, start, visited, steps);
+        return new Lesson(graph, "DFS", "สำรวจจากปลายสายลงไปให้สุดกิ่ง แล้วถอยกลับตามถนนที่เข้ามา "
+            + "จดจุดที่ตรวจแล้วเพื่อไม่ให้เดินวน", steps);
+    }
+
+    private static void exploreDepth(Graph graph, String node, Set<String> visited, List<Step> steps) {
+        visited.add(node);
+        steps.add(new Step("ตรวจ " + node, "บันทึกว่าจุดนี้ตรวจแล้ว และค้นเพื่อนบ้านที่ยังไม่เคยตรวจ",
+            "ตรวจแล้ว " + String.join(", ", visited), visited, Set.of()));
+        for (Edge road : graph.outgoingEdges(node)) {
+            String next = road.fromNodeId().equals(node) ? road.toNodeId() : road.fromNodeId();
+            if (road.type() == Edge.Type.ROAD && !visited.contains(next)) {
+                exploreDepth(graph, next, visited, steps);
+                steps.add(new Step("ม้วนสายจาก " + next + " กลับ " + node,
+                    "จบการสำรวจจากเพื่อนบ้านนี้แล้ว กลับมาดูกิ่งอื่นที่ยังไม่ตรวจ",
+                    "ตรวจแล้ว " + visited.size() + " จุด", Set.of(next, node), Set.of(road.id())));
+            }
+        }
     }
 
     private record Visit(String node, int distance) { }

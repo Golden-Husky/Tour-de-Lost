@@ -63,7 +63,7 @@ final class GameContent extends JPanel {
         if (gameplayPanel != null) {
             remove(gameplayPanel);
         }
-        gameplayPanel = new GameplayShellPanel(session.visibleGraph(), gameplayState(), this::walk,
+        gameplayPanel = new GameplayShellPanel(level.map().graph(), gameplayState(), this::walk,
             this::perform, this::restart, this::openLesson, this::leaveGameplay);
         add(gameplayPanel, ScreenId.GAMEPLAY.name());
         refreshGameplay();

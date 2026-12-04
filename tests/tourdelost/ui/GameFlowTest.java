@@ -46,6 +46,7 @@ public final class GameFlowTest {
             case "L12" -> checkL12();
             case "L13" -> checkL13();
             case "L14" -> checkL14();
+            case "L03" -> checkL03();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -365,6 +366,23 @@ public final class GameFlowTest {
         wins("Cholesky (symbolic)");
         press("เริ่มใหม่");
         expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
+    }
+
+    private void checkL03() {
+        start("L03");
+        walk("A");
+        move("S");
+        expect("ยังมีเพื่อนบ้านที่ต้องตรวจ");
+        walk("C", "D", "B");
+        move("A");
+        expect("ต้องม้วนสายกลับตามจุดที่เดินมา", "ตำแหน่ง: B");
+        walk("D", "C", "A", "E", "F");
+        expect("ตรวจแล้ว 7 / 7");
+        noButton("เปิดบทเรียน");
+        walk("E", "A", "S");
+        wins("DFS");
+        press("เริ่มใหม่");
+        expect("ตรวจแล้ว 1 / 7", "ตำแหน่ง: S");
     }
 
     private void select(String id) {

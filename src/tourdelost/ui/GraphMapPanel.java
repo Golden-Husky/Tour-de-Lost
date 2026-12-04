@@ -50,6 +50,7 @@ final class GraphMapPanel extends JPanel {
     private static final int CHARACTER_HEIGHT = 132;
 
     private transient Graph graph;
+    private final transient Collection<Node> layoutNodes;
     private transient Map<String, String> places = Map.of();
     private final transient Consumer<String> nodeSelectedAction;
     private final DisplayMode displayMode;
@@ -84,6 +85,7 @@ final class GraphMapPanel extends JPanel {
         DisplayMode displayMode
     ) {
         this.graph = Objects.requireNonNull(graph, "graph");
+        layoutNodes = graph.nodes();
         this.nodeSelectedAction = Objects.requireNonNull(
             nodeSelectedAction,
             "nodeSelectedAction"
@@ -302,7 +304,7 @@ final class GraphMapPanel extends JPanel {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             paintMapBackground(copy);
             MapProjection projection = MapProjection.create(
-                graph.nodes(),
+                layoutNodes,
                 getWidth(),
                 getHeight(),
                 MAP_HORIZONTAL_PADDING,

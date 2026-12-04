@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.FogSurveyMission;
 import tourdelost.game.mission.ForecastMission;
 import tourdelost.game.mission.BackupRoadMission;
 import tourdelost.game.mission.CheckpointMission;
@@ -58,7 +59,10 @@ public final class Levels {
             Map.of("A", "ตลาด", "B", "ศาลากลาง", "C", "สถานีกลาง", "D", "โรงพยาบาล", "E", "โรงเรียน", "F", "ศูนย์กู้ภัย", "G", "ท่าเรือ", "H", "สวนสาธารณะ"), BackupRoadMission::new),
         level("L14", "Switzerland", "จัดคิวเครื่องพยากรณ์บนภูเขา",
             "ประมวลผลเครื่องที่ยืนอยู่ ระบบจะเชื่อมเพื่อนบ้านที่ยังเหลือก่อนปิดเครื่อง เพิ่มคู่ข้อมูลใหม่สะสมไม่เกิน 2 คู่",
-            Map.of("A", "เครื่องอากาศตะวันตก", "B", "เครื่องรวมข้อมูลเหนือ", "C", "เครื่องอากาศตะวันออก", "D", "เครื่องรวมข้อมูลตะวันตก", "E", "ศูนย์คำนวณ", "F", "เครื่องรวมข้อมูลใต้", "G", "เครื่องรับเซนเซอร์หุบเขา", "H", "เครื่องรับเซนเซอร์ยอดเขา"), ForecastMission::new)
+            Map.of("A", "เครื่องอากาศตะวันตก", "B", "เครื่องรวมข้อมูลเหนือ", "C", "เครื่องอากาศตะวันออก", "D", "เครื่องรวมข้อมูลตะวันตก", "E", "ศูนย์คำนวณ", "F", "เครื่องรวมข้อมูลใต้", "G", "เครื่องรับเซนเซอร์หุบเขา", "H", "เครื่องรับเซนเซอร์ยอดเขา"), ForecastMission::new),
+        level("L03", "Norway", "สำรวจหมู่บ้านในหมอก",
+            "ลากสายไปตรวจทุกอาคาร เมื่อปลายสายไม่มีเพื่อนบ้านที่ยังไม่ตรวจ ให้ม้วนกลับตามทางเดิมจนถึงฐาน",
+            Map.of("S", "ฐานกู้ภัย", "A", "ตลาดปลา", "B", "สถานีเรือ", "C", "โรงเรียน", "D", "ประภาคาร", "E", "สถานีอากาศ", "F", "กระท่อมเวร"), FogSurveyMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,
