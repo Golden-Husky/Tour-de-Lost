@@ -6,22 +6,21 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.io.Serial;
 import java.text.BreakIterator;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
@@ -35,20 +34,19 @@ final class MissionBriefing extends JPanel {
     private static final Color TEAL = new Color(28, 102, 78);
     private static final Locale THAI = Locale.forLanguageTag("th-TH");
     private static final int TYPING_INTERVAL_MS = 24;
-    private static final int SECTION_PAUSE_MS = 145;
-    private static final AttributeSet MAP_STYLE = textStyle(Font.BOLD, 15, TEAL);
-    private static final AttributeSet TITLE_STYLE = textStyle(Font.BOLD, 28, NAVY);
-    private static final AttributeSet HEADING_STYLE = textStyle(Font.BOLD, 17, TEAL);
-    private static final AttributeSet BODY_STYLE = textStyle(Font.PLAIN, 17, NAVY);
-    private static final AttributeSet RESOURCES_STYLE = textStyle(Font.PLAIN, 15, NAVY);
+    private static final int STORY_HOLD_MS = 1800;
 
+    private final JLabel mapTitle = label(Font.BOLD, 15, TEAL);
+    private final JLabel missionTitle = label(Font.BOLD, 28, NAVY);
+    private final JLabel pageTitle = label(Font.BOLD, 21, TEAL);
     private final JTextPane copy = new JTextPane();
     private final UiButton skip = UiButton.secondary("ข้ามแอนิเมชัน", "ข้ามแอนิเมชัน");
     private final UiButton start = UiButton.success("เริ่มภารกิจ", "เริ่มภารกิจ");
     private final transient BreakIterator characters = BreakIterator.getCharacterInstance(THAI);
     private final transient Timer typing = new Timer(TYPING_INTERVAL_MS, event -> typeNext());
-    private transient List<Passage> passages = List.of();
-    private int passageIndex;
+    private String objective = "";
+    private String pageText = "";
+    private boolean showingObjective;
     private int shown;
 
     MissionBriefing(Runnable startMission, Runnable back) {
@@ -68,20 +66,36 @@ final class MissionBriefing extends JPanel {
             BorderFactory.createLineBorder(NAVY, 2, true),
             BorderFactory.createEmptyBorder(20, 26, 15, 26)
         ));
+        JPanel titles = new JPanel(new BorderLayout(0, 4));
+        titles.setOpaque(false);
+        titles.add(mapTitle, BorderLayout.NORTH);
+        titles.add(missionTitle, BorderLayout.CENTER);
+        card.add(titles, BorderLayout.NORTH);
+
         copy.setLocale(THAI);
+        copy.setFont(UiFonts.create(Font.PLAIN, 19));
+        copy.setForeground(NAVY);
         copy.setBackground(PAPER);
         copy.setEditable(false);
         copy.setBorder(BorderFactory.createEmptyBorder());
         copy.getAccessibleContext().setAccessibleName("รายละเอียดภารกิจ");
         JScrollPane scroll = new JScrollPane(copy);
+        scroll.setPreferredSize(new Dimension(580, 118));
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        card.add(scroll, BorderLayout.CENTER);
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setOpaque(false);
+        page.add(pageTitle, BorderLayout.NORTH);
+        page.add(scroll, BorderLayout.CENTER);
+        JPanel center = new JPanel(new GridBagLayout());
+        center.setOpaque(false);
+        center.add(page, new GridBagConstraints());
+        card.add(center, BorderLayout.CENTER);
 
         UiButton backButton = UiButton.secondary("ย้อนกลับ", "ย้อนกลับจากคำแนะนำภารกิจ");
         backButton.addActionListener(event -> back.run());
-        skip.addActionListener(event -> revealAll());
+        skip.addActionListener(event -> skipTyping());
         start.addActionListener(event -> startMission.run());
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
@@ -96,29 +110,15 @@ final class MissionBriefing extends JPanel {
     }
 
     void open(GameplayViewState state) {
-        String[] objective = state.objective().split("\\R", 2);
-        String task = objective.length == 2 ? objective[1] : objective[0];
-        var content = new ArrayList<>(List.of(
-            new Passage(state.levelTitle() + "\n", MAP_STYLE),
-            new Passage(objective[0] + "\n\n", TITLE_STYLE),
-            new Passage("เรื่องราว\n", HEADING_STYLE),
-            new Passage(state.story() + "\n\n", BODY_STYLE),
-            new Passage("เป้าหมาย\n", HEADING_STYLE),
-            new Passage(task, BODY_STYLE)
-        ));
-        if (!state.resources().isEmpty()) {
-            content.add(new Passage("\n\nทรัพยากรเริ่มต้น\n", HEADING_STYLE));
-            content.add(new Passage(state.resources().stream()
-                .map(resource -> resource.label() + "  " + resource.displayValue())
-                .collect(Collectors.joining("\n")), RESOURCES_STYLE));
-        }
-        passages = content;
-        copy.setText("");
+        String[] task = state.objective().split("\\R", 2);
+        objective = task.length == 2 ? task[1] : task[0];
+        mapTitle.setText(state.levelTitle());
+        missionTitle.setText(task[0]);
+        showingObjective = false;
+        showPage("เรื่องราว", state.story());
         start.setVisible(false);
         setVisible(true);
-        preparePassage(0);
-        typing.setInitialDelay(TYPING_INTERVAL_MS);
-        typing.restart();
+        scheduleTyping(TYPING_INTERVAL_MS);
         SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 skip.requestFocusInWindow();
@@ -146,50 +146,65 @@ final class MissionBriefing extends JPanel {
     }
 
     private void typeNext() {
-        Passage passage = passages.get(passageIndex);
+        if (!showingObjective && shown == pageText.length()) {
+            showObjective();
+            scheduleTyping(TYPING_INTERVAL_MS);
+            return;
+        }
         int end = characters.next(2);
         if (end == BreakIterator.DONE) {
-            end = passage.text().length();
+            end = pageText.length();
         }
-        append(passage, end);
-        if (end == passage.text().length()) {
-            if (passageIndex + 1 == passages.size()) {
+        append(end);
+        if (end == pageText.length()) {
+            if (showingObjective) {
                 finishTyping();
             } else {
-                preparePassage(passageIndex + 1);
-                typing.setInitialDelay(SECTION_PAUSE_MS);
-                typing.restart();
+                scheduleTyping(STORY_HOLD_MS);
             }
         }
     }
 
-    private void preparePassage(int index) {
-        passageIndex = index;
-        characters.setText(passages.get(index).text());
+    private void showObjective() {
+        showingObjective = true;
+        showPage("เป้าหมายภารกิจ", objective);
+    }
+
+    private void showPage(String title, String text) {
+        pageTitle.setText(title);
+        pageText = text;
+        copy.setText("");
+        SimpleAttributeSet alignment = new SimpleAttributeSet();
+        StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
+        copy.setParagraphAttributes(alignment, false);
+        characters.setText(pageText);
         shown = characters.first();
     }
 
-    private void append(Passage passage, int end) {
+    private void append(int end) {
         var document = copy.getStyledDocument();
         try {
-            document.insertString(document.getLength(), passage.text().substring(shown, end), passage.style());
+            document.insertString(document.getLength(), pageText.substring(shown, end), null);
         } catch (BadLocationException failure) {
             throw new IllegalStateException(failure);
         }
         shown = end;
     }
 
-    private void revealAll() {
+    private void skipTyping() {
         if (start.isVisible()) {
             return;
         }
-        while (passageIndex < passages.size()) {
-            Passage passage = passages.get(passageIndex);
-            append(passage, passage.text().length());
-            passageIndex++;
-            shown = 0;
+        if (!showingObjective) {
+            showObjective();
         }
+        append(pageText.length());
         finishTyping();
+    }
+
+    private void scheduleTyping(int delay) {
+        typing.setInitialDelay(delay);
+        typing.restart();
     }
 
     private void finishTyping() {
@@ -198,15 +213,10 @@ final class MissionBriefing extends JPanel {
         start.setVisible(true);
     }
 
-    private static AttributeSet textStyle(int weight, int size, Color color) {
-        var attributes = new SimpleAttributeSet();
-        StyleConstants.setFontFamily(attributes, UiFonts.create(weight, size).getFamily());
-        StyleConstants.setFontSize(attributes, size);
-        StyleConstants.setBold(attributes, weight == Font.BOLD);
-        StyleConstants.setForeground(attributes, color);
-        return attributes;
-    }
-
-    private record Passage(String text, AttributeSet style) {
+    private static JLabel label(int weight, int size, Color color) {
+        JLabel label = new JLabel("", SwingConstants.CENTER);
+        label.setFont(UiFonts.create(weight, size));
+        label.setForeground(color);
+        return label;
     }
 }
