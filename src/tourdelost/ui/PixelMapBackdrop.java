@@ -21,7 +21,7 @@ final class PixelMapBackdrop {
     private static final int SCALE = 3;
     private static final int WIDTH = 558;
     private static final int HEIGHT = 314;
-    private static final double DETAIL_SCALE = 1.5;
+    private static final int DETAIL_SCALE = 3;
     private static final Map<String, BufferedImage> CACHE = new ConcurrentHashMap<>();
 
     private record Palette(int ground, int shade, int light, int soil, int stone, int water,
@@ -60,7 +60,7 @@ final class PixelMapBackdrop {
     private static BufferedImage render(String id, Map<String, CanalMapArt.Landmark> landmarks) {
         int country = Integer.parseInt(id.substring(1));
         var colors = palette(country);
-        var image = new BufferedImage((int) (WIDTH * DETAIL_SCALE), (int) (HEIGHT * DETAIL_SCALE),
+        var image = new BufferedImage(WIDTH * DETAIL_SCALE, HEIGHT * DETAIL_SCALE,
             BufferedImage.TYPE_INT_RGB);
         var scene = image.createGraphics();
         scene.scale(DETAIL_SCALE,DETAIL_SCALE);
@@ -69,62 +69,90 @@ final class PixelMapBackdrop {
         var clearings = country == 3 ? List.<Rectangle2D.Double>of() : clearings(landmarks);
         var corridors = country == 3 ? List.<Line2D.Double>of() : corridors(id, landmarks);
         try {
-            paintGround(scene, colors, random, country);
+            paintGround(image, colors, random, country);
             paintBorders(scene, country, colors);
             paintCountryFeature(scene,country,colors,clearings,corridors);
             paintDetails(scene, country, colors, random, clearings, corridors);
         } finally {
             scene.dispose();
         }
-        paintFineTexture(image,colors,country);
         return image;
     }
 
-    private static void paintFineTexture(BufferedImage image, Palette colors, int country) {
-        var random = new Random(8123L * country);
-        for (int index = 0; index < 14000; index++) {
-            int x = random.nextInt(image.getWidth());
-            int y = random.nextInt(image.getHeight());
-            int ground = image.getRGB(x,y) & 0xffffff;
-            if (ground != colors.ground && ground != colors.shade && ground != colors.light) continue;
-            int delta = index % 2 == 0 ? 7 : -6;
-            int red = Math.clamp(((ground >> 16) & 255) + delta,0,255);
-            int green = Math.clamp(((ground >> 8) & 255) + delta,0,255);
-            int blue = Math.clamp((ground & 255) + delta,0,255);
-            image.setRGB(x,y,(red << 16) | (green << 8) | blue);
+    private static double[][] noiseGrid(int w, int h, int cell, Random random) {
+        double[][] grid = new double[h / cell + 2][w / cell + 2];
+        for (double[] row : grid) {
+            for (int i = 0; i < row.length; i++) row[i] = random.nextDouble();
         }
+        return grid;
     }
 
-    private static void paintGround(Graphics2D scene, Palette colors, Random random, int country) {
-        scene.setColor(new Color(colors.ground));
-        scene.fillRect(0,0,WIDTH,HEIGHT);
+    private static double sample(double[][] grid, int x, int y, int cell) {
+        int col = x / cell, row = y / cell;
+        double u = (x % cell) / (double) cell, v = (y % cell) / (double) cell;
+        u *= u * (3 - 2 * u);
+        v *= v * (3 - 2 * v);
+        double top = grid[row][col] * (1-u) + grid[row][col+1] * u;
+        double bottom = grid[row+1][col] * (1-u) + grid[row+1][col+1] * u;
+        return top + (bottom-top) * v;
+    }
+
+    private static Color mix(int from, int to, double fraction) {
+        var a = new Color(from);
+        var b = new Color(to);
+        return new Color((int)(a.getRed() + (b.getRed()-a.getRed()) * fraction),
+            (int)(a.getGreen() + (b.getGreen()-a.getGreen()) * fraction),
+            (int)(a.getBlue() + (b.getBlue()-a.getBlue()) * fraction));
+    }
+
+    private static void paintGround(BufferedImage image, Palette colors, Random random, int country) {
+        int width = image.getWidth(), height = image.getHeight();
         boolean paved = country == 9 || country == 10 || country == 15;
-        for (int y = 0; y < HEIGHT; y += 8) {
-            for (int x = 0; x < WIDTH; x += 8) {
-                int tone = random.nextInt(5);
-                scene.setColor(new Color(paved && tone == 0 ? colors.shade : colors.ground));
-                scene.fillRect(x,y,8,8);
-                if (paved && (x + y) % 16 == 0) {
-                    scene.setColor(new Color(colors.light));
-                    scene.drawLine(x,y + 7,x + 7,y + 7);
+        boolean dry = country == 8 || country == 4;
+        var broad = noiseGrid(width,height,118,random);
+        var fine = noiseGrid(width,height,23,random);
+        int shade = mix(colors.shade, paved ? 0x515d73 : 0x335b59, .30).getRGB();
+        int sunlight = mix(colors.light, 0xffdd93, .32).getRGB();
+        int[] tones = new int[16];
+        for (int i = 0; i < tones.length; i++) tones[i] = mix(shade,sunlight,i / 15.0).getRGB();
+        int[] row = new int[width];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                double tone = .65 * sample(broad,x,y,118) + .35 * sample(fine,x,y,23);
+                int band = (int)(tone * 15);
+                if (paved) {
+                    int brickX = (x + (y / 17 % 2) * 19) % 38;
+                    if (y % 17 == 0 || brickX == 0) band -= 3;
+                    else if (y % 17 == 1 || brickX == 1) band += 2;
+                }
+                row[x] = tones[Math.clamp(band,0,15)];
+            }
+            image.setRGB(0,y,width,1,row,0,width);
+        }
+
+        var g = image.createGraphics();
+        try {
+            Color base = mix(colors.ground,shade,.65);
+            Color tip = mix(colors.light,sunlight,.7);
+            for (int patch = 0; patch < 4000; patch++) {
+                int cx = random.nextInt(width), cy = random.nextInt(height);
+                for (int blade = 0; blade < 7; blade++) {
+                    int x = cx + random.nextInt(25)-12, y = cy + random.nextInt(13)-6;
+                    int length = 2 + random.nextInt(4);
+                    g.setColor(base);
+                    if (paved || dry) {
+                        g.fillRect(x,y,length,1);
+                        g.setColor(tip);
+                        g.fillRect(x,y-1,length-1,1);
+                    } else {
+                        g.drawLine(x,y,x+2,y-length);
+                        g.setColor(tip);
+                        g.drawLine(x+1,y-2,x+2,y-length);
+                    }
                 }
             }
-        }
-        if (!paved) {
-            for (int index = 0; index < 460; index++) {
-                int x = random.nextInt(WIDTH);
-                int y = random.nextInt(HEIGHT);
-                int width = 4 + random.nextInt(14);
-                scene.setColor(new Color(index % 3 == 0 ? colors.light : colors.shade));
-                scene.fillRect(x,y,width,2);
-                scene.fillRect(x+2,y-2,Math.max(2,width-4),6);
-            }
-        }
-        for (int index = 0; index < 3400; index++) {
-            int x = random.nextInt(WIDTH);
-            int y = random.nextInt(HEIGHT);
-            scene.setColor(new Color(index % 3 == 0 ? colors.light : colors.shade));
-            scene.fillRect(x,y,random.nextInt(3) + 1,1);
+        } finally {
+            g.dispose();
         }
     }
 
@@ -411,21 +439,19 @@ final class PixelMapBackdrop {
         int dark = blossom ? 0xae7c9a : colors.leaves;
         int mid = blossom ? 0xd99bb6 : colors.leafLight;
         int light = blossom ? 0xf3c4ce : new Color(colors.leafLight).brighter().getRGB();
-        scene.setColor(new Color(dark));
-        scene.fillRect(x-9,y-20,18,11);
-        scene.fillRect(x-6,y-24,12,18);
-        scene.fillRect(x-11,y-17,22,6);
-        scene.setColor(new Color(mid));
-        scene.fillRect(x-7,y-21,13,10);
-        scene.fillRect(x-9,y-17,17,6);
-        scene.fillRect(x-4,y-23,8,4);
-        scene.setColor(new Color(light));
-        scene.fillRect(x-5,y-21,5,2);
-        scene.fillRect(x-8,y-16,3,2);
-        scene.fillRect(x+2,y-19,3,2);
-        scene.setColor(new Color(dark));
-        scene.fillRect(x-3,y-12,3,2);
-        scene.fillRect(x+5,y-15,2,2);
+        var leaves = new Random(31L*x + 71L*y);
+        for (int layer = 0; layer < 3; layer++) {
+            for (int leaf = 0; leaf < 6; leaf++) {
+                int lx = x - 10 + leaves.nextInt(13);
+                int ly = y - 18 - layer*3 + leaves.nextInt(5);
+                scene.setColor(new Color(dark));
+                scene.fillOval(lx,ly,10,8);
+                scene.setColor(mix(mid,dark,leaves.nextDouble()*.4));
+                scene.fillOval(lx,ly,8,6);
+                scene.setColor(mix(mid,light,.55));
+                scene.fillRect(lx+2,ly+1,3,1);
+            }
+        }
     }
 
     private static void palm(Graphics2D scene, int x, int y, Palette colors) {
@@ -525,8 +551,10 @@ final class PixelMapBackdrop {
     }
 
     private static void shadow(Graphics2D scene, int x, int y, int width) {
-        scene.setColor(new Color(0,0,0,35));
-        scene.fillRect(x-width/2+2,y-1,width-4,3);
+        scene.setColor(new Color(41,49,71,33));
+        scene.fillOval(x-width/3,y-2,width+4,6);
+        scene.setColor(new Color(35,42,56,49));
+        scene.fillOval(x-width/4,y-2,width-4,4);
     }
 
     private static void paintLegend(Graphics2D scene, String id) {
