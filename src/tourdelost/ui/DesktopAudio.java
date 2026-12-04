@@ -15,8 +15,10 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 final class DesktopAudio implements AudioPlayback, AutoCloseable {
     private static final AudioFormat FORMAT = new AudioFormat(22_050, 16, 1, true, false);
     private static final int CHUNK_FRAMES = 512;
+    private static final int FADE_FRAMES = Math.round(FORMAT.getSampleRate() * 0.16f);
     private final AtomicReference<Cue> pending = new AtomicReference<>();
     private volatile SettingsViewState settings;
+    private volatile MusicTrack requestedMusic = MusicTrack.MENU;
     private volatile boolean closed;
     private Thread worker;
 
@@ -46,6 +48,11 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
     }
 
     @Override
+    public void playMusic(MusicTrack track) {
+        requestedMusic = track;
+    }
+
+    @Override
     public void close() {
         closed = true;
         if (worker != null) {
@@ -55,7 +62,8 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
 
     private void stream() {
         try {
-            short[] music = read("canal-morning");
+            short[] menu = read(MusicTrack.MENU.file());
+            var music = new MusicLoop(menu, FADE_FRAMES);
             var effects = new EnumMap<Cue, short[]>(Cue.class);
             for (Cue cue : Cue.values()) {
                 effects.put(cue, read(cue.file()));
@@ -64,10 +72,15 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
                 byte[] frames = new byte[CHUNK_FRAMES * FORMAT.getFrameSize()];
                 line.open(FORMAT, frames.length * 4);
                 line.start();
-                int musicIndex = 0;
+                MusicTrack selected = MusicTrack.MENU;
                 short[] effect = new short[0];
                 int effectIndex = 0;
                 while (!closed) {
+                    MusicTrack request = requestedMusic;
+                    if (request != selected && !music.isFading()) {
+                        selected = request;
+                        music.transitionTo(loadTrack(request, menu));
+                    }
                     Cue next = pending.getAndSet(null);
                     if (next != null) {
                         effect = effects.get(next);
@@ -76,10 +89,9 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
                     var volume = settings;
                     for (int offset = 0; offset < frames.length; offset += 2) {
                         short effectSample = effectIndex < effect.length ? effect[effectIndex++] : 0;
-                        short sample = mix(music[musicIndex], effectSample, volume);
+                        short sample = mix(music.nextSample(), effectSample, volume);
                         frames[offset] = (byte) sample;
                         frames[offset + 1] = (byte) (sample >> 8);
-                        musicIndex = (musicIndex + 1) % music.length;
                     }
                     line.write(frames, 0, frames.length);
                 }
@@ -87,6 +99,19 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
         } catch (IOException | UnsupportedAudioFileException | LineUnavailableException
                 | IllegalArgumentException | SecurityException unavailable) {
             // Keep the game usable on systems without an audio output.
+        }
+    }
+
+    private static short[] loadTrack(MusicTrack track, short[] menu) {
+        if (track == MusicTrack.MENU) {
+            return menu;
+        }
+        try {
+            return read(track.file());
+        } catch (IOException | UnsupportedAudioFileException unavailable) {
+            System.getLogger(DesktopAudio.class.getName()).log(System.Logger.Level.WARNING,
+                "Could not load level soundtrack " + track, unavailable);
+            return menu;
         }
     }
 
