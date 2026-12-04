@@ -351,6 +351,17 @@ public final class GameFlowTest {
         walk("F");
         move("G");
         expect("ไม่มีถนนตรง");
+        paintMap();
+        var lastTest = button("ทดสอบปิด H");
+        var viewport = (javax.swing.JViewport) SwingUtilities.getAncestorOfClass(
+            javax.swing.JViewport.class, lastTest);
+        var bounds = SwingUtilities.convertRectangle(lastTest.getParent(), lastTest.getBounds(), viewport.getView());
+        require(!viewport.getViewRect().contains(bounds), "Closure list should scroll at the minimum size");
+        viewport.scrollRectToVisible(SwingUtilities.convertRectangle(
+            lastTest.getParent(), lastTest.getBounds(), viewport));
+        require(viewport.getViewRect().contains(bounds), "Last closure action remains clipped after scrolling");
+        press("ทดสอบปิด H");
+        expect("ทดสอบ 1 / 8");
         press("ทดสอบปิด B");
         expect("ถนนที่เหลือแยก");
         walk("E", "A");

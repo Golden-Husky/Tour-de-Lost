@@ -66,6 +66,9 @@ final class UiButton extends JButton {
     @Override
     public Dimension getPreferredSize() {
         Dimension preferredSize = super.getPreferredSize();
+        if (isPreferredSizeSet()) {
+            return preferredSize;
+        }
         return new Dimension(
             Math.max(150, preferredSize.width),
             Math.max(54, preferredSize.height)

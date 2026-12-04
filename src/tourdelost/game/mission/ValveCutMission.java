@@ -2,7 +2,9 @@ package tourdelost.game.mission;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import tourdelost.algorithm.PipeNetwork;
@@ -18,6 +20,14 @@ public final class ValveCutMission extends Mission {
     public ValveCutMission(LevelMap map) {
         super(map);
         pipes = map.graph().edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
+    }
+
+    @Override
+    public MapMarks mapMarks() {
+        Map<String, EdgeNote> notes = new LinkedHashMap<>();
+        pipes.stream().filter(pipe -> closed.contains(pipe.id())).forEach(pipe ->
+            notes.put(pipe.id(), new EdgeNote(pipe.capacity().orElseThrow() + " · ปิด", true)));
+        return new MapMarks(Set.of(), Set.of(), List.of(), notes);
     }
 
     @Override
