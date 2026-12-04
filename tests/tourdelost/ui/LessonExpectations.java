@@ -85,6 +85,19 @@ final class LessonExpectations {
             marked(graph, "งบที่ใช้ 21 · เหลือ 1 กลุ่ม", "FG", "power-", "dh ab cd ef gh bf fg"));
     }
 
+    static List<ExpectedStep> harborTasks() {
+        var graph = levelMap("L09").graph();
+        return List.of(
+            step(graph, "งานพร้อมทำต่อ · B, D", "A", "dependency-ab", "dependency-ad"),
+            step(graph, "งานพร้อมทำต่อ · D, C", "B", "dependency-bc", "dependency-be"),
+            step(graph, "งานพร้อมทำต่อ · C, E", "D", "dependency-de"),
+            step(graph, "งานพร้อมทำต่อ · E", "C", "dependency-cf"),
+            step(graph, "งานพร้อมทำต่อ · F", "E", "dependency-ef"),
+            step(graph, "งานพร้อมทำต่อ · G", "F", "dependency-fg"),
+            step(graph, "งานพร้อมทำต่อ · ไม่มี", "G"),
+            step(graph, "A → B → D → C → E → F → G", "ABCDEFG"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {

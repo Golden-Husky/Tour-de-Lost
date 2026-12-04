@@ -300,7 +300,7 @@ public final class GameFlowTest {
         press("ทำงานที่ F");
         walk("G");
         press("เปิดประตูท่าเรือ");
-        wins("Topological Sort");
+        wins("Topological Sort", LessonExpectations.harborTasks());
         press("เริ่มใหม่");
         expect("0 / 7", "ตำแหน่ง: A");
     }
