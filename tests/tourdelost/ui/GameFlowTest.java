@@ -44,6 +44,7 @@ public final class GameFlowTest {
             case "L10" -> checkL10();
             case "L11" -> checkL11();
             case "L12" -> checkL12();
+            case "L13" -> checkL13();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -303,6 +304,38 @@ public final class GameFlowTest {
         wins("Approximated Vertex Cover");
         press("เริ่มใหม่");
         expect("6 / 6", "ดูแลถนน 0 / 9");
+    }
+
+    private void checkL13() {
+        start("L13");
+        walk("F");
+        move("G");
+        expect("ไม่มีถนนตรง");
+        press("ทดสอบปิด B");
+        expect("ถนนที่เหลือแยก");
+        walk("E", "A");
+        press("สร้างถนน A–C");
+        expect("ทดสอบ 0 / 8", "0 / 1");
+        walk("C");
+        press("ส่งผลทดสอบถนน");
+        expect("ทดสอบการปิดทุกจุด");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        expect("ไม่สำเร็จ");
+        noButton("เปิดบทเรียน");
+        press("เริ่มใหม่");
+        expect("1 / 1", "ทดสอบ 0 / 8");
+        press("เริ่มภารกิจ");
+        walk("F");
+        press("สร้างถนน F–G");
+        walk("G", "F");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        wins("Biconnected Components");
     }
 
     private void select(String id) {

@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.BackupRoadMission;
 import tourdelost.game.mission.CheckpointMission;
 import tourdelost.game.mission.RepairCycleMission;
 import tourdelost.game.mission.RecordCycleMission;
@@ -50,7 +51,10 @@ public final class Levels {
             Map.of("A", "สำนักงานใบอนุญาต", "B", "ฝ่ายประปา", "C", "คลังส่งของ", "D", "โรงเรียนเทศบาล", "E", "ฝ่ายไฟฟ้า", "F", "ศูนย์ทดสอบ", "G", "ศูนย์ชุมชน", "H", "สถานีรถโดยสาร"), RepairCycleMission::new),
         level("L12", "Brazil", "ตั้งจุดตรวจถนนก่อนขบวนเทศกาล",
             "ตั้งจุดตรวจที่ปลายถนนอย่างน้อยหนึ่งด้านให้ครบทุกเส้น ใช้ไม่เกิน 6 ชุด วางและถอนได้ที่จุดที่ยืนอยู่",
-            Map.of("A", "ท่าเรือ", "B", "โรงเรียน", "C", "ตลาดชุมชน", "D", "สถานีรถโดยสาร", "E", "คลินิก", "F", "ลานเทศกาล", "G", "สวนชุมชน", "H", "ศูนย์อาสาสมัคร"), CheckpointMission::new)
+            Map.of("A", "ท่าเรือ", "B", "โรงเรียน", "C", "ตลาดชุมชน", "D", "สถานีรถโดยสาร", "E", "คลินิก", "F", "ลานเทศกาล", "G", "สวนชุมชน", "H", "ศูนย์อาสาสมัคร"), CheckpointMission::new),
+        level("L13", "New Zealand", "สร้างทางสำรองให้สองย่าน",
+            "สร้างถนนใหม่หนึ่งแนวที่ปลายเส้นประ แล้วจำลองปิดอาคารทีละแห่งให้ครบ จุดที่เหลือต้องเชื่อมถึงกันทุกกรณี",
+            Map.of("A", "ตลาด", "B", "ศาลากลาง", "C", "สถานีกลาง", "D", "โรงพยาบาล", "E", "โรงเรียน", "F", "ศูนย์กู้ภัย", "G", "ท่าเรือ", "H", "สวนสาธารณะ"), BackupRoadMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,
