@@ -173,8 +173,8 @@ public final class DesktopSmokeTest {
         for (String id : List.of("A", "H")) {
             Point point = map.nodeCenter(id);
             if (id.equals("A")) {
-                point.translate(98 * map.getWidth() / CanalMapArt.MAP_WIDTH,
-                    -65 * map.getHeight() / CanalMapArt.HEIGHT);
+                point.translate(75 * map.getWidth() / CanalMapArt.MAP_WIDTH,
+                    -60 * map.getHeight() / CanalMapArt.HEIGHT);
             }
             Point onScreen = SwingUtilities.convertPoint(map, point, game);
             require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,

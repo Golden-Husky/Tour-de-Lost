@@ -687,7 +687,7 @@ final class GraphMapPanel extends JPanel {
     private void paintCanalCharacter(Graphics2D graphics, Point2D.Double position, CharacterPose pose) {
         BufferedImage image = playerSprites.frame(pose.frameIndex());
         Point2D.Double anchor = canalFootAnchors.get(pose.frameIndex());
-        double scale = Math.min(getWidth() / 1000.0, getHeight() / 820.0);
+        double scale = Math.min(getWidth() / 1000.0, getHeight() / 820.0) * .84;
         graphics.setColor(new Color(11, 40, 67, 68));
         graphics.fill(new Ellipse2D.Double(position.x - 22.0 * scale, position.y - 2.0 * scale,
             44.0 * scale, 9.0 * scale));
