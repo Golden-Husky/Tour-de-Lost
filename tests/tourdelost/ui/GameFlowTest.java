@@ -1,0 +1,189 @@
+package tourdelost.ui;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import tourdelost.game.Levels;
+
+/** Clicks the actual title, level selector, map, activity, and lesson controls. */
+public final class GameFlowTest {
+    private final JPanel content = new GameContent();
+
+    public static void main(String[] args) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            List<String> available = IntStream.rangeClosed(1, 15)
+                .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
+                .filter(id -> Levels.find(id).isPresent()).toList();
+            for (String id : args.length == 0 ? available : Arrays.asList(args)) {
+                new GameFlowTest().check(id);
+                System.out.println("PASS main game flow " + id);
+            }
+        });
+    }
+
+    private void check(String id) {
+        switch (id) {
+            case "L01" -> checkL01();
+            default -> throw new AssertionError("Missing game flow test for " + id);
+        }
+    }
+
+    private void checkL01() {
+        select("L01");
+        move("A");
+        expect("ตำแหน่ง: S", "11 / 11");
+        noButton("เปิดบทเรียน");
+        press("เริ่มภารกิจ");
+
+        GraphMapPanel map = clickMap("A");
+        clickMap("B");
+        expect("ตำแหน่ง: S", "กำลังเดินไป A");
+        press("เริ่มใหม่");
+        map.finishCharacterAnimation();
+        expect("ตำแหน่ง: S", "11 / 11");
+        press("เริ่มภารกิจ");
+
+        move("T");
+        expect("ไม่มีถนนตรง", "ตำแหน่ง: S");
+        walk("B", "C", "T");
+        expect("3 / 11");
+        press("ส่งยา");
+        expect("ต้องตรวจอุณหภูมิ");
+        noButton("เปิดบทเรียน");
+
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("A", "S", "B", "C");
+        expect("ไม่สำเร็จ", "1 / 11");
+        noButton("เปิดบทเรียน");
+
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("A", "H");
+        press("ตรวจอุณหภูมิยา");
+        move("T");
+        expect("1 / 11");
+        press("ส่งยา");
+        wins("Dijkstra");
+        press("เริ่มใหม่");
+        expect("ตำแหน่ง: S", "11 / 11");
+        noButton("เปิดบทเรียน");
+        press("ย้อนกลับ");
+        require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
+    }
+
+    private void select(String id) {
+        press("เลือกด่าน");
+        for (int i = 1; i <= 15; i++) {
+            String candidate = String.format(Locale.ROOT, "L%02d", i);
+            require(button("เลือกด่าน " + candidate).isEnabled() == Levels.find(candidate).isPresent(),
+                "Incorrect availability for " + candidate);
+        }
+        press("เลือกด่าน " + id);
+        expect(id);
+    }
+
+    private void start(String id) {
+        select(id);
+        press("เริ่มภารกิจ");
+    }
+
+    private void walk(String... nodes) {
+        for (String node : nodes) {
+            move(node);
+            expect("ตำแหน่ง: " + node);
+        }
+    }
+
+    private void move(String node) {
+        clickMap(node).finishCharacterAnimation();
+    }
+
+    private GraphMapPanel clickMap(String node) {
+        GraphMapPanel map = components(current()).filter(GraphMapPanel.class::isInstance)
+            .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
+        map.setSize(900, 500);
+        var image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
+        try {
+            map.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        var point = map.nodeCenter(node);
+        map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+            0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+        return map;
+    }
+
+    private void wins(String algorithm) {
+        expect("สำเร็จ");
+        press("เปิดบทเรียน");
+        expect(algorithm, "ขั้น 1 / ");
+        press("ขั้นถัดไป");
+        expect("ขั้น 2 / ");
+        press("เริ่มสาธิตใหม่");
+        expect("ขั้น 1 / ");
+        press("ย้อนกลับ");
+        require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
+    }
+
+    private Component current() {
+        return Arrays.stream(content.getComponents()).filter(Component::isVisible).findFirst().orElseThrow();
+    }
+
+    private void press(String name) {
+        AbstractButton button = button(name);
+        require(button.isEnabled(), "Disabled button: " + name);
+        button.doClick(0);
+    }
+
+    private AbstractButton button(String name) {
+        return buttons(name).findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
+    }
+
+    private void noButton(String name) {
+        require(buttons(name).findAny().isEmpty(), "Unexpected button: " + name);
+    }
+
+    private Stream<AbstractButton> buttons(String name) {
+        return components(current()).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
+            .filter(button -> (button.isVisible() || button instanceof MenuImageButton)
+                && (name.equals(button.getText()) || name.equals(button.getAccessibleContext().getAccessibleName())));
+    }
+
+    private void expect(String... expected) {
+        var text = components(current()).map(component -> switch (component) {
+            case JLabel label -> label.getText();
+            case JTextArea area -> area.getText();
+            default -> "";
+        }).toList();
+        for (String part : expected) {
+            require(text.stream().anyMatch(value -> value != null && value.contains(part)),
+                "Expected " + part + " in " + text);
+        }
+    }
+
+    private static Stream<Component> components(Component root) {
+        return root instanceof Container container
+            ? Stream.concat(Stream.of(root), Arrays.stream(container.getComponents()).flatMap(GameFlowTest::components))
+            : Stream.of(root);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}
