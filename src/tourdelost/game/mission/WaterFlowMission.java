@@ -1,0 +1,86 @@
+package tourdelost.game.mission;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import tourdelost.algorithm.PipeNetwork;
+import tourdelost.lesson.Lesson;
+import tourdelost.world.Edge;
+import tourdelost.world.WorldLevelMaps.LevelMap;
+
+public final class WaterFlowMission extends Mission {
+    private final List<Edge> pipes;
+    private final Map<String, Integer> flow = new LinkedHashMap<>();
+    private final int target;
+
+    public WaterFlowMission(LevelMap map, int target) {
+        super(map);
+        this.target = target;
+        pipes = map.graph().edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
+        pipes.forEach(pipe -> flow.put(pipe.id(), 0));
+    }
+
+    @Override
+    public List<String> progress() {
+        List<String> rows = new ArrayList<>();
+        rows.add("น้ำถึง T " + balances().get("T") + " / " + target);
+        pipes.forEach(pipe -> rows.add(label(pipe) + " · " + flow.get(pipe.id()) + " / "
+            + pipe.capacity().orElseThrow()));
+        return rows;
+    }
+
+    @Override
+    public List<Action> actions(String node) {
+        List<Action> actions = new ArrayList<>();
+        actions.add(new Action("submit", "ทดสอบแผนน้ำ", this::submit));
+        for (Edge pipe : pipes) {
+            if (pipe.fromNodeId().equals(node) || pipe.toNodeId().equals(node)) {
+                int amount = flow.get(pipe.id());
+                actions.add(new Action(pipe.id() + "+", label(pipe) + " เพิ่มน้ำ", amount < pipe.capacity().orElseThrow(),
+                    () -> adjust(pipe, 1)));
+                actions.add(new Action(pipe.id() + "-", label(pipe) + " ลดน้ำ", amount > 0,
+                    () -> adjust(pipe, -1)));
+            }
+        }
+        return actions;
+    }
+
+    private MissionResult adjust(Edge pipe, int delta) {
+        int amount = flow.merge(pipe.id(), delta, Integer::sum);
+        return MissionResult.active(label(pipe) + " · " + amount + " / " + pipe.capacity().orElseThrow());
+    }
+
+    private MissionResult submit() {
+        Map<String, Integer> balance = balances();
+        var unbalanced = balance.entrySet().stream()
+            .filter(entry -> !entry.getKey().equals("S") && !entry.getKey().equals("T") && entry.getValue() != 0)
+            .map(Map.Entry::getKey).toList();
+        if (!unbalanced.isEmpty()) {
+            return MissionResult.rejected("น้ำเข้าออกไม่สมดุลที่ " + String.join(", ", unbalanced));
+        }
+        int delivered = balance.get("T");
+        return delivered == target ? MissionResult.won("สำเร็จ · น้ำถึงปลายทาง " + delivered + " หน่วยต่อรอบ")
+            : MissionResult.rejected("น้ำถึงปลายทาง " + delivered + " / " + target + " หน่วย");
+    }
+
+    private Map<String, Integer> balances() {
+        Map<String, Integer> balance = new LinkedHashMap<>();
+        map.graph().nodes().forEach(node -> balance.put(node.id(), 0));
+        for (Edge pipe : pipes) {
+            int amount = flow.get(pipe.id());
+            balance.merge(pipe.fromNodeId(), -amount, Integer::sum);
+            balance.merge(pipe.toNodeId(), amount, Integer::sum);
+        }
+        return balance;
+    }
+
+    private static String label(Edge pipe) {
+        return pipe.fromNodeId() + "→" + pipe.toNodeId();
+    }
+
+    @Override
+    public Lesson lesson() {
+        return PipeNetwork.maximumFlow(map.graph(), "S", "T");
+    }
+}

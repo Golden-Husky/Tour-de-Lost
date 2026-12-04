@@ -37,6 +37,7 @@ public final class GameFlowTest {
             case "L01" -> checkL01();
             case "L02" -> checkL02();
             case "L04" -> checkL04();
+            case "L06" -> checkL06();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -124,6 +125,40 @@ public final class GameFlowTest {
         press("ต่อสายไป C (3)");
         expect("0 / 19", "7 / 7");
         wins("Prim");
+    }
+
+    private void checkL06() {
+        start("L06");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำถึงปลายทาง 0 / 8");
+        adjust("S→A เพิ่มน้ำ", 4);
+        noButton("S→A เพิ่มน้ำ");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำเข้าออกไม่สมดุลที่ A");
+        noButton("เปิดบทเรียน");
+        walk("A", "S");
+        expect("ต้นทุน 0");
+        adjust("S→B เพิ่มน้ำ", 4);
+        walk("A");
+        adjust("A→C เพิ่มน้ำ", 4);
+        walk("C");
+        adjust("C→T เพิ่มน้ำ", 5);
+        press("D→C เพิ่มน้ำ");
+        walk("D");
+        adjust("B→D เพิ่มน้ำ", 4);
+        adjust("D→E เพิ่มน้ำ", 3);
+        walk("E");
+        adjust("E→T เพิ่มน้ำ", 3);
+        press("ทดสอบแผนน้ำ");
+        wins("Maximum Flow");
+        press("เริ่มใหม่");
+        expect("น้ำถึง T 0 / 8");
+    }
+
+    private void adjust(String name, int times) {
+        for (int n = 0; n < times; n++) {
+            press(name);
+        }
     }
 
     private void select(String id) {
