@@ -168,7 +168,7 @@ public final class GameFlowTest {
             walk(route.get(0), route.get(1), "T");
             expect("0 / 3");
             press("ส่งอาหาร");
-            wins("BFS");
+            wins("BFS", LessonExpectations.foodDelivery());
         }
     }
 

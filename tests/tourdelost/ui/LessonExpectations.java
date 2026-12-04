@@ -32,6 +32,15 @@ final class LessonExpectations {
             step(graph, "8 + 2 = 10 หน่วย", "SHT"));
     }
 
+    static List<ExpectedStep> foodDelivery() {
+        var graph = levelMap("L02").graph();
+        return List.of(
+            step(graph, "ระยะ 0 ช่วง · S", "S", "road-sa", "road-sc"),
+            step(graph, "ระยะ 1 ช่วง · A, C", "AC", "road-ab", "road-ad"),
+            step(graph, "ระยะ 2 ช่วง · B, D", "BD", "road-bt", "road-de"),
+            step(graph, "ระยะ 3 ช่วง · E, T", "ET"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {
