@@ -90,7 +90,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
-        summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction);
+        summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction,
+            () -> activitySelectedAction.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         add(summary);
         briefing = new MissionBriefing(
             () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
@@ -112,12 +113,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        illustratedDetails = levelId.equals("L03") || levelId.equals("L04");
-        canalHud = switch (levelId) {
-            case "L01", "L02", "L03", "L04" ->
-                new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
-            default -> null;
-        };
+        illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
+        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -339,7 +336,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         missionListPanel.removeAll();
         for (GameplayViewState.MissionItem mission : missions) {
             JTextArea row = new SidebarText("");
-            row.setFont(UiFonts.create(Font.BOLD, 15));
+            row.setFont(UiFonts.create(Font.BOLD, 18));
             row.setText(wrapThaiText(row, mission.description()));
             row.setForeground(missionColor(mission.status()));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
@@ -363,7 +360,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             }
         }
         storySection.setVisible(awaitingStart && !state.story().isBlank());
-        populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)).toList());
+        populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)
+            && !action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)).toList());
     }
 
     private void populateActions(List<GameplayViewState.ActionItem> actions) {
@@ -377,7 +375,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             }
             UiButton button = UiButton.primary(action.label(), action.label());
             button.setAlignmentX(LEFT_ALIGNMENT);
-            button.setFont(UiFonts.create(Font.BOLD, 16));
+            button.setFont(UiFonts.create(Font.BOLD, 18));
             button.setMargin(new java.awt.Insets(5, 12, 5, 12));
             int height = illustratedDetails ? 34 : 40;
             button.setPreferredSize(new Dimension(button.getPreferredSize().width, height));

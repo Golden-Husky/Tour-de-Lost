@@ -4,7 +4,6 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
@@ -30,6 +29,7 @@ import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
 import tourdelost.world.Node;
+import tourdelost.game.mission.Mission.EdgeNote;
 
 /** วาดสถานที่ ป้าย และทางเดินจริงบนฉากของด่าน */
 final class CanalMapArt {
@@ -65,7 +65,7 @@ final class CanalMapArt {
     private final boolean showWalkingTrail;
 
     CanalMapArt() {
-        this(THAILAND_LANDMARKS, CanalMapArt::paintThailandBackdrop);
+        this(THAILAND_LANDMARKS, scene -> PixelMapBackdrop.paint(scene, "L01", THAILAND_LANDMARKS));
     }
 
     CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop) {
@@ -78,6 +78,20 @@ final class CanalMapArt {
         this.showWalkingTrail = showWalkingTrail;
     }
 
+    static CanalMapArt country(String levelId, Map<String, Landmark> landmarks, boolean showWalkingTrail) {
+        return new CanalMapArt(landmarks, scene -> PixelMapBackdrop.paint(scene, levelId, landmarks), showWalkingTrail);
+    }
+
+    static CanalMapArt forLevel(String levelId) {
+        return switch (levelId) {
+            case "L01" -> new CanalMapArt();
+            case "L02" -> JapanMapArt.createBoard();
+            case "L03" -> NordicMapArt.norway();
+            case "L04" -> NordicMapArt.iceland();
+            default -> CountryMapArt.createBoard(levelId);
+        };
+    }
+
     void paintBackdrop(Graphics2D graphics, int width, int height) {
         Graphics2D scene = (Graphics2D) graphics.create();
         try {
@@ -86,108 +100,6 @@ final class CanalMapArt {
             backdrop.accept(scene);
         } finally {
             scene.dispose();
-        }
-    }
-
-    private static void paintThailandBackdrop(Graphics2D scene) {
-        scene.setPaint(new GradientPaint(0, 0, new Color(0xf9dccb), 0, HEIGHT, new Color(0xfff1df)));
-        scene.fillRect(0, 0, WIDTH, HEIGHT);
-        Path2D canal = new Path2D.Double();
-        canal.moveTo(-85, 604);
-        canal.curveTo(80, 624, 70, 825, 302, 840);
-        canal.curveTo(471, 858, 551, 784, 690, 804);
-        canal.curveTo(883, 835, 881, 951, 1144, 901);
-        canal.curveTo(1390, 867, 1500, 764, 1740, 790);
-        scene.setStroke(new BasicStroke(96, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        scene.setColor(new Color(0xd2e0c8));
-        scene.draw(canal);
-        scene.setStroke(new BasicStroke(70, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        scene.setColor(new Color(0xa9d5ce));
-        scene.draw(canal);
-        scene.setStroke(new BasicStroke(3, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
-            10, new float[] {28, 37}, 0));
-        scene.setColor(new Color(0xd5eae0));
-        scene.draw(canal);
-        paintCanalDetails(scene);
-    }
-
-    private static void paintCanalDetails(Graphics2D scene) {
-        paintBankPlants(scene, 85, 565, 1.15);
-        paintBankPlants(scene, 618, 743, .85);
-        paintBankPlants(scene, 1143, 500, .93);
-        paintPier(scene);
-        paintLotus(scene, 300, 844, 1.0);
-        paintLotus(scene, 655, 807, .78);
-    }
-
-    private static void paintBankPlants(Graphics2D scene, double x, double y, double scale) {
-        Graphics2D plants = (Graphics2D) scene.create();
-        try {
-            plants.translate(x, y);
-            plants.scale(scale, scale);
-            plants.setColor(new Color(0xe3d9b4));
-            plants.fillOval(-44, 1, 88, 18);
-            plants.setColor(new Color(0xa8b882));
-            plants.fillOval(-37, -9, 31, 21);
-            plants.fillOval(10, -14, 29, 24);
-            plants.setColor(new Color(0xc1c998));
-            plants.fillOval(-25, -11, 31, 19);
-            plants.fillOval(22, -6, 20, 16);
-
-            Path2D leaves = new Path2D.Double();
-            leaves.moveTo(-2, 7);
-            leaves.quadTo(-26, -3, -25, -25);
-            leaves.quadTo(-9, -19, 0, 2);
-            leaves.quadTo(-10, -18, -5, -36);
-            leaves.quadTo(8, -22, 5, 2);
-            leaves.quadTo(10, -21, 22, -25);
-            leaves.quadTo(23, -7, 8, 7);
-            leaves.closePath();
-            plants.setColor(new Color(0x879e72));
-            plants.fill(leaves);
-        } finally {
-            plants.dispose();
-        }
-    }
-
-    private static void paintPier(Graphics2D scene) {
-        Graphics2D pier = (Graphics2D) scene.create();
-        try {
-            pier.translate(88, 666);
-            pier.rotate(Math.toRadians(22));
-            pier.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            pier.setColor(new Color(0xa88b6f));
-            pier.fillRoundRect(-12, -21, 24, 48, 7, 7);
-            pier.setColor(new Color(0xd3b796));
-            pier.fillRoundRect(-10, -23, 20, 47, 5, 5);
-            pier.setColor(new Color(0xad9175));
-            for (int y = -15; y < 22; y += 8) {
-                pier.drawLine(-9, y, 9, y);
-            }
-            pier.fillOval(-15, 17, 7, 12);
-            pier.fillOval(8, 17, 7, 12);
-        } finally {
-            pier.dispose();
-        }
-    }
-
-    private static void paintLotus(Graphics2D scene, double x, double y, double scale) {
-        Graphics2D lotus = (Graphics2D) scene.create();
-        try {
-            lotus.translate(x, y);
-            lotus.scale(scale, scale);
-            lotus.setColor(new Color(0xc2e1d5));
-            lotus.fillOval(-28, -2, 56, 18);
-            lotus.setColor(new Color(0x80ac91));
-            lotus.fillArc(-24, -2, 26, 14, 18, 327);
-            lotus.fillArc(6, 2, 20, 11, 45, 320);
-            lotus.setColor(new Color(0xc2878c));
-            lotus.fillOval(-4, -10, 11, 11);
-            lotus.setColor(new Color(0xe4adb1));
-            lotus.fillOval(-9, -7, 10, 9);
-            lotus.fillOval(2, -7, 10, 9);
-        } finally {
-            lotus.dispose();
         }
     }
 
@@ -211,6 +123,12 @@ final class CanalMapArt {
 
     void paintBoard(Graphics2D graphics, Graph graph, Map<String, String> places, String current,
                     String hovered, List<MoveRecord> history, Set<String> markedNodes, Set<String> markedEdges) {
+        paintBoard(graphics, graph, places, current, hovered, history, markedNodes, markedEdges, List.of(), Map.of());
+    }
+
+    void paintBoard(Graphics2D graphics, Graph graph, Map<String, String> places, String current,
+                    String hovered, List<MoveRecord> history, Set<String> markedNodes, Set<String> markedEdges,
+                    List<Edge> candidates, Map<String, EdgeNote> notes) {
         Map<String, MoveRecord> latestByRoad = new HashMap<>();
         Set<String> visited = new HashSet<>(markedNodes);
         if (showWalkingTrail) {
@@ -220,7 +138,12 @@ final class CanalMapArt {
                 visited.add(move.toNodeId());
             }
         }
+        for (Node node : graph.nodes()) {
+            paintBuildingFoundation(graphics, landmarks.get(node.id()));
+        }
+        paintCandidates(graphics, candidates);
         paintRoutes(graphics, graph, latestByRoad, markedEdges);
+        paintMissionConnections(graphics, graph, markedEdges, notes);
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         for (Node node : graph.nodes()) {
             Landmark place = landmarks.get(node.id());
@@ -229,6 +152,41 @@ final class CanalMapArt {
             graphics.drawImage(place.icon(), transform, null);
         }
         paintDestinations(graphics, graph, places, current, hovered, visited);
+    }
+
+    private static void paintBuildingFoundation(Graphics2D graphics, Landmark place) {
+        double width = place.icon().getWidth() * place.scale();
+        double bottom = place.iconTop() + place.icon().getHeight() * place.scale();
+        double left = place.iconLeft();
+        double apronWidth = Math.max(width + 22,PLATE_WIDTH + 22);
+        double apronLeft = place.roadX() - apronWidth / 2;
+        double apronTop = bottom - 7;
+        double apronHeight = place.y() + 35 - apronTop;
+        graphics.setColor(new Color(103,98,73,22));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft-5,apronTop,apronWidth+10,apronHeight+4));
+        graphics.setColor(new Color(192,177,139,54));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft,apronTop+3,apronWidth,apronHeight-3));
+        graphics.setColor(new Color(37,46,35,24));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(apronLeft+9,place.y()+16,apronWidth-18,15));
+        // Feather the soil into the surrounding terrain instead of placing a hard rectangular lot.
+        graphics.setColor(new Color(115,104,75,25));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left-9,bottom-17,width+18,34));
+        graphics.setColor(new Color(160,144,106,42));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left-4,bottom-12,width+8,24));
+        // Broad ambient shadow followed by a narrow contact shadow at the sprite's actual feet.
+        graphics.setColor(new Color(30,42,34,28));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+3,bottom-11,width+8,22));
+        graphics.setColor(new Color(27,36,30,45));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+width*.08,bottom-7,width*.86,13));
+        graphics.setColor(new Color(24,32,28,63));
+        graphics.fill(new java.awt.geom.Ellipse2D.Double(left+width*.18,bottom-4,width*.66,7));
+        // Small stones and worn edges tie the smooth landmark sprites to the finer pixel ground.
+        for (int index = 0; index < 10; index++) {
+            double x = left + width * (index + .5) / 10;
+            double y = place.y() + 27 + (index % 3 - 1) * 3;
+            graphics.setColor(new Color(index % 2 == 0 ? 137 : 188,145,112,95));
+            graphics.fillRect((int) x,(int) y,index % 3 == 0 ? 4 : 2,2);
+        }
     }
 
     private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad,
@@ -254,6 +212,9 @@ final class CanalMapArt {
             }
         }
         for (Edge edge : graph.edges()) {
+            if (edge.type() != Edge.Type.ROAD && edge.type() != Edge.Type.POWER_LINE) {
+                continue;
+            }
             Line2D.Double road = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
             if (edge.type() == Edge.Type.POWER_LINE) {
                 road = paintPowerLine(graphics, road, markedEdges.contains(edge.id()));
@@ -264,6 +225,72 @@ final class CanalMapArt {
             int y = (int) Math.round((road.y1 + road.y2) / 2.0);
             paintCard(graphics, x - 20, y - 17, 40, 34, PAPER);
             paintCentered(graphics, Integer.toString(edge.cost()), x, y);
+        }
+    }
+
+    private void paintCandidates(Graphics2D graphics, List<Edge> candidates) {
+        graphics.setColor(new Color(0x985d9a));
+        graphics.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+            10, new float[] {10, 9}, 0));
+        for (Edge edge : candidates) {
+            graphics.draw(roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId())));
+        }
+    }
+
+    /** Mission connections run beside walking roads, with their own direction and live labels. */
+    private void paintMissionConnections(Graphics2D graphics, Graph graph, Set<String> marked,
+                                         Map<String, EdgeNote> notes) {
+        graphics.setFont(COST_FONT);
+        for (Edge edge : graph.edges()) {
+            if (edge.type() == Edge.Type.ROAD || edge.type() == Edge.Type.POWER_LINE) {
+                continue;
+            }
+            Line2D.Double line = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
+            if (!graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
+                double length = Math.max(1, Math.hypot(line.x2 - line.x1, line.y2 - line.y1));
+                double nx = -(line.y2 - line.y1) / length * 22;
+                double ny = (line.x2 - line.x1) / length * 22;
+                line = new Line2D.Double(line.x1 + nx, line.y1 + ny, line.x2 + nx, line.y2 + ny);
+            }
+            EdgeNote note = notes.get(edge.id());
+            boolean inactive = note != null && note.inactive();
+            Color color = inactive ? new Color(0x8a9094) : marked.contains(edge.id()) ? new Color(0xe39b36)
+                : switch (edge.type()) {
+                    case PIPE -> new Color(0x328fa9);
+                    case DEPENDENCY -> new Color(0xc87954);
+                    default -> new Color(0x8a67a5);
+                };
+            graphics.setColor(new Color(255, 255, 255, 170));
+            graphics.setStroke(new BasicStroke(10, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
+            graphics.setColor(color);
+            graphics.setStroke(inactive
+                ? new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] {6, 7}, 0)
+                : new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
+            if (edge.direction() == Edge.Direction.DIRECTED && !inactive) {
+                double dx = line.x2 - line.x1;
+                double dy = line.y2 - line.y1;
+                double length = Math.max(1, Math.hypot(dx, dy));
+                double ux = dx / length;
+                double uy = dy / length;
+                double x = line.x1 + dx * .96;
+                double y = line.y1 + dy * .96;
+                Path2D arrow = new Path2D.Double();
+                arrow.moveTo(x, y);
+                arrow.lineTo(x - ux * 12 - uy * 7, y - uy * 12 + ux * 7);
+                arrow.lineTo(x - ux * 12 + uy * 7, y - uy * 12 - ux * 7);
+                arrow.closePath();
+                graphics.fill(arrow);
+            }
+            String label = note == null ? edge.capacity().isPresent() ? Integer.toString(edge.capacity().getAsInt()) : "" : note.label();
+            if (!label.isEmpty()) {
+                int x = (int) ((line.x1 + line.x2) / 2);
+                int y = (int) ((line.y1 + line.y2) / 2);
+                int width = graphics.getFontMetrics().stringWidth(label) + 18;
+                paintCard(graphics, x - width / 2, y - 18, width, 36, inactive ? new Color(0xe2e2db) : PAPER);
+                paintCentered(graphics, label, x, y);
+            }
         }
     }
 

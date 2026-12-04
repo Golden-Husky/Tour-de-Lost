@@ -44,16 +44,94 @@ public final class GameFlowTest {
             checkRealAnimation();
         }
         SwingUtilities.invokeAndWait(() -> {
+            if (args.length == 0 || Arrays.asList(args).contains("L01")) {
+                new GameFlowTest().checkReturnToPrevious();
+            }
             List<String> available = IntStream.rangeClosed(1, 15)
                 .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
                 .filter(id -> Levels.find(id).isPresent()).toList();
             require(available.stream().map(id -> CityTheme.forLevel(id).map()).distinct().count() == available.size(),
                 "Playable levels share a map palette");
             for (String id : args.length == 0 ? available : Arrays.asList(args)) {
+                checkUndoOnLevel(id);
                 new GameFlowTest().check(id);
                 System.out.println("PASS main game flow " + id);
             }
         });
+    }
+
+    private static void checkUndoOnLevel(String id) {
+        var level = Levels.find(id).orElseThrow();
+        var session = new tourdelost.game.GameSession(level);
+        session.perform(tourdelost.game.GameSession.START_ACTION_ID);
+        var resources = session.resources();
+        var progress = session.progress();
+        var marks = session.mapMarks();
+        var visibleNodes = List.copyOf(session.visibleGraph().nodes());
+        var visibleEdges = List.copyOf(session.visibleGraph().edges());
+        var move = session.visibleGraph().outgoingEdges(session.node()).stream()
+            .filter(edge -> edge.type() == tourdelost.world.Edge.Type.ROAD)
+            .map(edge -> edge.fromNodeId().equals(session.node()) ? edge.toNodeId() : edge.fromNodeId())
+            .map(session::requestMove).flatMap(Optional::stream).findFirst().orElseThrow();
+        session.completeMove(move);
+        require(session.undo(), "Cannot undo a completed move on " + id);
+        require(session.node().equals(level.map().startNodeId()) && session.travelHistory().isEmpty()
+            && session.resources().equals(resources) && session.progress().equals(progress)
+            && session.mapMarks().equals(marks) && List.copyOf(session.visibleGraph().nodes()).equals(visibleNodes)
+            && List.copyOf(session.visibleGraph().edges()).equals(visibleEdges),
+            "Undo did not restore mission and map state on " + id);
+    }
+
+    private void checkReturnToPrevious() {
+        start("L01");
+        expectHearts(11);
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled before a completed step");
+        move("A");
+        expectHearts(8);
+        GraphMapPanel map = clickMap("H");
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled while moving");
+        map.finishCharacterAnimation();
+        press("ตรวจอุณหภูมิยา");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: H", "3 / 11");
+        expectHearts(3);
+        require(button("ตรวจอุณหภูมิยา").isEnabled(), "Undo must restore inspection activity");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: A", "8 / 11");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: S", "11 / 11");
+        expectHearts(11);
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo history should be empty");
+        move("B"); move("C");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: B", "9 / 11", "เดินแล้ว S → B");
+        press("ส่งคำสั่งเริ่มด่านใหม่");
+        expect("11 / 11");
+        expectHearts(11);
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Restart must clear undo history");
+        move("A"); move("H"); press("ตรวจอุณหภูมิยา"); move("T"); press("ส่งยา");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: T", "1 / 11");
+        noButton("เปิดบทเรียน");
+        require(button("ส่งยา").isEnabled(), "Undo victory must restore delivery action");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: H", "3 / 11");
+        move("T"); move("D");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: T", "1 / 11");
+        require(button("ส่งยา").isEnabled(), "Undo must recover a stranded attempt");
+        System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
+    }
+
+    private void expectHearts(int remaining) {
+        expectHearts(remaining, 11);
+    }
+
+    private void expectHearts(int remaining, int capacity) {
+        PixelHearts hearts = components(current()).filter(PixelHearts.class::isInstance)
+            .map(PixelHearts.class::cast).findFirst().orElseThrow();
+        require(hearts.isVisible() && hearts.remaining() == remaining && hearts.capacity() == capacity,
+            "Heart gauge does not match remaining resource");
     }
 
     private static void checkRealAnimation() throws Exception {
@@ -183,6 +261,7 @@ public final class GameFlowTest {
 
     private void checkL02() {
         start("L02");
+        expectHearts(3, 3);
         walk("A", "S", "C");
         expect("0 / 3", "ไม่สำเร็จ");
         noButton("เปิดบทเรียน");
@@ -641,9 +720,10 @@ public final class GameFlowTest {
         require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
         BufferedImage rendered = renderMap(map);
         if (map.getParent() instanceof CanalGameplayHud) {
-            require(IntStream.rangeClosed(1, 4).mapToObj(index -> CityTheme.forLevel("L0" + index))
-                .anyMatch(expectedTheme::equals), "The shared illustrated HUD appeared on a different level");
-            var center = map.nodeCenter(expectedTheme.equals(CityTheme.forLevel("L04")) ? "A" : "S");
+            String levelId = IntStream.rangeClosed(1, 15)
+                .mapToObj(index -> String.format(Locale.ROOT, "L%02d", index))
+                .filter(id -> CityTheme.forLevel(id).equals(expectedTheme)).findFirst().orElseThrow();
+            var center = map.nodeCenter(Levels.find(levelId).orElseThrow().map().startNodeId());
             require((rendered.getRGB(center.x, center.y) >>> 24) != 0, "The illustrated map did not draw the start");
         } else {
             require(rendered.getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");

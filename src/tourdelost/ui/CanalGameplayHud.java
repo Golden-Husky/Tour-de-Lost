@@ -42,6 +42,7 @@ final class CanalGameplayHud extends JPanel {
     private final String levelId;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
+    private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
     private final Card title = new Card(PAPER);
@@ -54,6 +55,7 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel level = label("", 15);
     private final JLabel levelName = label("", 27);
     private final JLabel energy = centered("", 19);
+    private final PixelHearts resourceHearts = new PixelHearts();
     private final JLabel heading = label("ภารกิจ", 25);
     private final JLabel objectiveHeading = label("เป้าหมาย", 15);
     private final JLabel position = label("", 15);
@@ -71,12 +73,7 @@ final class CanalGameplayHud extends JPanel {
         super(null);
         this.map = map;
         this.levelId = levelId;
-        art = switch (levelId) {
-            case "L02" -> JapanMapArt.createBoard();
-            case "L03" -> NordicMapArt.norway();
-            case "L04" -> NordicMapArt.iceland();
-            default -> new CanalMapArt();
-        };
+        art = CanalMapArt.forLevel(levelId);
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -86,6 +83,8 @@ final class CanalGameplayHud extends JPanel {
         title.add(level, BorderLayout.NORTH);
         title.add(levelName, BorderLayout.CENTER);
         fillCard(energyCard, energy);
+        resourceHearts.setBorder(BorderFactory.createEmptyBorder(2, 12, 10, 12));
+        energyCard.add(resourceHearts, BorderLayout.SOUTH);
         energy.setIcon(levelId.equals("L03") ? HudIcon.SURVEY : HudIcon.ENERGY);
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
@@ -103,6 +102,7 @@ final class CanalGameplayHud extends JPanel {
         mission.add(objective);
         mission.add(position);
         mission.add(status);
+        mission.add(undoStep);
         mission.add(firstStep);
         mission.add(secondStep);
         mission.add(inspect);
@@ -134,6 +134,7 @@ final class CanalGameplayHud extends JPanel {
 
         back.addActionListener(event -> backAction.run());
         restart.addActionListener(event -> restartAction.run());
+        undoStep.addActionListener(event -> action.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         inspect.addActionListener(event -> action.accept("inspect"));
         deliver.addActionListener(event -> action.accept("deliver"));
     }
@@ -162,7 +163,15 @@ final class CanalGameplayHud extends JPanel {
             .map(resource -> resource.label() + " " + resource.displayValue())
             .orElseGet(() -> state.missions().stream().findFirst()
                 .map(GameplayViewState.MissionItem::description).orElse("")));
-        position.setText("ตำแหน่ง: " + state.currentNodeId());
+        var resource = state.resources().stream().findFirst();
+        resourceHearts.setResource(resource.map(GameplayViewState.ResourceItem::label).orElse(""),
+            resource.map(GameplayViewState.ResourceItem::displayValue).orElse(""));
+        position.setText("ตำแหน่ง: " + state.currentNodeId() + " · "
+            + tourdelost.game.Levels.find(levelId).orElseThrow().places().getOrDefault(state.currentNodeId(), ""));
+        position.setToolTipText(position.getText());
+        undoStep.setEnabled(state.actions().stream().anyMatch(item ->
+            item.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
+                && item.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
         if (levelId.equals("L02")) {
             firstStep.setFill(state.lessonAvailable() ? DONE : GOLD);
             inspection.setText(state.lessonAvailable() ? "1  ส่งอาหารสำเร็จ" : "1  ส่งอาหารที่ศูนย์เทศกาล T");
@@ -200,6 +209,7 @@ final class CanalGameplayHud extends JPanel {
     }
 
     void beginWalk(String node) {
+        undoStep.setEnabled(false);
         inspect.setVisible(false);
         deliver.setVisible(false);
         showStatus("กำลังเดินไป " + node);
@@ -217,12 +227,25 @@ final class CanalGameplayHud extends JPanel {
         int pad = Math.max(12, width / 85);
         int mapWidth = (int) Math.round(width * (double) CanalMapArt.MAP_WIDTH / CanalMapArt.WIDTH);
         int right = width - pad;
-        int headerHeight = Math.max(58, height / 9);
         int backWidth = 132;
-        int energyWidth = Math.max(176, width / 6);
+        int energyWidth = Math.max(198, width / 6);
+        resourceHearts.setAvailableWidth(energyWidth);
+        int heartHeight = resourceHearts.isVisible() ? resourceHearts.getPreferredSize().height : 0;
+        int headerHeight = Math.max(Math.max(58, height / 9), heartHeight + 26);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
+        int titleSize = 27;
+        while (titleSize > 17 && levelName.getFontMetrics(UiFonts.create(Font.BOLD, titleSize))
+                .stringWidth(levelName.getText()) > title.getWidth() - 28) titleSize--;
+        levelName.setFont(UiFonts.create(Font.BOLD, titleSize));
         energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
+        int resourceFontSize = headerHeight - heartHeight < 30 ? 17 : 19;
+        Font resourceFont = UiFonts.create(Font.BOLD, resourceFontSize);
+        int resourceTextWidth = energy.getFontMetrics(resourceFont).stringWidth(energy.getText());
+        int resourceSpace = energyWidth - 24 - energy.getIcon().getIconWidth() - energy.getIconTextGap();
+        energy.setFont(resourceFont.deriveFont(Math.min(resourceFontSize,
+            (float) resourceFontSize * resourceSpace / Math.max(1, resourceTextWidth))));
+        energy.setToolTipText(energy.getText());
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
         int footerTop = height - footerHeight;
@@ -232,12 +255,25 @@ final class CanalGameplayHud extends JPanel {
         mission.setBounds(mapWidth, cardTop, cardWidth, cardHeight);
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
+        objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 ? 18 : 14));
+        status.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 ? 16 : 14));
         heading.setBounds(inset, 10, contentWidth, 32);
         objectiveHeading.setBounds(inset, 43, contentWidth, 22);
         var objectiveView = objective.getUI().getRootView(objective);
-        objectiveView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
-        int objectiveHeight = (int) Math.ceil(objectiveView.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 2;
+        var textInsets = objective.getInsets();
+        objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);
+        int objectiveHeight = (int) Math.ceil(objectiveView.getPreferredSpan(javax.swing.text.View.Y_AXIS))
+            + textInsets.top + textInsets.bottom + 2;
         objective.setBounds(inset, 65, contentWidth, objectiveHeight);
+        try {
+            var lastCaret = objective.modelToView2D(objective.getDocument().getLength());
+            if (lastCaret != null) {
+                objectiveHeight = Math.max(objectiveHeight, (int) Math.ceil(lastCaret.getMaxY()) + textInsets.bottom);
+                objective.setSize(contentWidth, objectiveHeight);
+            }
+        } catch (javax.swing.text.BadLocationException failure) {
+            throw new IllegalStateException("Cannot measure mission objective", failure);
+        }
         int positionY = 72 + objectiveHeight;
         position.setBounds(inset, positionY, contentWidth, 23);
         int statusHeight = 36;
@@ -260,8 +296,10 @@ final class CanalGameplayHud extends JPanel {
         }
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
-        int restartWidth = Math.min(168, contentWidth);
-        restart.setBounds((cardWidth - restartWidth) / 2, restartY, restartWidth, 44);
+        int controlWidth = (contentWidth - 8) / 2;
+        undoStep.setText(contentWidth < 280 ? "ย้อนขั้น" : "ย้อนขั้นก่อนหน้า");
+        undoStep.setBounds(inset, restartY, controlWidth, 44);
+        restart.setBounds(inset + controlWidth + 8, restartY, contentWidth - controlWidth - 8, 44);
 
         footer.setBounds(0, footerTop, width, footerHeight);
         map.setBounds(0, 0, mapWidth, height);

@@ -122,12 +122,8 @@ public final class GameplayLayoutTest {
         require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
         var map = mapOf(card);
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
-        if (java.util.Set.of("L01", "L02", "L03", "L04").contains(id)) {
-            require(map.getParent() instanceof CanalGameplayHud,
-                "Briefing should render over the full-width illustrated board for " + id);
-        } else {
-            checkSidebar(game, card, level);
-        }
+        require(map.getParent() instanceof CanalGameplayHud,
+            "Briefing should render over the full-width illustrated board for " + id);
         var modal = descendants(card).filter(MissionBriefing.class::isInstance).findFirst().orElseThrow();
         var briefing = descendants(modal).filter(JTextPane.class::isInstance)
             .map(JTextPane.class::cast)
@@ -176,6 +172,13 @@ public final class GameplayLayoutTest {
 
     static void checkPlayingObjective(GameContent game, String id) {
         layout(game);
+        for (String name : new String[] {"ย้อนขั้นก่อนหน้า", "ส่งคำสั่งเริ่มด่านใหม่"}) {
+            AbstractButton control = button(game, name);
+            require(control.getVisibleRect().equals(new Rectangle(control.getSize())),
+                "Shared mission control is clipped: " + name + " at " + game.getSize());
+            require(control.getFontMetrics(control.getFont()).stringWidth(control.getText()) < control.getWidth() - 12,
+                "Shared mission control text is clipped: " + name);
+        }
         var card = visibleCard(game);
         var map = mapOf(card);
         var objective = displayedText(card, "เป้าหมาย");
