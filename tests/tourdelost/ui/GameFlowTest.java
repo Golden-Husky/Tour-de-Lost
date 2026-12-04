@@ -364,7 +364,7 @@ public final class GameFlowTest {
         expect("ดูแลถนน 9 / 9");
         press("ส่งแผนจุดตรวจ");
         expect("ใช้ 4 จุด");
-        wins("Approximated Vertex Cover");
+        wins("Approximated Vertex Cover", LessonExpectations.checkpoints());
         press("เริ่มใหม่");
         expect("6 / 6", "ดูแลถนน 0 / 9");
     }

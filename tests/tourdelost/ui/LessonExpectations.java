@@ -115,6 +115,15 @@ final class LessonExpectations {
             step(withoutEdge(graph, "dependency-bf"), "F → E → G → A → C → H → B → D", "BF"));
     }
 
+    static List<ExpectedStep> checkpoints() {
+        var graph = levelMap("L12").graph();
+        return List.of(
+            step(graph, "จุดตรวจ A, B", "AB", "road-ab"),
+            step(graph, "จุดตรวจ A, B, C, D", "ABCD", "road-ab", "road-cd"),
+            step(graph, "จุดตรวจ A, B, C, D, E, F", "ABCDEF", "road-ab", "road-cd", "road-ef"),
+            step(graph, "ใช้ 6 จุด · อาจมีแผนที่ใช้จุดน้อยกว่านี้", "ABCDEF", "road-ab", "road-cd", "road-ef"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {
