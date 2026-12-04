@@ -201,11 +201,11 @@ final class CanalMapArt {
             Line2D.Double road = roadSegment(from, to);
             graphics.setColor(INK);
             graphics.setStroke(new BasicStroke(17, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(road);
+            graphics.draw(walkway(road, 1));
             MoveRecord traveled = latestByRoad.get(edge.id());
             graphics.setColor(traveled != null || markedEdges.contains(edge.id()) ? TRAIL : ROAD);
             graphics.setStroke(new BasicStroke(13, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(road);
+            graphics.draw(walkway(road, 1));
             if (traveled != null) {
                 paintTravelDirection(graphics,
                     roadSegment(landmarks.get(traveled.fromNodeId()), landmarks.get(traveled.toNodeId())));
@@ -221,8 +221,10 @@ final class CanalMapArt {
             } else if (edge.cost() == 0) {
                 continue;
             }
-            int x = (int) Math.round((road.x1 + road.x2) / 2.0);
-            int y = (int) Math.round((road.y1 + road.y2) / 2.0);
+            var middle = edge.type() == Edge.Type.ROAD ? walkwayPoint(road,.5)
+                : between(road.x1,road.y1,road.x2,road.y2,.5);
+            int x = (int)Math.round(middle.x);
+            int y = (int)Math.round(middle.y);
             paintCard(graphics, x - 20, y - 17, 40, 34, PAPER);
             paintCentered(graphics, Integer.toString(edge.cost()), x, y);
         }
@@ -332,7 +334,7 @@ final class CanalMapArt {
         } else if (progress > 1 - entrance) {
             position = between(road.x2, road.y2, to.x(), to.y(), (progress - 1 + entrance) / entrance);
         } else {
-            position = between(road.x1, road.y1, road.x2, road.y2, (progress - entrance) / (1 - 2 * entrance));
+            position = walkwayPoint(road, (progress - entrance) / (1 - 2 * entrance));
         }
         return new Point2D.Double(position.x * width / MAP_WIDTH, position.y * height / HEIGHT);
     }
@@ -341,18 +343,35 @@ final class CanalMapArt {
         return new Point2D.Double(x1 + (x2 - x1) * progress, y1 + (y2 - y1) * progress);
     }
 
+    // A symmetric bend keeps both travel directions on the same track.
+    private static Point2D.Double walkwayPoint(Line2D.Double road, double t) {
+        double dx = road.x2-road.x1, dy = road.y2-road.y1;
+        double length = Math.max(1,Math.hypot(dx,dy));
+        int orientation = dx < 0 || (dx == 0 && dy < 0) ? -1 : 1;
+        double bend = orientation * Math.min(14,length*.14) * Math.sin(Math.PI*t);
+        return new Point2D.Double(road.x1+t*dx-bend*dy/length, road.y1+t*dy+bend*dx/length);
+    }
+
+    private static Path2D walkway(Line2D.Double road, double end) {
+        var path = new Path2D.Double();
+        path.moveTo(road.x1,road.y1);
+        for (int i=1; i<=16; i++) {
+            var point = walkwayPoint(road,end*i/16);
+            path.lineTo(point.x,point.y);
+        }
+        return path;
+    }
+
     private static void paintTravelDirection(Graphics2D graphics, Line2D.Double road) {
-        double dx = road.x2 - road.x1;
-        double dy = road.y2 - road.y1;
-        double length = Math.hypot(dx, dy);
-        double ux = dx / length;
-        double uy = dy / length;
-        double headX = road.x2 - ux * 10.0;
-        double headY = road.y2 - uy * 10.0;
+        var head = walkwayPoint(road,.91);
+        var tail = walkwayPoint(road,.84);
+        double length = Math.max(1,head.distance(tail));
+        double ux = (head.x-tail.x)/length, uy = (head.y-tail.y)/length;
+        double headX = head.x, headY = head.y;
         graphics.setColor(Color.WHITE);
         graphics.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
             10.0f, new float[] {9.0f, 12.0f}, 0.0f));
-        graphics.draw(new Line2D.Double(road.x1, road.y1, headX - ux * 11, headY - uy * 11));
+        graphics.draw(walkway(road,.84));
         Path2D chevron = new Path2D.Double();
         chevron.moveTo(headX - ux * 10 - uy * 7, headY - uy * 10 + ux * 7);
         chevron.lineTo(headX, headY);
@@ -445,7 +464,7 @@ final class CanalMapArt {
             return left() + PLATE_WIDTH;
         }
 
-        private int roadX() {
+        int roadX() {
             return left() + PLATE_WIDTH / 2;
         }
 
