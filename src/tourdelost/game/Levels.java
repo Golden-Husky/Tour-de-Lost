@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.PowerExpansionMission;
 import tourdelost.game.mission.FoodDeliveryMission;
 import tourdelost.game.mission.DeliveryMission;
 
@@ -17,7 +18,10 @@ public final class Levels {
             Map.of("S", "คลังยา", "A", "ตลาดน้ำ", "B", "วัดริมคลอง", "C", "ศาลาชุมชน", "D", "ลานรถพยาบาล", "H", "ศูนย์ตรวจยา", "T", "โรงพยาบาล"), DeliveryMission::new),
         level("L02", "Japan", "มื้อกลางวันก่อนเปิดเทศกาล",
             "ส่งอาหารที่ศูนย์เทศกาล T โดยเดินได้ไม่เกิน 3 ช่วงถนน",
-            Map.of("S", "ครัวชุมชน", "A", "ประตูศาลเจ้า", "B", "ลานตลาด", "C", "สวนซากุระ", "D", "ลานรถรับส่ง", "T", "ศูนย์เทศกาล", "E", "ศูนย์แยกขยะ"), FoodDeliveryMission::new)
+            Map.of("S", "ครัวชุมชน", "A", "ประตูศาลเจ้า", "B", "ลานตลาด", "C", "สวนซากุระ", "D", "ลานรถรับส่ง", "T", "ศูนย์เทศกาล", "E", "ศูนย์แยกขยะ"), FoodDeliveryMission::new),
+        level("L04", "Iceland", "คืนไฟจากเขตที่ยังสว่าง",
+            "ต่อสายจากปลายที่มีไฟไปยังอาคารที่ยังไม่มีไฟ ให้ครบทุกอาคารภายในงบ 19 หน่วย เดินฟรี",
+            Map.of("A", "โรงไฟฟ้าใต้พิภพ", "B", "โรงเรียน", "C", "คลินิก", "D", "ตลาดปลา", "E", "ถังน้ำอุ่น", "F", "ศูนย์พักพิง", "G", "สถานีอากาศ"), PowerExpansionMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,

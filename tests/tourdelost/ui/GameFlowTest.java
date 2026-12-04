@@ -36,6 +36,7 @@ public final class GameFlowTest {
         switch (id) {
             case "L01" -> checkL01();
             case "L02" -> checkL02();
+            case "L04" -> checkL04();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -98,6 +99,31 @@ public final class GameFlowTest {
             press("ส่งอาหาร");
             wins("BFS");
         }
+    }
+
+    private void checkL04() {
+        start("L04");
+        walk("B");
+        noButton("ต่อสายไป E (4)");
+        walk("A");
+        press("ต่อสายไป D (5)");
+        walk("B", "C", "F");
+        noButton("ต่อสายไป G (1)");
+        expect("14 / 19");
+        press("เริ่มใหม่");
+        expect("19 / 19", "ตำแหน่ง: A");
+        press("เริ่มภารกิจ");
+        press("ต่อสายไป B (3)");
+        press("ต่อสายไป D (5)");
+        walk("D");
+        press("ต่อสายไป E (2)");
+        walk("E");
+        press("ต่อสายไป F (5)");
+        walk("F");
+        press("ต่อสายไป G (1)");
+        press("ต่อสายไป C (3)");
+        expect("0 / 19", "7 / 7");
+        wins("Prim");
     }
 
     private void select(String id) {
