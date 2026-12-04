@@ -27,16 +27,21 @@ public final class CountryMapArtTest {
         Path output = args.length == 0 ? null : Path.of(args[0]);
         if (output != null) Files.createDirectories(output);
         SwingUtilities.invokeAndWait(() -> {
-            var sheet = new BufferedImage(1440, 4 * 300, BufferedImage.TYPE_INT_RGB);
+            var sheet = new BufferedImage(1440, 5 * 300, BufferedImage.TYPE_INT_RGB);
             var contact = sheet.createGraphics();
             contact.setColor(new Color(0x172a37));
             contact.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
-            for (int number = 5; number <= 15; number++) {
+            var terrainHashes = new java.util.HashSet<Integer>();
+            for (int number = 1; number <= 15; number++) {
                 String id = String.format(Locale.ROOT, "L%02d", number);
                 var level = Levels.find(id).orElseThrow();
                 var session = new GameSession(level);
                 session.restart();
-                var art = CountryMapArt.createBoard(id);
+                var art = CanalMapArt.forLevel(id);
+                int[] terrain = renderTerrain(art);
+                if (!Arrays.equals(terrain, renderTerrain(art)) || !terrainHashes.add(Arrays.hashCode(terrain))) {
+                    throw new AssertionError("Terrain must be stable and distinct for " + id);
+                }
                 int[] baseline = renderBoard(art, level, List.of(), Map.of(), Set.of());
                 var missionEdge = level.map().graph().edges().stream()
                     .filter(edge -> edge.type() != Edge.Type.ROAD).findFirst();
@@ -82,7 +87,7 @@ public final class CountryMapArtTest {
                     try { ImageIO.write(image,"png",output.resolve(id+".png").toFile()); }
                     catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
                 }
-                int index = number - 5;
+                int index = number - 1;
                 int x = index % 3 * 480;
                 int y = index / 3 * 300;
                 contact.drawImage(image,x,y+25,480,270,null);
@@ -108,6 +113,18 @@ public final class CountryMapArtTest {
             List.of(),Set.of(),selected,candidates,notes);
         graphics.dispose();
         return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+    }
+
+    private static int[] renderTerrain(CanalMapArt art) {
+        var image = new BufferedImage(1672,941,BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
+        art.paintBackdrop(graphics,1672,941);
+        graphics.dispose();
+        int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        for (int pixel : pixels) {
+            if ((pixel >>> 24) != 255) throw new AssertionError("Terrain contains a transparent gap");
+        }
+        return pixels;
     }
 
     private static void requireChanged(int[] before, int[] after, String description) {

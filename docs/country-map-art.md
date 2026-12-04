@@ -5,7 +5,7 @@ The new artwork uses country-specific buildings, with locations taken from
 `Levels.java` and connections taken directly from `WorldLevelMaps.java`.
 This change does not alter graph topology, resource budgets or mission rules.
 
-`CountryMapArt` defines scenery, atlas order and landmark positions. Each PNG
+`CountryMapArt` defines atlas order and landmark positions. Each PNG
 under `resources/images/maps/l05-landmarks.png` through `l15-landmarks.png` is a
 transparent four-column, two-row atlas. Cells run left to right, then top to
 bottom. Levels 6–8 use node order `S A B C D E T`; levels 9–10 use `A B C D E F G`;
@@ -15,6 +15,15 @@ The landmark art was generated using the built-in image tool. Reproduction
 prompts and the transparency cleanup prompt are saved beside the PNGs in
 `landmark-generation-prompts.txt`. The first four levels retain their artwork
 and placement.
+
+All 15 boards use `PixelMapBackdrop` for their terrain. It draws a cached,
+558-by-314 pixel scene and scales it with nearest-neighbor interpolation.
+Country palettes, trees, canals, farmland, docks and alpine features are drawn
+directly in Java; these backgrounds do not require generated image assets.
+The renderer reserves the landmark bounds and connection corridors before
+placing scenery. Norway omits these reservations and clearings so its scenery
+does not outline undiscovered locations or connections. Terrain never adds
+walking routes or changes mission rules.
 
 `CanalMapArt` renders pipe direction, live flow/capacity labels, closed valves,
 task dependencies, data links and candidate roads alongside walking roads.

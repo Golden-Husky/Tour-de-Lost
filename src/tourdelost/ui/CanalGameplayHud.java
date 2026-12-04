@@ -73,13 +73,7 @@ final class CanalGameplayHud extends JPanel {
         super(null);
         this.map = map;
         this.levelId = levelId;
-        art = switch (levelId) {
-            case "L02" -> JapanMapArt.createBoard();
-            case "L03" -> NordicMapArt.norway();
-            case "L04" -> NordicMapArt.iceland();
-            case "L01" -> new CanalMapArt();
-            default -> CountryMapArt.createBoard(levelId);
-        };
+        art = CanalMapArt.forLevel(levelId);
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
