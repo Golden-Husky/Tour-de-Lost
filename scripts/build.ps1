@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $sourceRoot = Join-Path $projectRoot 'src'
-$outputRoot = Join-Path $projectRoot 'bin'
+$outputRoot = Get-TourBuildDirectory
 $javaTools = Get-TourJavaTools
 $sourceFiles = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -File -Filter '*.java' |
     Sort-Object FullName | ForEach-Object { $_.FullName })

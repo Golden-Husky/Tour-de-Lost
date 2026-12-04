@@ -35,7 +35,7 @@ player.reset();
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 . .\scripts\java-tools.ps1
-& (Get-TourJavaTools).Java -cp bin tourdelost.world.WorldDemo
+& (Get-TourJavaTools).Java -cp (Get-TourBuildDirectory) tourdelost.world.WorldDemo
 ```
 
 `GameSession` จะตรวจทรัพยากรและติดตามคำสั่งเดินที่รอผล รวมถึงตัดผลจากแอนิเมชันรอบเก่าหลังรีเซ็ต ส่วน `Player` รับผิดชอบตำแหน่งและประวัติเมื่อได้รับคำสั่งยืนยัน ด่านจริงอ่านพิกัดจาก `WorldLevelMaps` และกิจกรรมจาก `Mission`
@@ -53,7 +53,7 @@ Player player = new Player(graph, map.startNodeId());
 - พิกัดเริ่มที่ `(0, 0)` โดย `x` เพิ่มไปทางขวาและ `y` เพิ่มลงด้านล่าง แสดงตำแหน่งโหนดตามผัง PDF จุดหักมุมของเส้นวาดอยู่ในส่วนการแสดงผล
 - ถนนเดินที่ใช้แนวร่วมกับสายไฟ ท่อ เงื่อนไขงาน หรือสายข้อมูล ใช้ `ROAD` สองทางและต้นทุนเดิน 0 ส่วนเส้นภารกิจใช้ `POWER_LINE`, `PIPE`, `DEPENDENCY` หรือ `DATA_LINK` ตามประเภทของข้อมูล ความจุท่ออ่านจาก `capacity()`
 - แนวถนนที่สร้างได้ของ L13 อ่านจาก `candidateRoads()` และอยู่นอกกราฟเริ่มต้น สถานะการสร้างและกติกาภารกิจเป็นของ `GameSession`
-- หลัง Build รัน `tourdelost.world.WorldLevelMapsDemo` ด้วย classpath `bin` เพื่อตรวจการเดินของทั้ง 15 ด่าน
+- หลัง Build รัน `tourdelost.world.WorldLevelMapsDemo` ด้วย classpath `work/cli` เพื่อตรวจการเดินของทั้ง 15 ด่าน
 
 ### ตรวจการเดินและวงจรเกม
 
