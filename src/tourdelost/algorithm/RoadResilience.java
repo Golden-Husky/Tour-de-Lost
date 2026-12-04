@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
 import tourdelost.lesson.Lesson.Step;
@@ -61,7 +62,8 @@ public final class RoadResilience {
             });
             steps.add(new Step(label + " · กลุ่มถนน",
                 "เมื่อกิ่งค้นหาย้อนถึงบรรพบุรุษก่อนหน้าจุดแยกไม่ได้ ให้นำถนนในกิ่งออกมาเป็นหนึ่งกลุ่ม",
-                String.join(", ", nodes), nodes, Set.copyOf(block.stream().map(Edge::id).toList())));
+                String.join(", ", nodes.stream().sorted().toList()), nodes,
+                Set.copyOf(block.stream().map(Edge::id).toList()), Optional.of(graph)));
         }
     }
 
