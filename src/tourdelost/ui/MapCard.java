@@ -36,6 +36,7 @@ final class MapCard extends GameButton {
     private static final Color EDGE_SHADE = new Color(0, 0, 0, 145);
 
     private final transient BufferedImage artwork;
+    private transient BufferedImage artworkLayer;
     private final String levelLabel;
     private final Timer popTimer = new Timer(16, event -> animatePop());
     private boolean popped;
@@ -119,7 +120,12 @@ final class MapCard extends GameButton {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
             copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            int pixelSize = Math.max(1, (int) Math.ceil(size * Math.max(
+                copy.getTransform().getScaleX(), copy.getTransform().getScaleY())));
+            if (artworkLayer == null || artworkLayer.getWidth() != pixelSize) {
+                artworkLayer = renderArtwork(pixelSize);
+            }
             double scale = 1.0 + (.065 * popAmount);
             double grow = size * (scale - 1.0) * .5;
             int pressOffset = getModel().isPressed() ? 3 : 0;
@@ -144,6 +150,23 @@ final class MapCard extends GameButton {
         Graphics2D image = (Graphics2D) graphics.create();
         try {
             image.clip(frame);
+            image.drawImage(artworkLayer, 0, 0, size, size, null);
+        } finally {
+            image.dispose();
+        }
+        graphics.setColor(INK);
+        graphics.setStroke(new BasicStroke(7f));
+        graphics.draw(frame);
+        graphics.setColor(highlighted ? GOLD : CREAM);
+        graphics.setStroke(new BasicStroke(highlighted ? 4f : 2.5f));
+        graphics.draw(frame);
+    }
+
+    private BufferedImage renderArtwork(int size) {
+        BufferedImage result = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        Graphics2D image = result.createGraphics();
+        try {
+            image.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
             image.setColor(INK);
             image.fillRect(0, 0, size, size);
             if (artwork != null) {
@@ -164,12 +187,7 @@ final class MapCard extends GameButton {
         } finally {
             image.dispose();
         }
-        graphics.setColor(INK);
-        graphics.setStroke(new BasicStroke(7f));
-        graphics.draw(frame);
-        graphics.setColor(highlighted ? GOLD : CREAM);
-        graphics.setStroke(new BasicStroke(highlighted ? 4f : 2.5f));
-        graphics.draw(frame);
+        return result;
     }
 
     private static void drawLabel(Graphics2D graphics, String text, float centerX, float centerY,
