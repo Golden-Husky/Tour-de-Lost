@@ -23,6 +23,7 @@ final class GameContent extends JPanel {
     private static final long serialVersionUID = 1L;
     private final CardLayout screens = new CardLayout();
     private final GamePanel titlePanel;
+    private final HowToPlayPanel howToPlayPanel;
     private final transient AudioPlayback audio;
     private GameplayShellPanel gameplayPanel;
     private LessonShellPanel lessonPanel;
@@ -42,7 +43,8 @@ final class GameContent extends JPanel {
         titlePanel = new GamePanel(this::handleMenuAction);
         add(titlePanel, ScreenId.TITLE.name());
         add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
-        add(new HowToPlayPanel(this::showTitle), ScreenId.HOW_TO_PLAY.name());
+        howToPlayPanel = new HowToPlayPanel(this::showTitle);
+        add(howToPlayPanel, ScreenId.HOW_TO_PLAY.name());
         add(new SettingsPanel(settings, audio::update, saveSettings,
             () -> audio.play(AudioPlayback.Cue.ACTION), this::showTitle),
             ScreenId.SETTINGS.name());
@@ -65,7 +67,10 @@ final class GameContent extends JPanel {
                 }
             }
             case SELECT_LEVEL -> showScreen(ScreenId.LEVEL_SELECT);
-            case HOW_TO_PLAY -> showScreen(ScreenId.HOW_TO_PLAY);
+            case HOW_TO_PLAY -> {
+                showScreen(ScreenId.HOW_TO_PLAY);
+                howToPlayPanel.scrollToTop();
+            }
             case SETTINGS -> showScreen(ScreenId.SETTINGS);
         }
     }
@@ -79,11 +84,12 @@ final class GameContent extends JPanel {
         session = new GameSession(level);
         gameplayBackScreen = backScreen;
         if (gameplayPanel != null) {
+            gameplayPanel.deactivate();
             remove(gameplayPanel);
         }
         gameplayPanel = new GameplayShellPanel(level.id(), CityTheme.forLevel(level.id()), level.map().graph(),
             gameplayState(), this::walk,
-            this::perform, this::restart, this::openLesson, this::leaveGameplay);
+            this::perform, this::restart, this::openLesson, this::openNextLevel, this::leaveGameplay);
         add(gameplayPanel, ScreenId.GAMEPLAY.name());
         refreshGameplay();
         showScreen(ScreenId.GAMEPLAY);
@@ -162,7 +168,14 @@ final class GameContent extends JPanel {
             case ACTIVE, REJECTED -> MissionOutcome.IN_PROGRESS;
         };
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, progress, actions, session.message(), outcome);
+            session.node(), resources, progress, actions, session.message(), outcome,
+            outcome == MissionOutcome.SUCCESS && Levels.nextAfter(level.id()).isPresent());
+    }
+
+    private void openNextLevel() {
+        if (session.status() == Status.WON) {
+            Levels.nextAfter(level.id()).ifPresent(next -> openLevel(next, gameplayBackScreen));
+        }
     }
 
     private void openLesson() {

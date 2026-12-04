@@ -2,7 +2,12 @@ package tourdelost.ui;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.ArrayList;
@@ -16,17 +21,18 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
 import tourdelost.game.Levels;
 import tourdelost.ui.LessonExpectations.ExpectedStep;
 
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
     private final List<MusicTrack> music = new ArrayList<>();
-    private final JPanel content = new GameContent(SettingsViewState.standard(), state -> true, new AudioPlayback() {
+    private final GameContent content = new GameContent(SettingsViewState.standard(), state -> true, new AudioPlayback() {
         @Override public void update(SettingsViewState state) { }
         @Override public void play(Cue cue) { }
         @Override public void playMusic(MusicTrack track) { music.add(track); }
@@ -76,11 +82,26 @@ public final class GameFlowTest {
             SwingUtilities.invokeLater(arrived);
             if (arrived.get(1, TimeUnit.SECONDS)) {
                 System.out.println("PASS title quick start and real Swing movement timer");
+                SwingUtilities.invokeAndWait(game::checkQuickStartNextLevel);
                 return;
             }
             Thread.sleep(30);
         }
         throw new AssertionError("Swing animation timer did not complete the approved move");
+    }
+
+    private void checkQuickStartNextLevel() {
+        walk("H");
+        press("ตรวจอุณหภูมิยา");
+        walk("T");
+        press("ส่งยา");
+        advanceTo("L02");
+        expect("ตำแหน่ง: S", "3 / 3");
+        press("ย้อนกลับจากคำแนะนำภารกิจ");
+        require(current() instanceof GamePanel, "Continuing from quick start should still return to the title");
+        require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.L02, MusicTrack.MENU)),
+            "Continuing to L02 did not switch music once");
+        System.out.println("PASS quick start continues to L02 with a fresh briefing");
     }
 
     private void check(String id) {
@@ -136,6 +157,7 @@ public final class GameFlowTest {
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         checkResult(false);
         noButton("เปิดบทเรียน");
+        noButton("ด่านถัดไป");
 
         press("เริ่มใหม่");
         walk("A", "H");
@@ -145,7 +167,9 @@ public final class GameFlowTest {
         expect("1 / 11");
         press("ส่งยา");
         wins("Dijkstra", LessonExpectations.delivery());
+        require(button("ด่านถัดไป").isEnabled(), "Returning from the lesson must retain the next level action");
         press("เริ่มใหม่");
+        noButton("ด่านถัดไป");
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
         press("ย้อนกลับ");
@@ -170,6 +194,10 @@ public final class GameFlowTest {
             press("ส่งอาหาร");
             wins("BFS", LessonExpectations.foodDelivery());
         }
+        advanceTo("L03");
+        expect("ตำแหน่ง: S");
+        press("ย้อนกลับจากคำแนะนำภารกิจ");
+        require(current() instanceof LevelSelectPanel, "Continuing from the selector should return to the selector");
     }
 
     private void checkL04() {
@@ -517,10 +545,12 @@ public final class GameFlowTest {
         press("ส่งแผนมอบหมาย");
         expect("ช่อง A–E ไม่มีช่องรองรับระหว่าง A กับ A");
         noButton("เปิดบทเรียน");
+        noButton("ด่านถัดไป");
         walk("G", "F", "E");
         press("มอบ E ให้ B");
         press("ส่งแผนมอบหมาย");
         wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"));
+        noButton("ด่านถัดไป");
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
         walk("E");
@@ -563,6 +593,28 @@ public final class GameFlowTest {
         require(briefing.getText().equals(story), "Wrong story for " + id);
         require(button("ต่อไป").isEnabled(), "Briefing has no story action for " + id);
         noButton("เปิดบทเรียน");
+        noButton("ด่านถัดไป");
+    }
+
+    private void advanceTo(String id) {
+        expect("สำเร็จ");
+        var compactSize = content.getSize();
+        for (Dimension size : List.of(compactSize, new Dimension(1280, 720))) {
+            content.setSize(size);
+            layout(content);
+            for (String action : List.of("เปิดบทเรียน", "ด่านถัดไป")) {
+                var button = button(action);
+                require(button.getVisibleRect().equals(new Rectangle(button.getSize()))
+                        && button.getFontMetrics(button.getFont()).stringWidth(button.getText()) <= button.getWidth() - 16,
+                    action + " is clipped at " + size);
+            }
+        }
+        content.setSize(compactSize);
+        GameplayLayoutTest.click(content, "ด่านถัดไป");
+        expectedTheme = CityTheme.forLevel(id);
+        expect(id);
+        expectIntro(id);
+        require(music.getLast() == MusicTrack.forLevel(id), "Next level did not switch the soundtrack to " + id);
     }
 
     private void start(String id) {
@@ -641,6 +693,9 @@ public final class GameFlowTest {
             int step = index + 1;
             expect("ขั้น " + step + " / " + total);
             checkLessonStep(expectedSteps.get(index), paintMap(), step);
+            if (index == 0 && algorithm.equals("BFS")) {
+                checkLessonScroll();
+            }
             boolean hasNext = step < total;
             require(button("ขั้นถัดไป").isEnabled() == hasNext, algorithm + " next button at step " + step);
             if (hasNext) {
@@ -687,6 +742,9 @@ public final class GameFlowTest {
 
     private void checkLessonStep(ExpectedStep expected, GraphMapPanel map, int step) {
         String context = expectedTheme + " lesson step " + step;
+        require(lessonScroll().getViewport().getViewPosition().equals(new Point()),
+            context + " should start at the top of the lesson");
+        checkLessonTextBounds(context);
         boolean calculationMatches = screenText().contains(expected.calculation());
         require(calculationMatches,
             context + " expected calculation " + expected.calculation() + " in " + screenText());
@@ -696,6 +754,53 @@ public final class GameFlowTest {
         reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+
+        var compactSize = content.getSize();
+        content.setSize(1280, 720);
+        layout(content);
+        checkLessonTextBounds(context);
+        content.setSize(compactSize);
+        layout(content);
+    }
+
+    private JScrollPane lessonScroll() {
+        return components(current()).filter(JScrollPane.class::isInstance)
+            .map(JScrollPane.class::cast).findFirst().orElseThrow();
+    }
+
+    private void checkLessonTextBounds(String context) {
+        var viewport = lessonScroll().getViewport();
+        require(viewport.getView().getWidth() == viewport.getExtentSize().width,
+            context + " has text outside the viewport width");
+        components(viewport.getView()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .forEach(area -> {
+                var last = lastLine(area);
+                require(last != null && last.getMaxY() <= area.getHeight() + 1,
+                    context + " clips lesson text at " + content.getSize() + ": " + area.getText()
+                        + "; area height " + area.getHeight() + ", last line " + last);
+            });
+    }
+
+    private void checkLessonScroll() {
+        var scroll = lessonScroll();
+        var viewport = scroll.getViewport();
+        var calculation = components(viewport.getView()).filter(JTextArea.class::isInstance)
+            .map(JTextArea.class::cast)
+            .filter(area -> "การคำนวณ".equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        var finalLine = SwingUtilities.convertRectangle(calculation, lastLine(calculation).getBounds(), viewport.getView());
+        require(!viewport.getViewRect().contains(finalLine), "The compact L02 example should require scrolling");
+        scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            0, 10, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 30));
+        require(viewport.getViewRect().contains(finalLine), "Scrolling should reveal the full calculation");
+    }
+
+    private static Rectangle2D lastLine(JTextArea area) {
+        try {
+            return area.modelToView2D(area.getDocument().getLength());
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Cannot locate the final line of lesson text", failure);
+        }
     }
 
     private static int[] renderedPixels(GraphMapPanel map) {

@@ -13,6 +13,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.JViewport;
@@ -38,9 +39,10 @@ public final class GameplayLayoutTest {
             title.getActionMap().get("skipIntro").actionPerformed(new ActionEvent(title, 0, "skipIntro"));
         });
         waitForMenu(game);
-        SwingUtilities.invokeAndWait(() -> {
-            for (Dimension size : new Dimension[] {MINIMUM, normal}) {
-                game.setSize(size);
+        for (Dimension size : new Dimension[] {MINIMUM, normal}) {
+            SwingUtilities.invokeAndWait(() -> game.setSize(size));
+            checkGuideScroll(game);
+            SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
                 var map = mapOf(visibleCard(game));
@@ -63,9 +65,37 @@ public final class GameplayLayoutTest {
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
-                System.out.println("PASS headless gameplay layout for L01–L15 at " + size.width + "×" + size.height);
-            }
+                System.out.println("PASS headless guide and gameplay layout for L01–L15 at "
+                    + size.width + "×" + size.height);
+            });
+        }
+    }
+
+    static void checkGuideScroll(GameContent game) throws Exception {
+        SwingUtilities.invokeAndWait(() -> click(game, "วิธีเล่น"));
+        SwingUtilities.invokeAndWait(() -> {
+            var scroll = guideScroll(game);
+            var viewport = scroll.getViewport();
+            require(viewport.getViewPosition().y == 0, "How to Play must open at the top");
+            var bar = scroll.getVerticalScrollBar();
+            int bottom = bar.getMaximum() - bar.getVisibleAmount();
+            bar.setValue(bottom);
+            require(viewport.getViewPosition().y == bottom, "How to Play should remain scrollable");
+            click(game, "ย้อนกลับไปหน้าเริ่มเกม");
+            click(game, "วิธีเล่น");
         });
+        SwingUtilities.invokeAndWait(() -> {
+            require(guideScroll(game).getViewport().getViewPosition().y == 0,
+                "How to Play reopened at an old scroll position");
+            click(game, "ย้อนกลับไปหน้าเริ่มเกม");
+        });
+    }
+
+    private static JScrollPane guideScroll(GameContent game) {
+        layout(game);
+        require(visibleCard(game) instanceof HowToPlayPanel, "How to Play did not open");
+        return descendants(visibleCard(game)).filter(JScrollPane.class::isInstance)
+            .map(JScrollPane.class::cast).findFirst().orElseThrow();
     }
 
     static void waitForMenu(GameContent game) throws Exception {

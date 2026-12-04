@@ -31,7 +31,7 @@ The game interface is in Thai. The English names below identify the correspondin
 1. Select **Start Game** (**เริ่มเกม**) to open L01, or **Select Level** (**เลือกด่าน**) to choose any of the 15 levels.
 2. Read the story and objective, inspect the map, and select **Start Mission** (**เริ่มเกม**). In L01, location names appear beneath the buildings. In other levels, hover over a node to see its location.
 3. Click a neighboring node connected by a road to move. Use the action buttons in the side panel to perform tasks at your current location. The panel shows mission progress, feedback, and any resources the level tracks.
-4. Select **Open Lesson** (**เปิดบทเรียน**) after completing the objective. Use the previous and next buttons to follow the algorithm’s decisions, calculations, and graph highlights.
+4. Select **Open Lesson** (**เปิดบทเรียน**) after completing the objective. Use the previous and next buttons to follow the algorithm’s decisions, calculations, and graph highlights. Scroll the lesson panel if the text extends below the visible area. After winning, select **Next Level** (**ด่านถัดไป**) on the gameplay screen to read the next mission briefing. L15 is the final level.
 5. To retry, select **Restart** (**เริ่มใหม่**). This resets the player position, resources, travel history, and mission progress so you can play again immediately. The story and objective briefing appears when you enter a level from the menu.
 
 The **Audio Settings** menu (**ตั้งค่าเสียง**) controls music and sound effects independently. Set either slider to 0% to mute it. The game remembers the settings between launches.
@@ -89,7 +89,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-world.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-game.ps1
 ```
 
-The world tests cover graph traversal, movement costs and history, and the map preview. The gameplay tests cover mission flows, lesson steps, and screen layout across all 15 levels. To run a single level’s gameplay tests, append its ID to the second command, for example `L01`.
+The world tests cover graph traversal, movement costs and history, and the map preview. The gameplay tests cover mission flows and lesson steps across all 15 levels. They also check that lesson text fits its layout at both the minimum and normal window sizes. To run a single level’s gameplay tests, append its ID to the second command, for example `L01`.
 
 To open real Swing windows and capture screenshots on a Windows desktop, run the desktop smoke test.
 

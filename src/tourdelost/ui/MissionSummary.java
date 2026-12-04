@@ -43,8 +43,10 @@ final class MissionSummary extends JPanel {
     private final JTextPane detail = new JTextPane();
     private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
     private final UiButton restart = UiButton.primary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
+    private final UiButton next = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
+    private final UiButton back = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
 
-    MissionSummary(Runnable openLesson, Runnable retry, Runnable leave) {
+    MissionSummary(Runnable openLesson, Runnable nextLevel, Runnable retry, Runnable leave) {
         super(new GridBagLayout());
         setOpaque(false);
         setVisible(false);
@@ -77,18 +79,16 @@ final class MissionSummary extends JPanel {
         contents.add(detail, BorderLayout.CENTER);
         card.add(contents, BorderLayout.CENTER);
 
-        UiButton back = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
         back.addActionListener(event -> leave.run());
         restart.addActionListener(event -> retry.run());
         lesson.addActionListener(event -> openLesson.run());
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
+        next.addActionListener(event -> nextLevel.run());
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         footer.setOpaque(false);
         footer.add(back);
         footer.add(restart);
         footer.add(lesson);
-        for (Component action : footer.getComponents()) {
-            action.setPreferredSize(new Dimension(162, 56));
-        }
+        footer.add(next);
         card.add(footer, BorderLayout.SOUTH);
         add(card);
     }
@@ -108,6 +108,11 @@ final class MissionSummary extends JPanel {
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
         detail.setParagraphAttributes(alignment, false);
         lesson.setVisible(success);
+        next.setVisible(state.nextLevelAvailable());
+        var buttonSize = new Dimension(next.isVisible() ? 132 : 162, 56);
+        for (UiButton action : new UiButton[] {back, restart, lesson, next}) {
+            action.setPreferredSize(buttonSize);
+        }
         setVisible(true);
         if (opened) {
             focusAction();

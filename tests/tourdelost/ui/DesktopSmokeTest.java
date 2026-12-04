@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
+import static tourdelost.ui.GameplayLayoutTest.checkGuideScroll;
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
 import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
 import static tourdelost.ui.GameplayLayoutTest.click;
@@ -99,6 +100,7 @@ public final class DesktopSmokeTest {
     }
 
     private static void checkScreens(GameContent game, Path snapshots) throws Exception {
+        checkGuideScroll(game);
         SwingUtilities.invokeAndWait(() -> {
             click(game, "เริ่มเกม");
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");

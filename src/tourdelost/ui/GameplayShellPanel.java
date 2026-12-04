@@ -73,6 +73,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Consumer<String> activitySelectedAction,
         Runnable restartAction,
         Runnable lessonAction,
+        Runnable nextLevelAction,
         Runnable backAction
     ) {
         super(theme);
@@ -84,10 +85,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         this.restartAction = Objects.requireNonNull(restartAction, "restartAction");
         Objects.requireNonNull(lessonAction, "lessonAction");
+        Objects.requireNonNull(nextLevelAction, "nextLevelAction");
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
-        summary = new MissionSummary(lessonAction, restartAction, backAction);
+        summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction);
         add(summary);
         briefing = new MissionBriefing(
             () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
