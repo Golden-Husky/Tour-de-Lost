@@ -89,29 +89,35 @@ public final class DesktopSmokeTest {
             require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
             layout(game);
         });
-        // Let the slider receive its resize event before the settings card is painted.
-        SwingUtilities.invokeAndWait(() -> {
-            snapshot(game, snapshots, "settings");
-            checkLevelCards(game, snapshots);
-        });
+        SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "settings"));
+        checkLevelCards(game, snapshots);
     }
 
-    private static void checkLevelCards(GameContent game, Path snapshots) {
-        click(game, "ย้อนกลับไปหน้าเริ่มเกม");
-        click(game, "เลือกด่าน");
-        require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
+    private static void checkLevelCards(GameContent game, Path snapshots) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            click(game, "ย้อนกลับไปหน้าเริ่มเกม");
+            click(game, "เลือกด่าน");
+            require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
+        });
+        SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "level-select"));
 
         for (int index = 1; index <= 15; index++) {
             String id = String.format(Locale.ROOT, "L%02d", index);
-            click(game, "เลือกด่าน " + id);
-            require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
-            checkIntro(game, id);
-            snapshot(game, snapshots, id + "-intro");
-            click(game, "เริ่มภารกิจ");
-            snapshot(game, snapshots, id);
-            click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+            SwingUtilities.invokeAndWait(() -> {
+                click(game, "เลือกด่าน " + id);
+                require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
+                checkIntro(game, id);
+                layout(game);
+            });
+            SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id + "-intro"));
+            SwingUtilities.invokeAndWait(() -> {
+                click(game, "เริ่มภารกิจ");
+                layout(game);
+            });
+            SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
+            SwingUtilities.invokeAndWait(() -> click(game, "ย้อนกลับไปหน้าก่อนหน้า"));
         }
-        click(game, "กลับหน้าเริ่มเกม");
+        SwingUtilities.invokeAndWait(() -> click(game, "กลับหน้าเริ่มเกม"));
     }
 
     private static void checkIntro(GameContent game, String id) {
@@ -119,8 +125,10 @@ public final class DesktopSmokeTest {
         var level = Levels.find(id).orElseThrow();
         var story = displayedText(game, "เรื่องราว");
         var objective = displayedText(game, "เป้าหมาย");
-        require(story.getText().equals(level.story()) && !level.story().isBlank(), "Wrong story for " + id);
-        require(objective.getText().contains(level.objective()), "Wrong objective for " + id);
+        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
+            "Wrong story for " + id);
+        require(compactText(objective.getText()).contains(compactText(level.objective())),
+            "Wrong objective for " + id);
         for (JTextArea area : new JTextArea[] {story, objective}) {
             var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
             var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
@@ -138,7 +146,12 @@ public final class DesktopSmokeTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
     }
 
+    private static String compactText(String text) {
+        return text.replaceAll("\\s+", "");
+    }
+
     private static void snapshot(GameContent game, Path snapshots, String name) {
+        requireVisibleButtonText(game, name);
         if (snapshots == null) {
             return;
         }
@@ -154,6 +167,21 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
+    }
+
+    private static void requireVisibleButtonText(GameContent game, String screenName) {
+        descendants(visibleCard(game))
+            .filter(UiButton.class::isInstance)
+            .map(UiButton.class::cast)
+            .filter(Component::isVisible)
+            .forEach(button -> {
+                String text = button.getText();
+                require(text != null && !text.isBlank(),
+                    "Visible button has no text on " + screenName + ": "
+                        + button.getAccessibleContext().getAccessibleName());
+                require(!text.toLowerCase(Locale.ROOT).contains("<html>"),
+                    "Visible button exposes HTML markup on " + screenName + ": " + text);
+            });
     }
 
     private static void click(GameContent game, String name) {

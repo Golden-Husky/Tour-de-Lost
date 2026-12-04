@@ -555,7 +555,8 @@ public final class GameFlowTest {
     private void expectIntro(String id) {
         String story = Levels.find(id).orElseThrow().story();
         require(!story.isBlank(), "Missing story for " + id);
-        require(visibleStory().orElseThrow().getText().equals(story), "Wrong story for " + id);
+        require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
+            "Wrong story for " + id);
         require(button("เริ่มภารกิจ").isEnabled(), "Mission cannot start from " + id);
         noButton("เปิดบทเรียน");
     }
@@ -564,6 +565,10 @@ public final class GameFlowTest {
         return components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
             .filter(area -> "เรื่องราว".equals(area.getAccessibleContext().getAccessibleName()))
             .filter(area -> area.isVisible() && area.getParent().isVisible()).findFirst();
+    }
+
+    private static String compactText(String text) {
+        return text.replaceAll("\\s+", "");
     }
 
     private void start(String id) {

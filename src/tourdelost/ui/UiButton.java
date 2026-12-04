@@ -7,6 +7,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.font.TextLayout;
 import java.io.Serial;
 import java.util.Objects;
 import javax.swing.JButton;
@@ -81,6 +82,8 @@ final class UiButton extends JButton {
         try {
             copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
+            copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int pressOffset = getModel().isPressed() ? 2 : 0;
             Color fill = getModel().isRollover() ? palette.hover() : palette.fill();
             copy.setColor(new Color(17, 31, 45, 65));
@@ -92,11 +95,43 @@ final class UiButton extends JButton {
             copy.setColor(palette.border());
             copy.drawRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
                 ARC_SIZE, ARC_SIZE);
+            paintText(copy, pressOffset);
         } finally {
             copy.dispose();
         }
-        setForeground(isEnabled() ? palette.text() : palette.disabledText());
-        super.paintComponent(graphics);
+    }
+
+    private void paintText(Graphics2D graphics, int pressOffset) {
+        String text = getText();
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        graphics.setColor(isEnabled() ? palette.text() : palette.disabledText());
+        String[] lines = text.split("\\R", -1);
+        TextLayout[] layouts = new TextLayout[lines.length];
+        float totalHeight = 0.0f;
+        for (int index = 0; index < lines.length; index++) {
+            float size = index == 0
+                ? getFont().getSize2D()
+                : Math.max(13.0f, getFont().getSize2D() - 4.0f);
+            layouts[index] = new TextLayout(
+                lines[index],
+                getFont().deriveFont(size),
+                graphics.getFontRenderContext()
+            );
+            totalHeight += layouts[index].getAscent() + layouts[index].getDescent();
+            if (index > 0) {
+                totalHeight += 4.0f;
+            }
+        }
+
+        float y = ((getHeight() - totalHeight) / 2.0f) + pressOffset - 2.0f;
+        for (TextLayout layout : layouts) {
+            y += layout.getAscent();
+            float x = Math.max(8.0f, (getWidth() - layout.getAdvance()) / 2.0f);
+            layout.draw(graphics, x, y);
+            y += layout.getDescent() + 4.0f;
+        }
     }
 
     private record ButtonPalette(
