@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +21,12 @@ import tourdelost.game.Levels;
 
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
-    private final JPanel content = new GameContent();
+    private final List<MusicTrack> music = new ArrayList<>();
+    private final JPanel content = new GameContent(SettingsViewState.standard(), state -> true, new AudioPlayback() {
+        @Override public void update(SettingsViewState state) { }
+        @Override public void play(Cue cue) { }
+        @Override public void playMusic(MusicTrack track) { music.add(track); }
+    });
     private CityTheme expectedTheme = CityTheme.forLevel("L01");
 
     public static void main(String[] args) throws Exception {
@@ -45,6 +51,7 @@ public final class GameFlowTest {
             var game = new GameFlowTest();
             game.press("เริ่มเกม");
             game.expect("L01", "ตำแหน่ง: S");
+            require(game.music.equals(List.of(MusicTrack.MENU, MusicTrack.L01)), "Quick start did not cue L01");
             game.press("เริ่มภารกิจ");
             game.clickMap("A");
             game.expect("ตำแหน่ง: S", "11 / 11", "กำลังเดินไป A");
@@ -134,6 +141,10 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         press("ย้อนกลับ");
         require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
+        require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.MENU)),
+            "Returning to the selector should restore menu music once");
+        press("เลือกด่าน L02");
+        require(music.getLast() == MusicTrack.L02, "Selecting another level should switch the soundtrack");
     }
 
     private void checkL02() {
@@ -527,6 +538,8 @@ public final class GameFlowTest {
                 "Incorrect availability for " + candidate);
         }
         press("เลือกด่าน " + id);
+        require(music.equals(List.of(MusicTrack.MENU, MusicTrack.forLevel(id))),
+            "Level selector did not cue the soundtrack for " + id);
         expectedTheme = CityTheme.forLevel(id);
         require(expectedTheme != CityTheme.MENU, "Missing theme for " + id);
         expect(id);
@@ -586,6 +599,7 @@ public final class GameFlowTest {
 
     private void wins(String algorithm) {
         expect("สำเร็จ");
+        int musicRequests = music.size();
         press("เปิดบทเรียน");
         expect(algorithm, "ขั้น 1 / ");
         paintMap();
@@ -600,6 +614,7 @@ public final class GameFlowTest {
         expect("ขั้น 1 / ");
         press("ย้อนกลับ");
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
+        require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
     }
 
     private Component current() {

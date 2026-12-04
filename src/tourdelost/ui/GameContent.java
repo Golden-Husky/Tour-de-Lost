@@ -24,6 +24,7 @@ final class GameContent extends JPanel {
     private GameplayShellPanel gameplayPanel;
     private LessonShellPanel lessonPanel;
     private ScreenId currentScreen;
+    private MusicTrack activeMusic;
     private ScreenId gameplayBackScreen;
     private Level level;
     private GameSession session;
@@ -173,6 +174,14 @@ final class GameContent extends JPanel {
         }
         screens.show(this, screen.name());
         currentScreen = screen;
+        MusicTrack nextMusic = switch (screen) {
+            case GAMEPLAY, LESSON -> MusicTrack.forLevel(level.id());
+            default -> MusicTrack.MENU;
+        };
+        if (nextMusic != activeMusic) {
+            audio.playMusic(nextMusic);
+            activeMusic = nextMusic;
+        }
         if (screen == ScreenId.TITLE) {
             titlePanel.resumeAnimation();
         }

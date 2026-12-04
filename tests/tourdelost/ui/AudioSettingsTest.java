@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JSlider;
@@ -54,7 +55,21 @@ public final class AudioSettingsTest {
     }
 
     private static void checkSamplesAndMix() throws Exception {
-        require(DesktopAudio.read("canal-morning").length > 22_050, "Music loop is shorter than one second");
+        var signatures = new HashSet<Integer>();
+        for (var track : MusicTrack.values()) {
+            short[] samples = DesktopAudio.read(track.file());
+            require(samples.length >= 22_050 * 10, "Music loop is shorter than ten seconds: " + track);
+            require(signatures.add(Arrays.hashCode(samples)), "Duplicate audio for " + track);
+            require(Math.abs(samples[0] - samples[samples.length - 1]) < 2500, "Abrupt loop boundary: " + track);
+        }
+        var loop = new MusicLoop(new short[] {10, 20, 30, 40}, 4);
+        require(loop.nextSample() == 10, "Music loop should start with its first sample");
+        loop.transitionTo(new short[] {100, 100, 100, 100, 90});
+        require(loop.isFading(), "Playback should fade between tracks");
+        for (int sample : new int[] {20, 47, 70, 77, 90, 100}) {
+            require(loop.nextSample() == sample, "Crossfade or loop cursor mismatch: " + sample);
+        }
+        require(!loop.isFading(), "Crossfade should release the old track");
         for (var cue : AudioPlayback.Cue.values()) {
             require(DesktopAudio.read(cue.file()).length > 0, "Empty effect: " + cue);
         }
@@ -72,6 +87,7 @@ public final class AudioSettingsTest {
 
         @Override public void update(SettingsViewState state) { volume = state; }
         @Override public void play(Cue next) { cue = next; }
+        @Override public void playMusic(MusicTrack track) { }
     }
 
     private static Component openSettings(AudioSettingsStore store, AudioPlayback audio) {
