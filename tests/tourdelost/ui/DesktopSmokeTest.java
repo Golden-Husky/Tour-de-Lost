@@ -165,13 +165,16 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
-        require(map.nodeCenter("T").x == map.nodeCenter("D").x
+        require(map.nodeCenter("A").y < map.nodeCenter("H").y
+                && map.nodeCenter("H").y < map.nodeCenter("S").y
+                && map.nodeCenter("T").x < map.nodeCenter("D").x
                 && map.nodeCenter("T").y < map.nodeCenter("D").y,
-            "The ambulance bay must be directly below the hospital");
+            "Canal landmarks must use the staggered layout");
         for (String id : List.of("A", "H")) {
             Point point = map.nodeCenter(id);
             if (id.equals("A")) {
-                point.translate((point.x - map.nodeCenter("S").x) / 3, 0);
+                point.translate(98 * map.getWidth() / CanalMapArt.MAP_WIDTH,
+                    -65 * map.getHeight() / CanalMapArt.HEIGHT);
             }
             Point onScreen = SwingUtilities.convertPoint(map, point, game);
             require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,

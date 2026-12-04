@@ -382,7 +382,7 @@ final class GraphMapPanel extends JPanel {
         Graphics2D artwork = (Graphics2D) graphics.create();
         try {
             artwork.scale(getWidth() / (double) CanalMapArt.MAP_WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
-            CanalMapArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory);
+            canalArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory);
         } finally {
             artwork.dispose();
         }
@@ -663,15 +663,15 @@ final class GraphMapPanel extends JPanel {
             double easedProgress = smootherStep(progress);
             Point2D.Double from = requireNodeCenter(motion.fromNodeId());
             Point2D.Double to = requireNodeCenter(motion.toNodeId());
-            double y = interpolate(from.y, to.y, easedProgress);
-            if (roadShape(from, to) instanceof QuadCurve2D curve) {
-                y += 2.0 * easedProgress * (1.0 - easedProgress) * (curve.getCtrlY() - from.y);
-            }
-            position = new Point2D.Double(interpolate(from.x, to.x, easedProgress), y);
-            if (canalArt != null && from.x == to.x) {
-                // ออกจากวงอักษรไปตามแนวถนน แล้วกลับเข้าวงของจุดปลายทาง
-                double roadProgress = Math.min(easedProgress, 1.0 - easedProgress) / 0.18;
-                position.x += CanalMapArt.verticalRoadOffset(getWidth()) * smootherStep(roadProgress);
+            if (canalArt != null) {
+                position = canalArt.walkPosition(motion.fromNodeId(), motion.toNodeId(),
+                    easedProgress, getWidth(), getHeight());
+            } else {
+                double y = interpolate(from.y, to.y, easedProgress);
+                if (roadShape(from, to) instanceof QuadCurve2D curve) {
+                    y += 2.0 * easedProgress * (1.0 - easedProgress) * (curve.getCtrlY() - from.y);
+                }
+                position = new Point2D.Double(interpolate(from.x, to.x, easedProgress), y);
             }
             bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
             pose = walkingPose(from, to, motion.elapsedNanos(now));
