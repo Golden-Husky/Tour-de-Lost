@@ -262,9 +262,24 @@ public final class GameplayLayoutTest {
     }
 
     static AbstractButton button(GameContent game, String name) {
-        return descendants(visibleCard(game)).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
+        Component screen = visibleCard(game);
+        var matches = descendants(screen).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
             .filter(child -> name.equals(child.getText()) || name.equals(child.getAccessibleContext().getAccessibleName()))
-            .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
+            .toList();
+        return matches.stream().filter(button -> visibleWithin(button, screen)).findFirst()
+            .orElseGet(() -> matches.stream().findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name)));
+    }
+
+    static boolean visibleWithin(Component component, Component screen) {
+        for (Component ancestor = component; ancestor != null; ancestor = ancestor.getParent()) {
+            if (!ancestor.isVisible()) {
+                return false;
+            }
+            if (ancestor == screen) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static Stream<Component> descendants(Component root) {

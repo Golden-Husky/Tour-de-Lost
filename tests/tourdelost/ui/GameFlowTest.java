@@ -124,6 +124,7 @@ public final class GameFlowTest {
 
         move("T");
         expect("ไม่มีถนนตรง", "ตำแหน่ง: S", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
+        require(visibleResult().isEmpty(), "A rejected move opened the result modal");
         walk("B", "C", "T");
         expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
         press("ส่งยา");
@@ -133,6 +134,7 @@ public final class GameFlowTest {
         press("เริ่มใหม่");
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
+        checkResult(false);
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
@@ -627,6 +629,7 @@ public final class GameFlowTest {
 
     private void wins(String algorithm, List<ExpectedStep> expectedSteps) {
         expect("สำเร็จ");
+        checkResult(true);
         int musicRequests = music.size();
         press("เปิดบทเรียน");
         expect(algorithm);
@@ -650,8 +653,35 @@ public final class GameFlowTest {
         expect("ขั้น 1 / " + total);
         checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         press("ย้อนกลับ");
+        checkResult(true);
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
+    }
+
+    private Optional<Component> visibleResult() {
+        return components(current()).filter(MissionSummary.class::isInstance).filter(Component::isVisible).findFirst();
+    }
+
+    private void checkResult(boolean success) {
+        Component modal = visibleResult().orElseThrow(() -> new AssertionError("Missing mission result modal"));
+        layout(content);
+        var labels = components(modal).filter(JLabel.class::isInstance).map(JLabel.class::cast).toList();
+        require(labels.stream().anyMatch(label -> (success ? "ภารกิจสำเร็จ" : "ภารกิจไม่สำเร็จ")
+            .equals(label.getText())), "Wrong mission result title");
+        require(labels.stream().anyMatch(label -> label.getIcon() != null
+            && label.getWidth() >= label.getIcon().getIconWidth()
+            && label.getHeight() >= label.getIcon().getIconHeight()), "Missing or clipped result icon");
+        var detail = components(modal).filter(JTextPane.class::isInstance).map(JTextPane.class::cast)
+            .findFirst().orElseThrow();
+        require(!detail.getText().isBlank() && detail.getWidth() > 0 && detail.getHeight() >= 48,
+            "Missing or clipped result details");
+        require(SwingUtilities.isDescendingFrom(button("เริ่มใหม่"), modal), "Retry must be inside the result modal");
+        if (success) {
+            require(SwingUtilities.isDescendingFrom(button("เปิดบทเรียน"), modal),
+                "Lesson must be inside the result modal");
+        } else {
+            noButton("เปิดบทเรียน");
+        }
     }
 
     private void checkLessonStep(ExpectedStep expected, GraphMapPanel map, int step) {
@@ -698,7 +728,7 @@ public final class GameFlowTest {
 
     private Stream<AbstractButton> buttons(String name) {
         return components(current()).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
-            .filter(button -> (button.isVisible() || button instanceof MenuImageButton)
+            .filter(button -> (GameplayLayoutTest.visibleWithin(button, current()) || button instanceof MenuImageButton)
                 && (name.equals(button.getText()) || name.equals(button.getAccessibleContext().getAccessibleName())));
     }
 

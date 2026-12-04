@@ -186,7 +186,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         }
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
+        boolean resultWasVisible = summary.isVisible();
         summary.update(state);
+        if (resultWasVisible && !summary.isVisible()) {
+            graphMapPanel.requestFocusInWindow();
+        }
         if (sidebarAtTop) {
             javax.swing.SwingUtilities.invokeLater(this::resetSidebarScroll);
         }
