@@ -47,6 +47,7 @@ public final class GameFlowTest {
             case "L13" -> checkL13();
             case "L14" -> checkL14();
             case "L03" -> checkL03();
+            case "L05" -> checkL05();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -383,6 +384,34 @@ public final class GameFlowTest {
         wins("DFS");
         press("เริ่มใหม่");
         expect("ตรวจแล้ว 1 / 7", "ตำแหน่ง: S");
+    }
+
+    private void checkL05() {
+        start("L05");
+        press("ต่อสาย A–B (2)");
+        walk("B");
+        press("ต่อสาย B–C (7)");
+        expect("สองสายแรกต้องอยู่ภายในคนละเขต");
+        press("ต่อสาย B–F (4)");
+        expect("สองสายแรกต้องอยู่ภายในคนละเขต");
+        walk("C", "D");
+        press("ต่อสาย D–H (1)");
+        press("ต่อสาย C–D (2)");
+        walk("H");
+        press("ต่อสาย G–H (3)");
+        walk("G", "C");
+        press("ต่อสาย C–G (4)");
+        expect("ปลายสายอยู่ในกลุ่มเดียวกัน");
+        walk("B");
+        press("ต่อสาย B–F (4)");
+        walk("F");
+        press("ต่อสาย E–F (3)");
+        walk("B");
+        press("ต่อสาย B–C (7)");
+        expect("0 / 22");
+        wins("Kruskal");
+        press("เริ่มใหม่");
+        expect("22 / 22", "เริ่มงานแล้ว 0 / 2");
     }
 
     private void select(String id) {
