@@ -41,11 +41,13 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private int currentStepIndex;
 
     LessonShellPanel(
+        CityTheme theme,
         Graph graph,
         LessonViewState initialLesson,
         IntConsumer stepChangedAction,
         Runnable backAction
     ) {
+        super(theme);
         Objects.requireNonNull(graph, "graph");
         lesson = Objects.requireNonNull(initialLesson, "initialLesson");
         this.stepChangedAction = Objects.requireNonNull(
@@ -62,6 +64,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         add(createHeader(backAction), BorderLayout.NORTH);
 
         graphMapPanel = GraphMapPanel.createLessonMap(graph);
+        graphMapPanel.useTheme(theme);
         algorithmLabel = createAlgorithmLabel();
         overviewArea = createTextArea(Font.PLAIN, 16, 3);
         stepTitleLabel = createLabel("ขั้นตอน", Font.BOLD, 21, SwingConstants.LEFT);

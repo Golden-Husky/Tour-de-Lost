@@ -73,7 +73,8 @@ final class GameContent extends JPanel {
         if (gameplayPanel != null) {
             remove(gameplayPanel);
         }
-        gameplayPanel = new GameplayShellPanel(level.map().graph(), gameplayState(), this::walk,
+        gameplayPanel = new GameplayShellPanel(CityTheme.forLevel(level.id()), level.map().graph(),
+            gameplayState(), this::walk,
             this::perform, this::restart, this::openLesson, this::leaveGameplay);
         add(gameplayPanel, ScreenId.GAMEPLAY.name());
         refreshGameplay();
@@ -153,7 +154,8 @@ final class GameContent extends JPanel {
             }
             var steps = lesson.steps().stream().map(step -> new LessonViewState.LessonStep(
                 step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges())).toList();
-            lessonPanel = new LessonShellPanel(lesson.graph(), new LessonViewState(level.title(),
+            lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
+                new LessonViewState(level.title(),
                 lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),
                 step -> { }, () -> showScreen(ScreenId.GAMEPLAY));
             add(lessonPanel, ScreenId.LESSON.name());

@@ -49,6 +49,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final UiButton lessonButton;
 
     GameplayShellPanel(
+        CityTheme theme,
         Graph graph,
         GameplayViewState initialState,
         Consumer<String> nodeSelectedAction,
@@ -57,6 +58,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Runnable lessonAction,
         Runnable backAction
     ) {
+        super(theme);
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(initialState, "initialState");
         this.activitySelectedAction = Objects.requireNonNull(
@@ -79,6 +81,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             initialState.currentNodeId(),
             nodeSelectedAction
         );
+        graphMapPanel.useTheme(theme);
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
 
