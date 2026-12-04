@@ -71,6 +71,20 @@ final class LessonExpectations {
             marked(graph, "เพิ่ม 3 · รวม 18 หน่วย", "ABCDEFG", "power-", "ab be de ef fg cf"));
     }
 
+    static List<ExpectedStep> districtPower() {
+        var graph = levelMap("L05").graph();
+        return List.of(
+            marked(graph, "งบที่ใช้ 1 · เหลือ 7 กลุ่ม", "DH", "power-", "dh"),
+            marked(graph, "งบที่ใช้ 3 · เหลือ 6 กลุ่ม", "AB", "power-", "dh ab"),
+            marked(graph, "งบที่ใช้ 5 · เหลือ 5 กลุ่ม", "CD", "power-", "dh ab cd"),
+            marked(graph, "งบที่ใช้ 8 · เหลือ 4 กลุ่ม", "EF", "power-", "dh ab cd ef"),
+            marked(graph, "งบที่ใช้ 11 · เหลือ 3 กลุ่ม", "GH", "power-", "dh ab cd ef gh"),
+            marked(graph, "งบที่ใช้ 15 · เหลือ 2 กลุ่ม", "BF", "power-", "dh ab cd ef gh bf"),
+            step(graph, "งบที่ใช้ 15", "CG", "power-cg"),
+            step(graph, "งบที่ใช้ 15", "AE", "power-ae"),
+            marked(graph, "งบที่ใช้ 21 · เหลือ 1 กลุ่ม", "FG", "power-", "dh ab cd ef gh bf fg"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {

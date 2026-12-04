@@ -499,7 +499,7 @@ public final class GameFlowTest {
         walk("B");
         press("ต่อสาย B–C (7)");
         expect("0 / 22");
-        wins("Kruskal");
+        wins("Kruskal", LessonExpectations.districtPower());
         press("เริ่มใหม่");
         expect("22 / 22", "เริ่มงานแล้ว 0 / 2");
     }
