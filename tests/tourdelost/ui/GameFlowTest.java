@@ -659,6 +659,7 @@ public final class GameFlowTest {
 
     private void checkLessonStep(ExpectedStep expected, GraphMapPanel map, int step) {
         String context = expectedTheme + " lesson step " + step;
+        checkLessonTextBounds(context);
         boolean calculationMatches = screenText().contains(expected.calculation());
         require(calculationMatches,
             context + " expected calculation " + expected.calculation() + " in " + screenText());
@@ -668,6 +669,20 @@ public final class GameFlowTest {
         reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+    }
+
+    private void checkLessonTextBounds(String context) {
+        components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .forEach(area -> {
+                try {
+                    var last = area.modelToView2D(area.getDocument().getLength());
+                    require(last != null && last.getMaxY() <= area.getHeight() + 1,
+                        context + " clips lesson text at " + content.getSize() + ": " + area.getText()
+                            + "; area height " + area.getHeight() + ", last line " + last);
+                } catch (javax.swing.text.BadLocationException failure) {
+                    throw new AssertionError(context, failure);
+                }
+            });
     }
 
     private static int[] renderedPixels(GraphMapPanel map) {

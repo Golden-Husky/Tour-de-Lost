@@ -5,7 +5,10 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.io.Serial;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 import javax.swing.BorderFactory;
@@ -14,8 +17,12 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.text.View;
 import tourdelost.world.Graph;
 
 /** โครงหน้าบทเรียนที่แสดงขั้นตอนจากระบบภายนอกโดยไม่คำนวณคำตอบเอง */
@@ -24,16 +31,19 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private static final long serialVersionUID = 1L;
     private static final Color NAVY = new Color(11, 40, 67);
     private static final Color GREEN = new Color(28, 102, 78);
+    private static final Color PAPER = new Color(255, 250, 237);
+    private static final Locale THAI = Locale.forLanguageTag("th-TH");
 
     private final transient IntConsumer stepChangedAction;
     private final JLabel levelTitleLabel;
-    private final JLabel algorithmLabel;
+    private final JTextArea algorithmArea;
     private final JLabel stepCounterLabel;
-    private final JLabel stepTitleLabel;
+    private final JTextArea stepTitleArea;
     private final JLabel statusLabel;
     private final JTextArea overviewArea;
     private final JTextArea explanationArea;
     private final JTextArea calculationArea;
+    private final JScrollPane lessonScroll;
     private final GraphMapPanel graphMapPanel;
     private final transient Graph defaultGraph;
     private final UiButton previousButton;
@@ -66,16 +76,17 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
 
         graphMapPanel = GraphMapPanel.createLessonMap(graph);
         graphMapPanel.useTheme(theme);
-        algorithmLabel = createAlgorithmLabel();
-        overviewArea = createTextArea(Font.PLAIN, 16, 3);
-        stepTitleLabel = createLabel("ขั้นตอน", Font.BOLD, 21, SwingConstants.LEFT);
-        explanationArea = createTextArea(Font.PLAIN, 17, 5);
+        algorithmArea = createTextArea("ชื่ออัลกอริทึม", Font.BOLD, 28, GREEN);
+        overviewArea = createTextArea("ภาพรวมบทเรียน", Font.PLAIN, 16, NAVY);
+        stepTitleArea = createTextArea("ชื่อขั้นตอน", Font.BOLD, 21, NAVY);
+        explanationArea = createTextArea("คำอธิบายขั้นตอน", Font.PLAIN, 17, NAVY);
         calculationArea = createCalculationArea();
+        lessonScroll = createLessonScroll();
 
         JPanel content = new JPanel(new GridLayout(1, 2, 16, 0));
         content.setOpaque(false);
         content.add(graphMapPanel);
-        content.add(createLessonCard());
+        content.add(lessonScroll);
         add(content, BorderLayout.CENTER);
 
         previousButton = UiButton.secondary("ขั้นก่อนหน้า", "แสดงขั้นตอนบทเรียนก่อนหน้า");
@@ -99,7 +110,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         lesson = Objects.requireNonNull(updatedLesson, "updatedLesson");
         currentStepIndex = 0;
         levelTitleLabel.setText(updatedLesson.levelTitle());
-        algorithmLabel.setText(updatedLesson.algorithmName());
+        algorithmArea.setText(updatedLesson.algorithmName());
         overviewArea.setText(updatedLesson.overview());
         overviewArea.setCaretPosition(0);
         statusLabel.setText(updatedLesson.statusMessage());
@@ -118,14 +129,10 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         return header;
     }
 
-    private JPanel createLessonCard() {
-        JPanel card = new JPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(new Color(255, 250, 237, 238));
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(NAVY, 3, true),
-            BorderFactory.createEmptyBorder(20, 22, 20, 22)
-        ));
+    private JScrollPane createLessonScroll() {
+        JPanel card = new LessonCard();
+        card.setBackground(PAPER);
+        card.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
 
         JLabel algorithmHeading = createLabel(
             "อัลกอริทึมที่เกี่ยวข้อง",
@@ -134,24 +141,30 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             SwingConstants.LEFT
         );
         alignLeft(algorithmHeading);
-        alignLeft(algorithmLabel);
+        alignLeft(algorithmArea);
         alignLeft(overviewArea);
-        alignLeft(stepTitleLabel);
+        alignLeft(stepTitleArea);
         alignLeft(explanationArea);
         alignLeft(calculationArea);
 
         card.add(algorithmHeading);
         card.add(Box.createVerticalStrut(6));
-        card.add(algorithmLabel);
+        card.add(algorithmArea);
         card.add(Box.createVerticalStrut(10));
         card.add(overviewArea);
         card.add(Box.createVerticalStrut(16));
-        card.add(stepTitleLabel);
+        card.add(stepTitleArea);
         card.add(Box.createVerticalStrut(8));
         card.add(explanationArea);
         card.add(Box.createVerticalStrut(12));
         card.add(calculationArea);
-        return card;
+        JScrollPane scroll = new JScrollPane(card, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
+            JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
+        scroll.getViewport().setBackground(PAPER);
+        scroll.getVerticalScrollBar().setUnitIncrement(18);
+        scroll.getAccessibleContext().setAccessibleName("เนื้อหาบทเรียน");
+        return scroll;
     }
 
     private JPanel createFooter(UiButton replayButton) {
@@ -183,31 +196,24 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         return label;
     }
 
-    private static JLabel createAlgorithmLabel() {
-        JLabel label = createLabel("-", Font.BOLD, 28, SwingConstants.LEFT);
-        label.setForeground(GREEN);
-        return label;
-    }
-
-    private static JTextArea createTextArea(int style, int size, int rows) {
-        JTextArea area = new JTextArea();
+    private static JTextArea createTextArea(String name, int style, int size, Color color) {
+        JTextArea area = new LessonText();
+        area.setLocale(THAI);
+        area.getAccessibleContext().setAccessibleName(name);
         area.setEditable(false);
         area.setFocusable(false);
         area.setOpaque(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
-        area.setForeground(new Color(49, 61, 70));
+        area.setForeground(color);
         area.setFont(UiFonts.create(style, size));
-        area.setRows(rows);
-        area.setMaximumSize(new Dimension(Integer.MAX_VALUE, rows * 30));
         return area;
     }
 
     private static JTextArea createCalculationArea() {
-        JTextArea area = createTextArea(Font.BOLD, 16, 2);
+        JTextArea area = createTextArea("การคำนวณ", Font.BOLD, 16, GREEN);
         area.setOpaque(true);
         area.setBackground(new Color(228, 244, 235));
-        area.setForeground(GREEN);
         area.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(new Color(142, 191, 169), 1, true),
             BorderFactory.createEmptyBorder(10, 12, 10, 12)
@@ -257,11 +263,12 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         stepCounterLabel.setText(
             "ขั้น " + displayNumber + " / " + lesson.steps().size()
         );
-        stepTitleLabel.setText(displayNumber + ". " + step.title());
+        stepTitleArea.setText(displayNumber + ". " + step.title());
         explanationArea.setText(step.explanation());
         explanationArea.setCaretPosition(0);
         calculationArea.setText(step.calculation());
         calculationArea.setCaretPosition(0);
+        lessonScroll.getViewport().setViewPosition(new Point());
         graphMapPanel.updateLessonDiagram(
             step.diagram().orElse(defaultGraph),
             step.highlightedNodeIds(),
@@ -270,5 +277,84 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         previousButton.setEnabled(currentStepIndex > 0);
         nextButton.setEnabled(currentStepIndex < lesson.steps().size() - 1);
         statusLabel.setText(lesson.statusMessage());
+    }
+
+    private static final class LessonCard extends JPanel implements Scrollable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private LessonCard() {
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            ((BoxLayout) getLayout()).invalidateLayout(this);
+            return super.getPreferredSize();
+        }
+
+        @Override
+        public void doLayout() {
+            ((BoxLayout) getLayout()).invalidateLayout(this);
+            super.doLayout();
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return Math.max(18, visible.height - 18);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
+    }
+
+    private static final class LessonText extends JTextArea {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Dimension getPreferredSize() {
+            var scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+            if (scroll == null || scroll.getWidth() == 0) {
+                return super.getPreferredSize();
+            }
+            var frame = scroll.getInsets();
+            var padding = getParent().getInsets();
+            // Measure at a width that still fits if vertical scrolling becomes necessary.
+            int width = scroll.getWidth() - frame.left - frame.right - padding.left - padding.right
+                - scroll.getVerticalScrollBar().getPreferredSize().width;
+            var insets = getInsets();
+            var view = getUI().getRootView(this);
+            view.setSize(Math.max(1, width - insets.left - insets.right), Integer.MAX_VALUE);
+            int height = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
+            return new Dimension(Math.max(1, width), height + insets.top + insets.bottom);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, getPreferredSize().height);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
     }
 }
