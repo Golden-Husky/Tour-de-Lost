@@ -19,6 +19,19 @@ final class LessonExpectations {
     private LessonExpectations() {
     }
 
+    static List<ExpectedStep> delivery() {
+        var graph = levelMap("L01").graph();
+        return List.of(
+            step(graph, "S → S = 0", "S"),
+            step(graph, "S → B = 2", "B", "road-sb"),
+            step(graph, "S → A = 3", "A", "road-sa"),
+            step(graph, "S → C = 4", "C", "road-bc"),
+            step(graph, "S → H = 8", "H", "road-ah"),
+            step(graph, "H → H = 0", "H"),
+            step(graph, "H → T = 2", "T", "road-ht"),
+            step(graph, "8 + 2 = 10 หน่วย", "SHT"));
+    }
+
     static List<ExpectedStep> water(String id) {
         Graph graph = levelMap(id).graph();
         return switch (id) {

@@ -143,7 +143,7 @@ public final class GameFlowTest {
         move("T");
         expect("1 / 11");
         press("ส่งยา");
-        wins("Dijkstra");
+        wins("Dijkstra", LessonExpectations.delivery());
         press("เริ่มใหม่");
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
