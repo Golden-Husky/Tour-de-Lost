@@ -104,22 +104,23 @@ public final class GameplayLayoutTest {
         require(briefingHasTitle(modal, level.title()) && briefingHasTitle(modal, level.name())
                 && briefingHasTitle(modal, "เรื่องราว") && !briefingHasTitle(modal, "เป้าหมายภารกิจ"),
             "Briefing did not open on the story: " + id);
+        var advance = button(game, "ข้ามแอนิเมชัน");
+        var advanceBounds = advance.getBounds();
         click(game, "ข้ามแอนิเมชัน");
-        var advance = button(game, "ต่อไป");
+        require(button(game, "ต่อไป") == advance, "Next should reuse the Skip button: " + id);
         require(briefingText(briefing).equals(level.story()) && briefingHasTitle(modal, "เรื่องราว"),
             "Skipping the story should show it in full before advancing: " + id);
         click(game, "ต่อไป");
-        require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && !advance.isVisible(),
-            "Objective should start typing only after Next: " + id);
+        require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && button(game, "ข้ามแอนิเมชัน") == advance,
+            "The shared button should offer Skip while the objective is typing: " + id);
         click(game, "ข้ามแอนิเมชัน");
         layout(game);
         require(briefingText(briefing).equals(level.objective()) && briefingHasTitle(modal, "เป้าหมายภารกิจ")
                 && !briefingHasTitle(modal, "เรื่องราว"),
             "Skipping did not replace the story with only the objective: " + id);
         var start = button(game, "เริ่มเกม");
-        require(start == advance, "Start should reuse the Next button: " + id);
-        require(button(game, "ข้ามแอนิเมชัน").isVisible(),
-            "Skip disappeared after the briefing finished: " + id);
+        require(start == advance && advanceBounds.equals(start.getBounds()),
+            "The shared button moved before Start: " + id);
         require(start.getVisibleRect().equals(new Rectangle(start.getSize())),
             "Start button is clipped at " + game.getSize() + " in " + id);
     }
