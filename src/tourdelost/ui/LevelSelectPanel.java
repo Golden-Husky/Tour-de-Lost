@@ -1,27 +1,28 @@
 package tourdelost.ui;
 
-import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.GridBagLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.Serial;
 import java.util.Locale;
 import java.util.function.Consumer;
+import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
-import javax.swing.SwingConstants;
 import javax.swing.Timer;
 import tourdelost.game.Levels;
 
@@ -36,17 +37,22 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
 
     private final JViewport viewport = new JViewport();
     private final MapRow row = new MapRow();
-    private final UiButton previous = UiButton.secondary("‹", "แผนที่ก่อนหน้า");
-    private final UiButton next = UiButton.secondary("›", "แผนที่ถัดไป");
+    private final transient BufferedImage backdrop = loadImage("level-select-backdrop.png");
+    private final transient BufferedImage wordmark = loadImage("maps-wordmark.png");
+    private transient BufferedImage scenery;
+    private final UiButton back = UiButton.outlinedSecondary("←  ย้อนกลับ", "กลับหน้าเริ่มเกม", MapCard.INK);
+    private final UiButton previous = UiButton.outlinedSecondary("‹", "แผนที่ก่อนหน้า", MapCard.INK);
+    private final UiButton next = UiButton.outlinedSecondary("›", "แผนที่ถัดไป", MapCard.INK);
     private final Timer scrollTimer = new Timer(16, event -> animateScroll());
     private int scrollStart;
     private int scrollTarget;
     private long scrollStartedAt;
 
     LevelSelectPanel(Consumer<String> levelSelectedAction, Runnable backAction) {
-        setLayout(new BorderLayout(0, 16));
-        setBorder(BorderFactory.createEmptyBorder(24, 30, 28, 30));
-        add(createHeader(backAction), BorderLayout.NORTH);
+        setLayout(null);
+        getAccessibleContext().setAccessibleName("Maps");
+        back.addActionListener(event -> backAction.run());
+        add(back);
 
         for (int number = 1; number <= LEVEL_COUNT; number++) {
             String id = String.format(Locale.ROOT, "L%02d", number);
@@ -76,44 +82,84 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
             event.consume();
         });
 
-        JPanel carousel = new JPanel(new BorderLayout(14, 0));
-        carousel.setOpaque(false);
-        carousel.add(arrowHolder(previous, -1), BorderLayout.WEST);
-        carousel.add(viewport, BorderLayout.CENTER);
-        carousel.add(arrowHolder(next, 1), BorderLayout.EAST);
-        add(carousel, BorderLayout.CENTER);
+        previous.setFont(previous.getFont().deriveFont(34f));
+        next.setFont(next.getFont().deriveFont(34f));
+        previous.addActionListener(event -> move(-1));
+        next.addActionListener(event -> move(1));
+        add(previous);
+        add(next);
+        add(viewport);
         bindArrow("LEFT", -1);
         bindArrow("RIGHT", 1);
         updateArrows();
     }
 
-    private static JPanel createHeader(Runnable backAction) {
-        JPanel header = new JPanel(new BorderLayout(16, 0));
-        header.setOpaque(false);
-        UiButton back = UiButton.secondary("ย้อนกลับ", "กลับหน้าเริ่มเกม");
-        back.addActionListener(event -> backAction.run());
+    @Override
+    public void doLayout() {
+        int width = getWidth();
+        int height = getHeight();
+        int margin = Math.max(12, (int) Math.round(width * .023));
+        back.setBounds(margin, (int) Math.round(height * .034),
+            Math.max(108, (int) Math.round(width * .125)), Math.max(40, (int) Math.round(height * .092)));
 
-        JLabel title = new JLabel("Maps", SwingConstants.CENTER);
-        title.setForeground(MapCard.INK);
-        title.setFont(MapCard.DISPLAY_FONT.deriveFont(54f));
-        JPanel spacer = new JPanel();
-        spacer.setOpaque(false);
-        spacer.setPreferredSize(back.getPreferredSize());
-        header.add(back, BorderLayout.WEST);
-        header.add(title, BorderLayout.CENTER);
-        header.add(spacer, BorderLayout.EAST);
-        return header;
+        int inset = (int) Math.round(width * .071);
+        int viewWidth = (width - 2 * inset + GAP) / VISIBLE_CARDS * VISIBLE_CARDS - GAP;
+        int viewHeight = (int) Math.round(height * .70);
+        int artworkCenter = (int) Math.round(height * .516);
+        viewport.setBounds((width - viewWidth) / 2, artworkCenter - (viewHeight - MapCard.CAPTION_HEIGHT) / 2,
+            viewWidth, viewHeight);
+
+        int arrowWidth = Math.max(37, (int) Math.round(width * .041));
+        int arrowHeight = Math.max(40, (int) Math.round(height * .078));
+        int arrowY = artworkCenter - arrowHeight / 2 + 2;
+        previous.setBounds(margin, arrowY, arrowWidth, arrowHeight);
+        next.setBounds(width - margin - arrowWidth, arrowY, arrowWidth, arrowHeight);
     }
 
-    private JPanel arrowHolder(UiButton button, int direction) {
-        JPanel holder = new JPanel(new GridBagLayout());
-        holder.setOpaque(false);
-        holder.setBorder(BorderFactory.createEmptyBorder(0, 0, MapCard.CAPTION_HEIGHT, 0));
-        button.setPreferredSize(new Dimension(48, 52));
-        button.setFont(button.getFont().deriveFont(30f));
-        button.addActionListener(event -> move(direction));
-        holder.add(button);
-        return holder;
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        Graphics2D canvas = (Graphics2D) graphics;
+        int pixelWidth = Math.max(1, (int) Math.ceil(width * canvas.getTransform().getScaleX()));
+        int pixelHeight = Math.max(1, (int) Math.ceil(height * canvas.getTransform().getScaleY()));
+        if (scenery == null || scenery.getWidth() != pixelWidth || scenery.getHeight() != pixelHeight) {
+            scenery = renderScenery(pixelWidth, pixelHeight);
+        }
+        canvas.drawImage(scenery, 0, 0, width, height, null);
+    }
+
+    private BufferedImage renderScenery(int width, int height) {
+        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D copy = result.createGraphics();
+        try {
+            copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            copy.drawImage(backdrop, 0, 0, width, height, null);
+            double scale = Math.min(width * .212 / wordmark.getWidth(), height * .156 / wordmark.getHeight());
+            int logoWidth = (int) Math.round(wordmark.getWidth() * scale);
+            int logoHeight = (int) Math.round(wordmark.getHeight() * scale);
+            copy.drawImage(wordmark, (width - logoWidth) / 2, (int) (height * .014),
+                logoWidth, logoHeight, null);
+        } finally {
+            copy.dispose();
+        }
+        return result;
+    }
+
+    private static BufferedImage loadImage(String name) {
+        String path = "/images/maps/" + name;
+        try (InputStream stream = LevelSelectPanel.class.getResourceAsStream(path)) {
+            BufferedImage image = stream == null ? null : ImageIO.read(stream);
+            if (image == null) {
+                throw new IOException("ไม่พบหรืออ่านภาพไม่ได้: " + path);
+            }
+            return image;
+        } catch (IOException failure) {
+            throw new IllegalStateException("โหลดภาพหน้าเลือกด่านไม่สำเร็จ: " + path, failure);
+        }
     }
 
     private void bindArrow(String key, int direction) {
@@ -167,8 +213,10 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         int distance = target - scrollStart;
         double offset = Math.clamp(distance * (eased - 1.0),
             Math.min(-distance, -16), Math.max(-distance, 16));
-        int position = target + (int) Math.round(offset);
-        viewport.setViewPosition(new Point(Math.clamp(position, 0, limit), 0));
+        int position = Math.clamp(target + (int) Math.round(offset), 0, limit);
+        if (position != viewport.getViewPosition().x) {
+            viewport.setViewPosition(new Point(position, 0));
+        }
         if (progress >= 1.0) {
             scrollTimer.stop();
             updateArrows();
