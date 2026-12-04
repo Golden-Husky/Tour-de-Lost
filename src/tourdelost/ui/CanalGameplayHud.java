@@ -10,6 +10,8 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.io.Serial;
 import java.util.List;
@@ -23,6 +25,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
+import javax.swing.JScrollPane;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.Scrollable;
+import tourdelost.game.Levels;
 import tourdelost.world.MoveRecord;
 
 import static tourdelost.ui.CanalMapArt.GOLD;
@@ -30,14 +36,14 @@ import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
 
-/** หน้าภารกิจยาด่วนริมคลองหลังเริ่มเล่น โดยใช้ปุ่มและสถานะจากเกมจริง */
+/** Shared mission HUD. Each level supplies its own map, resources, progress, and activities. */
 final class CanalGameplayHud extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final Color MUTED = new Color(0xe7ddc7);
     private static final Color DONE = new Color(0xb2e9cf);
 
-    private final transient CanalMapArt art = new CanalMapArt();
+    private final transient CanalMapArt art;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
@@ -54,7 +60,8 @@ final class CanalGameplayHud extends JPanel {
     private final Card routeChip = new Card(TEAL);
     private final JLabel level = label("", 15);
     private final JLabel levelName = label("", 27);
-    private final JLabel energy = centered("", 19);
+
+    private final JPanel resourceRows = new JPanel(new java.awt.GridLayout(0, 1, 0, 2));
     private final JLabel heading = label("ภารกิจ", 25);
     private final JLabel position = label("", 15);
     private final JLabel inspection = centered("1  ตรวจอุณหภูมิยาที่ H", 16);
@@ -63,11 +70,21 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel traveledRoute = centered("", 17);
     private final JLabel spentEnergy = centered("", 17);
     private final GraphMapPanel map;
+    private final String levelId;
+    private final CityTheme theme;
+    private final Consumer<String> activityAction;
+    private final JPanel missionContent = new MissionList();
+    private final JScrollPane missionScroll = new JScrollPane(missionContent);
+    private String displayedNode;
 
-    CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
+    CanalGameplayHud(String levelId, CityTheme theme, GraphMapPanel map, Consumer<String> action, Runnable restartAction,
                      Runnable lessonAction, Runnable nextLevelAction, Runnable backAction) {
         super(null);
         this.map = map;
+        this.levelId = levelId;
+        this.art = levelId.equals("L01") ? new CanalMapArt() : null;
+        this.theme = theme;
+        this.activityAction = action;
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -76,8 +93,11 @@ final class CanalGameplayHud extends JPanel {
         title.setBorder(BorderFactory.createEmptyBorder(4, 14, 4, 14));
         title.add(level, BorderLayout.NORTH);
         title.add(levelName, BorderLayout.CENTER);
-        fillCard(energyCard, energy);
-        energy.setIcon(HudIcon.ENERGY);
+        energyCard.setLayout(new BorderLayout(0, 4));
+        energyCard.setBorder(BorderFactory.createEmptyBorder(8, 8, 10, 8));
+        resourceRows.setOpaque(false);
+        energyCard.add(resourceRows, BorderLayout.CENTER);
+
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
         inspection.setIcon(HudIcon.THERMOMETER);
@@ -95,6 +115,36 @@ final class CanalGameplayHud extends JPanel {
         mission.add(nextLevel);
         mission.add(restart);
         mission.add(undoStep);
+        missionContent.setOpaque(false);
+        missionScroll.setBorder(BorderFactory.createEmptyBorder());
+        missionScroll.setOpaque(false);
+        missionScroll.getViewport().setOpaque(false);
+        missionScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        missionScroll.getVerticalScrollBar().setUnitIncrement(24);
+        missionScroll.getVerticalScrollBar().setPreferredSize(new Dimension(10, 0));
+        missionScroll.getVerticalScrollBar().setUI(new javax.swing.plaf.basic.BasicScrollBarUI() {
+            @Override protected void configureScrollBarColors() {
+                thumbColor = new Color(188, 167, 126);
+                trackColor = PAPER;
+            }
+            @Override protected javax.swing.JButton createDecreaseButton(int direction) {
+                return scrollEnd();
+            }
+            @Override protected javax.swing.JButton createIncreaseButton(int direction) {
+                return scrollEnd();
+            }
+            private javax.swing.JButton scrollEnd() {
+                var button = new javax.swing.JButton();
+                button.setPreferredSize(new Dimension(0, 0));
+                return button;
+            }
+        });
+        mission.add(missionScroll);
+        missionScroll.setVisible(!levelId.equals("L01"));
+        firstStep.setVisible(levelId.equals("L01"));
+        secondStep.setVisible(levelId.equals("L01"));
+        inspect.setVisible(levelId.equals("L01"));
+        deliver.setVisible(levelId.equals("L01"));
         status.setOpaque(false);
         status.setEditable(false);
         status.setFocusable(false);
@@ -111,6 +161,11 @@ final class CanalGameplayHud extends JPanel {
         routeChip.setMinimumSize(new java.awt.Dimension(0, 32));
         undoStep.setFont(UiFonts.create(Font.BOLD, 16));
         undoStep.setMargin(new Insets(4, 12, 4, 12));
+        for (UiButton button : List.of(restart, lesson, nextLevel)) {
+            button.setFont(UiFonts.create(Font.BOLD, 16));
+            button.setMargin(new Insets(4, 8, 4, 8));
+        }
+        lesson.getAccessibleContext().setAccessibleName("เปิดบทเรียน");
         traveledRoute.getAccessibleContext().setAccessibleName("ประวัติการเดิน");
         spentEnergy.setForeground(PAPER);
         JLabel divider = centered("|", 18);
@@ -144,7 +199,11 @@ final class CanalGameplayHud extends JPanel {
     }
 
     void attachMap() {
-        map.useCanalBoard(art);
+        if (levelId.equals("L01")) {
+            map.useCanalBoard(art);
+        } else {
+            map.useStandardBoard();
+        }
         add(map);
     }
 
@@ -152,8 +211,12 @@ final class CanalGameplayHud extends JPanel {
         boolean inspected = completedLocations.contains("H");
         level.setText(state.levelTitle());
         levelName.setText(state.objective().lines().findFirst().orElseThrow());
-        energy.setText(state.resources().stream().findFirst()
-            .map(resource -> resource.label() + " " + resource.displayValue()).orElse(""));
+        levelName.setToolTipText(levelName.getText());
+        resourceRows.removeAll();
+        for (var resource : state.resources()) {
+            resourceRows.add(centered(resource.label() + " " + resource.displayValue(), 17));
+        }
+        if (state.resources().isEmpty()) resourceRows.add(centered("เดินได้อิสระ", 17));
         position.setText("ตำแหน่ง: " + state.currentNodeId());
         firstStep.setFill(inspected ? DONE : GOLD);
         secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
@@ -167,8 +230,110 @@ final class CanalGameplayHud extends JPanel {
         undoStep.setEnabled(state.actions().stream().anyMatch(action ->
             action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
                 && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
+        if (!levelId.equals("L01")) {
+            updateMissionContent(state);
+        }
         showStatus(state.statusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
+    }
+
+    private void updateMissionContent(GameplayViewState state) {
+        position.setText("ตำแหน่ง: " + state.currentNodeId() + " · "
+            + Levels.find(levelId).orElseThrow().places().getOrDefault(state.currentNodeId(), ""));
+        position.setToolTipText(position.getText());
+        int scrollPosition = state.currentNodeId().equals(displayedNode)
+            ? missionScroll.getVerticalScrollBar().getValue() : 0;
+        displayedNode = state.currentNodeId();
+        missionContent.removeAll();
+        JTextArea objective = missionText(state.objective().lines().skip(1)
+            .collect(java.util.stream.Collectors.joining("\n")));
+        missionContent.add(objective);
+        for (var item : state.actions()) {
+            if (item.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)) continue;
+            boolean available = item.availability() == GameplayViewState.ActionAvailability.AVAILABLE;
+            UiButton button = available ? UiButton.primary(item.label(), item.label())
+                : UiButton.secondary(item.label(), item.label());
+            button.setEnabled(available);
+            button.setToolTipText(item.label());
+            button.setFont(UiFonts.create(Font.BOLD, 15));
+            button.setAlignmentX(LEFT_ALIGNMENT);
+            button.setMargin(new Insets(6, 10, 6, 10));
+            button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+            button.addFocusListener(new java.awt.event.FocusAdapter() {
+                @Override public void focusGained(java.awt.event.FocusEvent event) {
+                    button.scrollRectToVisible(new Rectangle(button.getSize()));
+                }
+            });
+            button.addActionListener(event -> activityAction.accept(item.id()));
+            missionContent.add(button);
+            missionContent.add(javax.swing.Box.createVerticalStrut(6));
+        }
+        for (var item : state.missions()) {
+            JTextArea progress = missionText(item.description());
+            Card progressCard = new Card(state.lessonAvailable() ? DONE : GOLD);
+            progressCard.setLayout(new BorderLayout());
+            progressCard.add(progress, BorderLayout.CENTER);
+            missionContent.add(progressCard);
+            missionContent.add(javax.swing.Box.createVerticalStrut(8));
+        }
+        inspect.setVisible(false);
+        deliver.setVisible(false);
+        missionContent.revalidate();
+        missionContent.repaint();
+        missionScroll.getVerticalScrollBar().setValue(scrollPosition);
+    }
+
+    private JTextArea missionText(String text) {
+        JTextArea area = new JTextArea(text) {
+            @Override public Dimension getPreferredSize() {
+                int width = Math.max(120, missionScroll.getViewport().getWidth());
+                Insets padding = getInsets();
+                var view = getUI().getRootView(this);
+                view.setSize(width - padding.left - padding.right, Integer.MAX_VALUE);
+                return new Dimension(width, (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS))
+                    + padding.top + padding.bottom);
+            }
+            @Override public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        area.setEditable(false);
+        area.setFocusable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setOpaque(false);
+        area.setForeground(INK);
+        area.setFont(UiFonts.create(Font.BOLD, 15));
+        area.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
+        area.setAlignmentX(LEFT_ALIGNMENT);
+        return area;
+    }
+
+    private static final class MissionList extends JPanel implements Scrollable {
+        MissionList() { super(null); }
+        private static int itemHeight(Component component) {
+            return component instanceof javax.swing.AbstractButton ? 48 : component.getPreferredSize().height;
+        }
+        @Override public Dimension getPreferredSize() {
+            int height = 0;
+            for (Component child : getComponents()) height += itemHeight(child);
+            return new Dimension(280, height);
+        }
+        @Override public void doLayout() {
+            int top = 0;
+            for (Component child : getComponents()) {
+                int height = itemHeight(child);
+                child.setBounds(0, top, getWidth(), height);
+                top += height;
+            }
+        }
+        @Override public Dimension getPreferredScrollableViewportSize() { return new Dimension(280, 400); }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+        @Override public int getScrollableUnitIncrement(Rectangle visible, int direction, int sign) { return 24; }
+        @Override public int getScrollableBlockIncrement(Rectangle visible, int direction, int sign) {
+            return Math.max(24, visible.height - 24);
+        }
     }
 
     private void showTravelHistory(String currentNode, List<MoveRecord> moves) {
@@ -186,6 +351,9 @@ final class CanalGameplayHud extends JPanel {
         traveledRoute.setToolTipText(traveledRoute.getText());
         spentEnergy.setText("ใช้พลังงาน " + spent + " หน่วย");
         map.showTravelHistory(moves);
+        if (!levelId.equals("L01")) {
+            spentEnergy.setText("เดินแล้ว " + moves.size() + " ช่วง");
+        }
     }
 
     void beginWalk(String node) {
@@ -193,6 +361,9 @@ final class CanalGameplayHud extends JPanel {
         inspect.setVisible(false);
         deliver.setVisible(false);
         showStatus("กำลังเดินไป " + node);
+        for (Component control : missionContent.getComponents()) {
+            control.setEnabled(false);
+        }
     }
 
     private void showStatus(String message) {
@@ -207,11 +378,18 @@ final class CanalGameplayHud extends JPanel {
         int pad = Math.max(12, width / 85);
         int mapWidth = (int) Math.round(width * (double) CanalMapArt.MAP_WIDTH / CanalMapArt.WIDTH);
         int right = width - pad;
-        int headerHeight = Math.max(58, height / 9);
         int backWidth = 132;
         int energyWidth = Math.max(176, width / 6);
+        int headerHeight = Math.max(58, height / 9);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
+        int titleSize = 27;
+        int titleWidth = Math.max(1, title.getWidth() - 28);
+        while (titleSize > 17 && levelName.getFontMetrics(UiFonts.create(Font.BOLD, titleSize))
+                .stringWidth(levelName.getText()) > titleWidth) {
+            titleSize--;
+        }
+        levelName.setFont(UiFonts.create(Font.BOLD, titleSize));
         energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
@@ -222,6 +400,9 @@ final class CanalGameplayHud extends JPanel {
         mission.setBounds(mapWidth, cardTop, cardWidth, cardHeight);
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
+        undoStep.setText(contentWidth < 280 ? "ย้อนขั้น" : "ย้อนขั้นก่อนหน้า");
+        lesson.setText(contentWidth < 280 ? "บทเรียน" : "เปิดบทเรียน");
+        undoStep.setToolTipText("ย้อนขั้นก่อนหน้า · คืนตำแหน่ง พลังงาน และสถานะก่อนขั้นล่าสุด");
         heading.setBounds(inset, 10, contentWidth, 32);
         position.setBounds(inset, 43, contentWidth, 23);
         status.setBounds(inset, 68, contentWidth, 40);
@@ -229,6 +410,8 @@ final class CanalGameplayHud extends JPanel {
         firstStep.setBounds(inset, 110, contentWidth, stepHeight);
         secondStep.setBounds(inset, 118 + stepHeight, contentWidth, stepHeight);
         int actionY = cardHeight - 108;
+        int scrollBottom = lesson.isVisible() || nextLevel.isVisible() ? actionY : cardHeight - 62;
+        missionScroll.setBounds(inset, 110, contentWidth, Math.max(0, scrollBottom - 118));
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
         int buttonGap = 8;
@@ -241,14 +424,24 @@ final class CanalGameplayHud extends JPanel {
             contentWidth - controlWidth - buttonGap, 44);
 
         footer.setBounds(0, footerTop, width, footerHeight);
-        map.setBounds(0, 0, mapWidth, height);
+        if (levelId.equals("L01")) {
+            map.setBounds(0, 0, mapWidth, height);
+        } else {
+            map.setBounds(pad, cardTop, mapWidth - 2 * pad, Math.max(0, footerTop - cardTop - pad));
+        }
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
-            art.paintBackdrop(copy, getWidth(), getHeight());
+            if (levelId.equals("L01")) {
+                art.paintBackdrop(copy, getWidth(), getHeight());
+            } else {
+                copy.setPaint(new java.awt.GradientPaint(0, 0, theme.light(),
+                    getWidth(), getHeight(), theme.sky()));
+                copy.fillRect(0, 0, getWidth(), getHeight());
+            }
         } finally {
             copy.dispose();
         }
@@ -273,7 +466,7 @@ final class CanalGameplayHud extends JPanel {
     }
 
     private enum HudIcon implements Icon {
-        ENERGY, THERMOMETER, LOCK;
+        THERMOMETER, LOCK;
 
         @Override
         public int getIconWidth() {
@@ -293,22 +486,12 @@ final class CanalGameplayHud extends JPanel {
                 copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 copy.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 switch (this) {
-                    case ENERGY -> paintBolt(copy);
                     case THERMOMETER -> paintThermometer(copy);
                     case LOCK -> paintLock(copy);
                 }
             } finally {
                 copy.dispose();
             }
-        }
-
-        private static void paintBolt(Graphics2D graphics) {
-            int[] xs = {13, 4, 11, 8, 20, 13};
-            int[] ys = {2, 14, 14, 22, 9, 9};
-            graphics.setColor(GOLD);
-            graphics.fillPolygon(xs, ys, xs.length);
-            graphics.setColor(INK);
-            graphics.drawPolygon(xs, ys, xs.length);
         }
 
         private static void paintThermometer(Graphics2D graphics) {

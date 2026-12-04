@@ -44,6 +44,7 @@ public final class GameplayLayoutTest {
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
                 click(game, "เริ่มเกม");
+                checkSharedControls(game);
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
                 for (int number = 1; number <= 15; number++) {
@@ -51,12 +52,24 @@ public final class GameplayLayoutTest {
                     clickMapCard(game, id);
                     checkIntro(game, id);
                     click(game, "เริ่มเกม");
+                    checkSharedControls(game);
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
                 System.out.println("PASS headless gameplay layout for L01–L15 at " + size.width + "×" + size.height);
             }
         });
+    }
+
+    private static void checkSharedControls(GameContent game) {
+        layout(game);
+        for (String name : new String[] {"ย้อนขั้นก่อนหน้า", "ส่งคำสั่งเริ่มด่านใหม่"}) {
+            AbstractButton control = button(game, name);
+            require(control.getVisibleRect().equals(new Rectangle(control.getSize())),
+                "Shared mission control is clipped: " + name + " at " + game.getSize());
+            require(control.getFontMetrics(control.getFont()).stringWidth(control.getText())
+                < control.getWidth() - 12, "Shared mission control text is clipped: " + name);
+        }
     }
 
     static void waitForMenu(GameContent game) throws Exception {

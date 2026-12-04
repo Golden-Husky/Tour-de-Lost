@@ -112,10 +112,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        canalHud = levelId.equals("L01")
-            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, lessonAction,
-                nextLevelAction, backAction)
-            : null;
+        canalHud = new CanalGameplayHud(levelId, theme, graphMapPanel, activitySelectedAction,
+            restartAction, lessonAction, nextLevelAction, backAction);
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
         nextLevelButton = UiButton.success("ด่านถัดไป", "ด่านถัดไป");
@@ -194,9 +192,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     private void updateCanalHud(GameplayViewState state, MapMarks marks, List<MoveRecord> travelHistory) {
-        if (canalHud == null) {
-            return;
-        }
         if (briefing.isVisible()) {
             if (canalHud.getParent() == this) {
                 remove(canalHud);

@@ -48,10 +48,35 @@ public final class GameFlowTest {
             require(available.stream().map(id -> CityTheme.forLevel(id).map()).distinct().count() == available.size(),
                 "Playable levels share a map palette");
             for (String id : args.length == 0 ? available : Arrays.asList(args)) {
+                checkUndoOnLevel(id);
+            }
+            for (String id : args.length == 0 ? available : Arrays.asList(args)) {
                 new GameFlowTest().check(id);
                 System.out.println("PASS main game flow " + id);
             }
         });
+    }
+
+    private static void checkUndoOnLevel(String id) {
+        var level = Levels.find(id).orElseThrow();
+        var session = new tourdelost.game.GameSession(level);
+        session.perform(tourdelost.game.GameSession.START_ACTION_ID);
+        var resources = session.resources();
+        var progress = session.progress();
+        var marks = session.mapMarks();
+        var visibleNodes = List.copyOf(session.visibleGraph().nodes());
+        var visibleEdges = List.copyOf(session.visibleGraph().edges());
+        var move = session.visibleGraph().outgoingEdges(session.node()).stream()
+            .filter(edge -> edge.type() == tourdelost.world.Edge.Type.ROAD)
+            .map(edge -> edge.fromNodeId().equals(session.node()) ? edge.toNodeId() : edge.fromNodeId())
+            .map(session::requestMove).flatMap(Optional::stream).findFirst().orElseThrow();
+        session.completeMove(move);
+        require(session.undo(), "Cannot undo a completed move on " + id);
+        require(session.node().equals(level.map().startNodeId()) && session.travelHistory().isEmpty()
+            && session.resources().equals(resources) && session.progress().equals(progress)
+            && session.mapMarks().equals(marks) && List.copyOf(session.visibleGraph().nodes()).equals(visibleNodes)
+            && List.copyOf(session.visibleGraph().edges()).equals(visibleEdges),
+            "Undo did not restore mission and map state on " + id);
     }
 
     private static void checkRealAnimation() throws Exception {
@@ -143,6 +168,7 @@ public final class GameFlowTest {
         require(button("ส่งยา").isEnabled(), "Undo must recover a stranded attempt");
         System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
     }
+
     private void checkL01() {
         select("L01");
         move("A");
@@ -241,7 +267,7 @@ public final class GameFlowTest {
         press("ทดสอบแผนน้ำ");
         expect("น้ำถึงปลายทาง 0 / 8");
         adjust("S→A เพิ่มน้ำ", 4);
-        noButton("S→A เพิ่มน้ำ");
+        require(!button("S→A เพิ่มน้ำ").isEnabled(), "A full pipe must disable increasing its flow");
         press("ทดสอบแผนน้ำ");
         expect("น้ำเข้าออกไม่สมดุลที่ A");
         noButton("เปิดบทเรียน");
@@ -632,8 +658,7 @@ public final class GameFlowTest {
             .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
         require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
         BufferedImage rendered = renderMap(map);
-        if (map.getParent() instanceof CanalGameplayHud) {
-            require(expectedTheme.equals(CityTheme.forLevel("L01")), "The canal HUD appeared on a different level");
+        if (map.getParent() instanceof CanalGameplayHud && expectedTheme.equals(CityTheme.forLevel("L01"))) {
             var center = map.nodeCenter("S");
             require((rendered.getRGB(center.x, center.y) >>> 24) != 0, "The illustrated map did not draw the start");
         } else {
@@ -726,6 +751,9 @@ public final class GameFlowTest {
         press("ต่อไป");
         buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
         press("เริ่มเกม");
+        require(paintMap().getParent() instanceof CanalGameplayHud,
+            "Every level must use the shared mission HUD after starting");
+        require(button("ย้อนขั้นก่อนหน้า").isVisible(), "Shared HUD is missing Undo");
     }
 
     private void press(String name) {

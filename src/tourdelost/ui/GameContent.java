@@ -149,7 +149,7 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
-        List<MoveRecord> travelHistory = level.id().equals("L01") ? session.travelHistory() : List.of();
+        List<MoveRecord> travelHistory = session.travelHistory();
         gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),
             travelHistory);
     }
@@ -164,10 +164,8 @@ final class GameContent extends JPanel {
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
-        if (level.id().equals("L01")) {
-            actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
-                session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));
-        }
+        actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
+            session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));
         boolean completed = status == MissionStatus.COMPLETED;
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
             session.node(), resources, progress, actions, session.message(), completed,
