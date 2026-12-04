@@ -60,6 +60,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
+    private final UiButton nextLevelButton;
     private final MissionBriefing briefing;
     private final JPanel standardHud;
     private final JPanel standardMapColumn;
@@ -74,6 +75,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Consumer<String> activitySelectedAction,
         Runnable restartAction,
         Runnable lessonAction,
+        Runnable nextLevelAction,
         Runnable backAction
     ) {
         super(theme);
@@ -85,6 +87,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         this.restartAction = Objects.requireNonNull(restartAction, "restartAction");
         Objects.requireNonNull(lessonAction, "lessonAction");
+        Objects.requireNonNull(nextLevelAction, "nextLevelAction");
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
@@ -110,10 +113,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         graphMapPanel.useTheme(theme);
         canalHud = levelId.equals("L01")
-            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, lessonAction, backAction)
+            ? new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, lessonAction,
+                nextLevelAction, backAction)
             : null;
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
+        nextLevelButton = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
+        nextLevelButton.addActionListener(event -> nextLevelAction.run());
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -174,6 +180,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
         graphMapPanel.updateMissionMarks(marks);
         lessonButton.setVisible(state.lessonAvailable());
+        nextLevelButton.setVisible(state.nextLevelAvailable());
         resourceSection.setVisible(!state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
@@ -256,6 +263,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         restartButton.addActionListener(event -> restartAction.run());
         controls.add(restartButton);
         controls.add(lessonButton);
+        controls.add(nextLevelButton);
 
         JPanel mapColumn = new JPanel(new BorderLayout(0, 8));
         mapColumn.setOpaque(false);

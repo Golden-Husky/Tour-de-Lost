@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.io.Serial;
 import java.util.Objects;
@@ -28,13 +29,20 @@ final class HowToPlayPanel extends ScreenBackgroundPanel {
     private static final Color GREEN = new Color(28, 102, 78);
     private static final Color PINK = new Color(230, 91, 128);
 
+    private final JScrollPane guideScroll;
+
     HowToPlayPanel(Runnable backAction) {
         Objects.requireNonNull(backAction, "backAction");
         setLayout(new BorderLayout(0, 16));
         setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
         add(createHeader(backAction), BorderLayout.NORTH);
-        add(createGuideScrollPane(), BorderLayout.CENTER);
+        guideScroll = createGuideScrollPane();
+        add(guideScroll, BorderLayout.CENTER);
         add(createFooter(), BorderLayout.SOUTH);
+    }
+
+    void scrollToTop() {
+        guideScroll.getViewport().setViewPosition(new Point());
     }
 
     private static JPanel createHeader(Runnable backAction) {
@@ -237,6 +245,7 @@ final class HowToPlayPanel extends ScreenBackgroundPanel {
         JTextArea area = new JTextArea(text);
         area.setEditable(false);
         area.setFocusable(false);
+        area.setCaretPosition(0);
         area.setOpaque(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
