@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tourdelost.algorithm.PipeNetwork;
 import tourdelost.lesson.Lesson;
 import tourdelost.world.Edge;
@@ -21,6 +22,14 @@ public final class WaterFlowMission extends Mission {
         this.target = target;
         pipes = map.graph().edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
         pipes.forEach(pipe -> flow.put(pipe.id(), initial.getOrDefault(pipe.id(), 0)));
+    }
+
+    @Override
+    public MapMarks mapMarks() {
+        Map<String, EdgeNote> notes = new LinkedHashMap<>();
+        pipes.forEach(pipe -> notes.put(pipe.id(), new EdgeNote(
+            flow.get(pipe.id()) + "/" + pipe.capacity().orElseThrow(), false)));
+        return new MapMarks(Set.of(), Set.of(), List.of(), notes);
     }
 
     @Override
