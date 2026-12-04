@@ -1,6 +1,8 @@
 package tourdelost.ui;
 
 import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.Serial;
 import javax.swing.JFrame;
 
@@ -11,8 +13,22 @@ public final class GameWindow extends JFrame {
 
     public GameWindow() {
         super("Tour de Lost");
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setContentPane(new GameContent());
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        var store = AudioSettingsStore.forCurrentUser();
+        var settings = store.load();
+        var audio = new DesktopAudio(settings);
+        setContentPane(new GameContent(settings, store::save, audio));
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent event) {
+                audio.start();
+            }
+
+            @Override
+            public void windowClosed(WindowEvent event) {
+                audio.close();
+            }
+        });
         setMinimumSize(new Dimension(960, 540));
         pack();
         setLocationRelativeTo(null);

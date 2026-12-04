@@ -8,9 +8,15 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $classes = Get-TourBuildDirectory
 $tools = Get-TourJavaTools
-$test = Join-Path $root 'tests/tourdelost/ui/GameFlowTest.java'
-& $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes $test
-if ($LASTEXITCODE -ne 0) { throw 'Game flow test compilation failed.' }
+$tests = @(
+    (Join-Path $root 'tests/tourdelost/ui/GameFlowTest.java')
+    (Join-Path $root 'tests/tourdelost/ui/AudioSettingsTest.java')
+)
+& $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes @tests
+if ($LASTEXITCODE -ne 0) { throw 'Game test compilation failed.' }
+
+& $tools.Java '-Djava.awt.headless=true' -cp $classes tourdelost.ui.AudioSettingsTest
+if ($LASTEXITCODE -ne 0) { throw 'Audio settings test failed.' }
 
 & $tools.Java '-Djava.awt.headless=true' -cp $classes tourdelost.ui.GameFlowTest @Level
 if ($LASTEXITCODE -ne 0) { throw 'Game flow test failed.' }

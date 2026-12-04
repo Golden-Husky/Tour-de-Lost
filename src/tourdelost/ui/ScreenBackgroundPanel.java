@@ -11,12 +11,19 @@ import java.awt.geom.Path2D;
 import java.io.Serial;
 import javax.swing.JPanel;
 
-/** พื้นหลังกลางสำหรับหน้าจอเมนูที่ยังไม่ผูกกับธีมของด่าน */
+/** พื้นหลังสำหรับเมนู หน้าภารกิจ และหน้าบทเรียน */
 class ScreenBackgroundPanel extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    private final transient CityTheme theme;
+
     ScreenBackgroundPanel() {
+        this(CityTheme.MENU);
+    }
+
+    ScreenBackgroundPanel(CityTheme theme) {
+        this.theme = theme;
         setOpaque(true);
         setPreferredSize(new Dimension(1280, 720));
         setMinimumSize(new Dimension(960, 540));
@@ -31,10 +38,10 @@ class ScreenBackgroundPanel extends JPanel {
             copy.setPaint(new GradientPaint(
                 0.0f,
                 0.0f,
-                new Color(255, 128, 157),
+                theme.sky(),
                 getWidth(),
                 getHeight(),
-                new Color(255, 202, 86)
+                theme.light()
             ));
             copy.fillRect(0, 0, getWidth(), getHeight());
             paintSunGlow(copy);
@@ -45,11 +52,15 @@ class ScreenBackgroundPanel extends JPanel {
         }
     }
 
+    private static Color withAlpha(Color color, int alpha) {
+        return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
+    }
+
     private void paintSunGlow(Graphics2D graphics) {
         double diameter = Math.max(260.0, getWidth() * 0.28);
         double x = (getWidth() - diameter) / 2.0;
         double y = (getHeight() * 0.12) - (diameter * 0.12);
-        graphics.setColor(new Color(255, 246, 178, 105));
+        graphics.setColor(withAlpha(theme.light().brighter(), 105));
         graphics.fill(new Ellipse2D.Double(x, y, diameter, diameter));
     }
 
@@ -77,7 +88,7 @@ class ScreenBackgroundPanel extends JPanel {
         distantHills.lineTo(width, height);
         distantHills.lineTo(0.0, height);
         distantHills.closePath();
-        graphics.setColor(new Color(72, 106, 108, 100));
+        graphics.setColor(withAlpha(theme.ridge(), 150));
         graphics.fill(distantHills);
     }
 
@@ -105,7 +116,7 @@ class ScreenBackgroundPanel extends JPanel {
         foreground.lineTo(width, height);
         foreground.lineTo(0.0, height);
         foreground.closePath();
-        graphics.setColor(new Color(18, 67, 61, 205));
+        graphics.setColor(withAlpha(theme.ground(), 228));
         graphics.fill(foreground);
     }
 }

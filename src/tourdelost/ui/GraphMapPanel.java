@@ -54,6 +54,7 @@ final class GraphMapPanel extends JPanel {
     private static final int CHARACTER_HEIGHT = 132;
 
     private transient Graph graph;
+    private transient CityTheme theme = CityTheme.MENU;
     private final transient Collection<Node> layoutNodes;
     private transient Map<String, String> places = Map.of();
     private final transient Consumer<String> nodeSelectedAction;
@@ -114,6 +115,10 @@ final class GraphMapPanel extends JPanel {
         if (displayMode != DisplayMode.LESSON) {
             installMouseInteraction();
         }
+    }
+
+    void useTheme(CityTheme theme) {
+        this.theme = theme;
     }
 
     static GraphMapPanel createPreviewMap(Graph graph, String nodeId, Consumer<String> onClick) {
@@ -337,7 +342,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintMapBackground(Graphics2D graphics) {
-        graphics.setColor(new Color(255, 250, 237, 238));
+        graphics.setColor(theme.map());
         graphics.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 34, 34);
         graphics.setColor(new Color(11, 40, 67, 175));
         graphics.setStroke(new BasicStroke(3.0f));
@@ -352,6 +357,8 @@ final class GraphMapPanel extends JPanel {
         for (int y = gridSpacing; y < getHeight(); y += gridSpacing) {
             graphics.drawLine(0, y, getWidth(), y);
         }
+        double scale = getHeight() < 330 ? 0.72 : 0.92;
+        CityLandmarks.paint(graphics, theme, 16, getHeight() - (int) (94 * scale), scale);
     }
 
     private static int mapTopPadding(int height) {
@@ -380,7 +387,7 @@ final class GraphMapPanel extends JPanel {
 
     private void paintEdges(Graphics2D graphics) {
         graphics.setFont(edgeFont);
-        boolean hasPipes = graph.edges().stream().anyMatch(edge -> edge.type() == Edge.Type.PIPE);
+        boolean hasMissionEdges = graph.edges().stream().anyMatch(edge -> edge.type() != Edge.Type.ROAD);
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
@@ -389,7 +396,7 @@ final class GraphMapPanel extends JPanel {
             if (besideRoad) {
                 paintParallelEdge(graphics, edge, from, to);
             } else {
-                String label = hasPipes && edge.type() == Edge.Type.ROAD && edge.cost() == 0
+                String label = hasMissionEdges && edge.type() == Edge.Type.ROAD && edge.cost() == 0
                     ? "" : edgeLabel(edge.cost(), edge.capacity());
                 paintEdge(graphics, edge, from, to, from, to, label);
             }
@@ -709,7 +716,10 @@ final class GraphMapPanel extends JPanel {
             graphics.drawLine(x, y, x + 28, y);
             graphics.setColor(new Color(11, 40, 67));
             String label = edgeTypeName(type);
-            if (displayMode == DisplayMode.PREVIEW) {
+            if (type == Edge.Type.ROAD && graph.edges().stream()
+                .noneMatch(edge -> edge.type() == Edge.Type.ROAD && edge.cost() > 0)) {
+                label += " (เดินฟรี)";
+            } else if (displayMode == DisplayMode.PREVIEW) {
                 label += type == Edge.Type.PIPE ? " (ความจุ)" : " (ต้นทุน)";
             }
             graphics.drawString(label, x + 38, y + 5);

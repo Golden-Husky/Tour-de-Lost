@@ -45,10 +45,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel resourceSection;
     private final JPanel missionListPanel;
     private final JPanel actionListPanel;
+    private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
 
     GameplayShellPanel(
+        CityTheme theme,
         Graph graph,
         GameplayViewState initialState,
         Consumer<String> nodeSelectedAction,
@@ -57,6 +59,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Runnable lessonAction,
         Runnable backAction
     ) {
+        super(theme);
         Objects.requireNonNull(graph, "graph");
         Objects.requireNonNull(initialState, "initialState");
         this.activitySelectedAction = Objects.requireNonNull(
@@ -79,6 +82,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             initialState.currentNodeId(),
             nodeSelectedAction
         );
+        graphMapPanel.useTheme(theme);
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
 
@@ -91,6 +95,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         resourceSection.add(Box.createVerticalStrut(16));
         missionListPanel = createVerticalListPanel();
         actionListPanel = createVerticalListPanel();
+        actionSection = createVerticalListPanel();
+        actionSection.add(createSectionTitle("กิจกรรม"));
+        actionSection.add(Box.createVerticalStrut(8));
+        actionSection.add(actionListPanel);
+        actionSection.add(Box.createVerticalStrut(12));
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
@@ -180,7 +189,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private JScrollPane createHudSidebar() {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(new Color(255, 250, 237, 238));
+        sidebar.setBackground(CREAM);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
         sidebar.add(createSectionTitle("เป้าหมาย"));
@@ -188,15 +197,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(objectiveArea);
         sidebar.add(Box.createVerticalStrut(18));
         sidebar.add(resourceSection);
-        sidebar.add(createSectionTitle("กิจกรรม"));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(actionListPanel);
-        sidebar.add(Box.createVerticalStrut(16));
+        sidebar.add(actionSection);
         sidebar.add(createSectionTitle("ความคืบหน้า"));
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(missionListPanel);
 
         JScrollPane scrollPane = new JScrollPane(sidebar);
+        scrollPane.getViewport().setBackground(CREAM);
         scrollPane.setPreferredSize(new Dimension(SIDEBAR_WIDTH, 480));
         scrollPane.setMinimumSize(new Dimension(280, 320));
         scrollPane.setBorder(BorderFactory.createLineBorder(NAVY, 3, true));
@@ -258,6 +265,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     private void populateActions(List<GameplayViewState.ActionItem> actions) {
+        actionSection.setVisible(!actions.isEmpty());
         actionListPanel.removeAll();
         for (GameplayViewState.ActionItem action : actions) {
             if (action.availability() == GameplayViewState.ActionAvailability.DISABLED) {
