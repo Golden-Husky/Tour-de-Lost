@@ -67,6 +67,8 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel spentEnergy = centered("", 17);
     private final GraphMapPanel map;
     private JScrollPane missionDetails;
+    private int sceneryFrame;
+    private final javax.swing.Timer sceneryTimer;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
                      Runnable backAction, String levelId) {
@@ -74,6 +76,16 @@ final class CanalGameplayHud extends JPanel {
         this.map = map;
         this.levelId = levelId;
         art = CanalMapArt.forLevel(levelId);
+        sceneryTimer = new javax.swing.Timer(180, event -> {
+            sceneryFrame = (sceneryFrame + 1) % 120;
+            repaint(PixelMapBackdrop.activityBounds(levelId,getWidth(),getHeight()));
+        });
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) sceneryTimer.start();
+                else sceneryTimer.stop();
+            }
+        });
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -310,6 +322,8 @@ final class CanalGameplayHud extends JPanel {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
             art.paintBackdrop(copy, getWidth(), getHeight());
+            copy.scale(getWidth() / (double) CanalMapArt.WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
+            PixelMapBackdrop.paintActivity(copy, levelId, sceneryFrame);
         } finally {
             copy.dispose();
         }

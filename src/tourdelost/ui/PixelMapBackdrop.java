@@ -22,7 +22,9 @@ final class PixelMapBackdrop {
     private static final int WIDTH = 558;
     private static final int HEIGHT = 314;
     private static final int DETAIL_SCALE = 3;
-    private static final Map<String, BufferedImage> CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, Terrain> CACHE = new ConcurrentHashMap<>();
+
+    private record Terrain(BufferedImage image, int x, int y) { }
 
     private record Palette(int ground, int shade, int light, int soil, int stone, int water,
                            int deepWater, int leaves, int leafLight) { }
@@ -32,8 +34,66 @@ final class PixelMapBackdrop {
     static void paint(Graphics2D scene, String levelId, Map<String, CanalMapArt.Landmark> landmarks) {
         var image = CACHE.computeIfAbsent(levelId, id -> render(id, landmarks));
         scene.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        scene.drawImage(image, 0, 0, WIDTH * SCALE, HEIGHT * SCALE, null);
+        scene.drawImage(image.image(), 0, 0, WIDTH * SCALE, HEIGHT * SCALE, null);
+
         paintLegend(scene, levelId);
+    }
+
+    static java.awt.Rectangle activityBounds(String id, int width, int height) {
+        var t = CACHE.get(id);
+        if (t == null) return new java.awt.Rectangle(0,0,width,height);
+        double sx = width * (double) SCALE / CanalMapArt.WIDTH;
+        double sy = height * (double) SCALE / CanalMapArt.HEIGHT;
+        return new java.awt.Rectangle((int)((t.x-20)*sx)-2,(int)((t.y-22)*sy)-2,
+            (int)Math.ceil(42*sx)+4,(int)Math.ceil(38*sy)+4);
+    }
+
+    static void paintActivity(Graphics2D scene, String id, int frame) {
+        var terrain = CACHE.get(id);
+        Graphics2D detail = (Graphics2D) scene.create();
+        try {
+            detail.scale(SCALE, SCALE);
+            detail.translate(terrain.x, terrain.y);
+            detail.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+            MissionScenery.paint(detail, id, frame);
+        } finally {
+            detail.dispose();
+        }
+    }
+
+    private static java.awt.Point activitySite(int country, Map<String, CanalMapArt.Landmark> landmarks,
+                                               List<Rectangle2D.Double> lots, List<Line2D.Double> roads) {
+        // Fjord mist is geographic and must never hint at an undiscovered building.
+        if (country == 3) return new java.awt.Point(17, 166);
+        String anchor = switch (country) {
+            case 1, 4, 5, 15 -> "A"; // Floating market, geothermal plant, substation, north centre
+            case 2, 6, 8 -> "T";     // Festival, water tank, collective farm
+            case 7 -> "S";           // Turbid source
+            case 9, 11 -> "E";       // Loading yard, electrical department
+            case 10, 13 -> "G";      // Dispatch yard, port
+            case 12 -> "F";          // Parade grounds
+            case 14 -> "H";          // Summit weather sensor
+            default -> throw new IllegalArgumentException("Unknown country " + country);
+        };
+        var place = landmarks.get(anchor);
+        double targetX = place.roadX() / (double) SCALE, targetY = place.y() / (double) SCALE;
+        if (country == 1 || country == 13) {
+            return new java.awt.Point(country == 1 ? 7 : 398, (int)targetY);
+        }
+        java.awt.Point best = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (int y = 68; y < 282; y += 4) {
+            for (int x = 20; x < 367; x += 4) {
+                double d = java.awt.Point.distanceSq(x,y,targetX,targetY);
+                if (d < distance && clear(x-18,y-20,36,28,lots,roads)) {
+                    best = new java.awt.Point(x,y);
+                    distance = d;
+                }
+            }
+        }
+        if (best == null) throw new IllegalStateException("No scenery site for " + country);
+        lots.add(new Rectangle2D.Double(best.x-18,best.y-20,36,28));
+        return best;
     }
 
     private static Palette palette(int country) {
@@ -57,7 +117,7 @@ final class PixelMapBackdrop {
         };
     }
 
-    private static BufferedImage render(String id, Map<String, CanalMapArt.Landmark> landmarks) {
+    private static Terrain render(String id, Map<String, CanalMapArt.Landmark> landmarks) {
         int country = Integer.parseInt(id.substring(1));
         var colors = palette(country);
         var image = new BufferedImage(WIDTH * DETAIL_SCALE, HEIGHT * DETAIL_SCALE,
@@ -66,17 +126,19 @@ final class PixelMapBackdrop {
         scene.scale(DETAIL_SCALE,DETAIL_SCALE);
         scene.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         var random = new Random(2719L * country);
-        var clearings = country == 3 ? List.<Rectangle2D.Double>of() : clearings(landmarks);
+        var clearings = country == 3 ? new ArrayList<Rectangle2D.Double>() : clearings(landmarks);
         var corridors = country == 3 ? List.<Line2D.Double>of() : corridors(id, landmarks);
+        var site = activitySite(country, landmarks, clearings, corridors);
         try {
             paintGround(image, colors, random, country);
             paintBorders(scene, country, colors);
-            paintCountryFeature(scene,country,colors,clearings,corridors);
+            paintCountryFeature(scene,country,colors,clearings,corridors,landmarks);
+            paintUpperCorners(scene,country,clearings,corridors);
             paintDetails(scene, country, colors, random, clearings, corridors);
         } finally {
             scene.dispose();
         }
-        return image;
+        return new Terrain(image, site.x, site.y);
     }
 
     private static double[][] noiseGrid(int w, int h, int cell, Random random) {
@@ -261,29 +323,64 @@ final class PixelMapBackdrop {
             && roads.stream().noneMatch(line -> line.intersects(bounds.x-4,bounds.y-4,bounds.width+8,bounds.height+8));
     }
 
+    private static void paintUpperCorners(Graphics2D scene, int country,
+                                          List<Rectangle2D.Double> lots, List<Line2D.Double> roads) {
+        for (boolean right : new boolean[]{true,false}) {
+            boolean placed = false;
+            for (int y=70; y<=108 && !placed; y+=5) {
+                for (int offset=0; offset<90; offset+=5) {
+                    int x = right ? 367-offset : 32+offset;
+                    if (!clear(x-17,y-15,35,20,lots,roads)) continue;
+                    var detail = (Graphics2D)scene.create();
+                    try {
+                        detail.translate(x,y);
+                        Habitat.corner(detail,country,right);
+                    } finally {
+                        detail.dispose();
+                    }
+                    lots.add(new Rectangle2D.Double(x-17,y-15,35,20));
+                    placed=true;
+                    break;
+                }
+            }
+        }
+    }
+
     private static void paintDetails(Graphics2D scene, int country, Palette colors, Random random,
                                      List<Rectangle2D.Double> lots, List<Line2D.Double> roads) {
-        for (int y = 62; y < 286; y += 19) {
-            for (int x = 27; x < 377; x += 21) {
-                int px = x + random.nextInt(9) - 4;
-                int py = y + random.nextInt(7) - 3;
-                if (!clear(px-9,py-22,20,25,lots,roads)) continue;
-                int choice = random.nextInt(10);
-                if (country == 8) {
-                    if (choice < 3) palm(scene,px,py,colors);
-                    else if (choice < 6) garden(scene,px,py,colors,country);
-                    else rock(scene,px,py,colors);
-                } else if (country == 4) {
-                    if (choice < 3) pool(scene,px,py,colors); else rock(scene,px,py,colors);
-                } else if ((country == 9 || country == 10) && choice < 5) {
-                    crates(scene,px,py,colors);
-                } else if (choice < 7) {
-                    if ((country == 1 || country == 12 || country == 15) && choice < 3) palm(scene,px,py,colors);
-                    else if (country == 3 || country == 5 || country == 11 || country == 14) pine(scene,px,py,colors);
-                    else broadTree(scene,px,py,colors,country == 2 && choice % 2 == 0);
-                } else if ((country == 6 || country == 7 || country == 8) && choice == 8) {
+        int egyptPlots = 0;
+        // Scatter clusters with breathing room instead of planting rows on a shared grid.
+        var occupied = new ArrayList<Rectangle2D.Double>();
+        for (int attempt=0; attempt<155; attempt++) {
+            int px = 17+random.nextInt(364), py = 67+random.nextInt(216);
+            if (!clear(px-12,py-27,25,30,lots,roads)) continue;
+            var footprint = new Rectangle2D.Double(px-8,py-10,17,16);
+            if (occupied.stream().anyMatch(footprint::intersects)) continue;
+            occupied.add(footprint);
+            int choice = random.nextInt(10);
+            if (country == 8) {
+                if (choice < 3) palm(scene,px,py,colors);
+                else if (choice == 3 && egyptPlots < 2) {
                     garden(scene,px,py,colors,country);
-                } else rock(scene,px,py,colors);
+                    egyptPlots++;
+                } else if (choice < 7) Habitat.paint(scene,country,px,py,random);
+            } else if (choice < 6) {
+                Habitat.paint(scene,country,px,py,random);
+            } else if (country == 4) {
+                if (choice == 9) pool(scene,px,py,colors);
+                else rock(scene,px,py,colors);
+            } else if (country == 9 || country == 10) {
+                if (choice == 9) crates(scene,px,py,colors);
+            } else if (country == 2) {
+                broadTree(scene,px,py,colors,choice != 9);
+            } else if (choice == 9) {
+                rock(scene,px,py,colors);
+            } else if (country == 3 || country == 14) {
+                pine(scene,px,py,colors);
+            } else if (country == 1 || country == 12 || country == 15) {
+                palm(scene,px,py,colors);
+            } else {
+                broadTree(scene,px,py,colors,false);
             }
         }
         if (country == 6) {
@@ -321,16 +418,15 @@ final class PixelMapBackdrop {
                 scene.fillRect(x,y-1,1,2);
             }
         }
-        // A second row of perimeter planting makes each scene feel like part of a larger world.
-        for (int y = 70; y < 286; y += 24) {
-            if (!clear(361,y-29,27,31,lots,roads)) continue;
-            if (country == 8 || country == 4) rock(scene,374,y,colors);
-            else if (country == 1 || country == 12 || country == 15) palm(scene,374,y,colors);
-            else pine(scene,374,y,colors);
-        }
     }
 
     private static void pine(Graphics2D scene, int x, int y, Palette colors) {
+        var original = scene.getTransform();
+        scene.translate(x,y);
+        double size = .72 + Math.floorMod(19*x+31*y,29)*.01;
+        scene.scale(size,size);
+        scene.shear((Math.floorMod(x+3*y,9)-4)*.035,0);
+        scene.translate(-x,-y);
         shadow(scene,x,y,17);
         scene.setColor(new Color(0x725f49));
         scene.fillRect(x-1,y-7,3,8);
@@ -345,69 +441,71 @@ final class PixelMapBackdrop {
             scene.drawLine(x-1,top+2,x-half+2,top+7);
             scene.fillRect(x-1,top+6,2,1);
         }
+        scene.setTransform(original);
     }
 
     private static void paintCountryFeature(Graphics2D scene, int country, Palette colors,
-                                            List<Rectangle2D.Double> lots, List<Line2D.Double> roads) {
-        if (country == 3) return;
-        for (int y = 158; y < 220; y += 18) {
-            for (int x = 180; x < 310; x += 24) {
-                if (!clear(x-21,y-35,44,39,lots,roads)) continue;
-                Graphics2D detail = (Graphics2D) scene.create();
-                try {
-                    detail.translate(x,y);
-                    if (country == 13 || country == 14) {
-                        cliff(detail,colors,country == 14);
-                    } else if (country == 9) {
-                        harbor(detail,colors);
-                    } else if (country == 4 || country == 2) {
-                        detail.scale(1.8,1.8);
-                        pool(detail,0,-3,colors);
-                    } else if (country == 10) {
-                        crates(detail,-10,-3,colors);
-                        crates(detail,9,-3,colors);
-                        crates(detail,0,-17,colors);
-                    } else if (country == 11 || country == 15) {
-                        detail.setColor(new Color(colors.leaves));
-                        detail.fillRect(-18,-26,36,26);
-                        detail.setColor(new Color(colors.light));
-                        detail.fillRect(-15,-23,30,20);
-                        detail.setColor(new Color(0xa08560));
-                        detail.fillRect(-10,-15,20,3);
-                        detail.fillRect(-10,-9,20,3);
-                        detail.setColor(new Color(0x665c49));
-                        detail.fillRect(-8,-6,2,4);
-                        detail.fillRect(6,-6,2,4);
-                    } else {
-                        detail.scale(2,2);
-                        garden(detail,0,-1,colors,country);
-                    }
-                } finally {
-                    detail.dispose();
+                                            List<Rectangle2D.Double> lots, List<Line2D.Double> roads,
+                                            Map<String, CanalMapArt.Landmark> landmarks) {
+        // The fjord stays independent of hidden nodes. Egypt already has its irrigated field.
+        if (country == 3 || country == 8) return;
+        String anchor = switch (country) {
+            case 1, 7 -> "B";
+            case 2, 15 -> "C";
+            case 4, 11 -> "D";
+            case 5, 13 -> "H";
+            case 6 -> "A";
+            case 9 -> "G";
+            case 10, 12 -> "F";
+            case 14 -> "G";
+            default -> throw new IllegalArgumentException("Missing scenic location " + country);
+        };
+        var node = landmarks.get(anchor);
+        double distance = Double.POSITIVE_INFINITY;
+        java.awt.Point site = null;
+        for (int y=80; y<284; y+=5) {
+            for (int x=24; x<365; x+=5) {
+                double d = java.awt.Point.distanceSq(x,y,node.roadX()/(double)SCALE,node.y()/(double)SCALE);
+                if (d < distance && clear(x-21,y-33,43,37,lots,roads)) {
+                    distance=d;
+                    site=new java.awt.Point(x,y);
                 }
-                lots.add(new Rectangle2D.Double(x-21,y-35,44,39));
-                return;
             }
         }
+        if (site == null) return;
+        var g=(Graphics2D)scene.create();
+        try {
+            g.translate(site.x,site.y);
+            switch (country) {
+                case 9 -> harbor(g,colors);
+                case 13,14 -> cliff(g,colors,country==14);
+                case 6 -> garden(g,0,0,colors,6);
+                default -> Habitat.landmarkDetail(g,country);
+            }
+        } finally {
+            g.dispose();
+        }
+        lots.add(new Rectangle2D.Double(site.x-21,site.y-33,43,37));
     }
 
     private static void cliff(Graphics2D scene, Palette colors, boolean snow) {
+        int[] xs = {-20,-13,-9,-2,4,10,19,14,-4,-16};
+        int[] ys = snow ? new int[]{-2,-12,-13,-29,-18,-21,-4,0,2,1}
+                        : new int[]{-4,-13,-12,-17,-15,-12,-8,-3,0,1};
         scene.setColor(new Color(colors.stone).darker());
-        scene.fillRect(-19,-21,38,20);
-        scene.fillRect(-15,-25,30,25);
+        scene.fillPolygon(xs,ys,xs.length);
         scene.setColor(new Color(colors.stone));
-        scene.fillRect(-18,-20,36,16);
-        scene.setColor(new Color(colors.soil));
-        for (int x = -16; x < 18; x += 6) {
-            scene.fillRect(x,-18,2,5);
-            scene.fillRect(x+2,-9,3,2);
+        scene.fillPolygon(new int[]{-20,-13,-9,-2,-6,-11},new int[]{-2,-12,-12,ys[3],-7,-2},6);
+        scene.setColor(new Color(snow ? 0xdce6df : colors.leafLight));
+        scene.fillPolygon(new int[]{-9,-2,4,1,-2,-5,-6},
+            new int[]{ys[3]+11,ys[3],ys[3]+10,ys[3]+7,ys[3]+9,ys[3]+6,ys[3]+10},7);
+        scene.setColor(new Color(snow ? 0xb5c8c8 : colors.leaves));
+        scene.drawLine(8,ys[5]+3,11,ys[5]+1);
+        scene.drawLine(-13,-9,-9,-10);
+        for (int i=0;i<7;i++) {
+            scene.setColor(new Color(i%2==0 ? colors.stone : colors.shade));
+            scene.fillRect(-16+i*5,(i*3)%5-2,2+i%3,1+i%2);
         }
-        scene.setColor(new Color(snow ? 0xe7eddf : colors.leaves));
-        scene.fillRect(-19,-26,38,6);
-        scene.fillRect(-15,-29,30,5);
-        scene.setColor(new Color(snow ? 0xc5d8d3 : colors.leafLight));
-        scene.fillRect(-15,-27,21,2);
-        scene.fillRect(8,-24,8,3);
     }
 
     private static void harbor(Graphics2D scene, Palette colors) {
@@ -436,25 +534,39 @@ final class PixelMapBackdrop {
         scene.setColor(new Color(0x74634b));
         scene.fillRect(x-1,y-12,3,13);
         scene.fillRect(x-4,y-2,7,2);
-        int dark = blossom ? 0xae7c9a : colors.leaves;
-        int mid = blossom ? 0xd99bb6 : colors.leafLight;
-        int light = blossom ? 0xf3c4ce : new Color(colors.leafLight).brighter().getRGB();
-        var leaves = new Random(31L*x + 71L*y);
-        for (int layer = 0; layer < 3; layer++) {
-            for (int leaf = 0; leaf < 6; leaf++) {
-                int lx = x - 10 + leaves.nextInt(13);
-                int ly = y - 18 - layer*3 + leaves.nextInt(5);
+        var leaves = new Random(17389L*x + 7919L*y);
+        double tint = leaves.nextDouble();
+        int mid = blossom ? mix(0xffe2de,0xda6494,tint).getRGB()
+            : mix(colors.leafLight,0x518156,tint*.65).getRGB();
+        int dark = mix(mid,blossom ? 0x84476b : colors.leaves,.68).getRGB();
+        int light = mix(mid,blossom ? 0xffefe3 : 0xeaca89,.6).getRGB();
+        int spread = 5 + leaves.nextInt(5), height = 12 + leaves.nextInt(7);
+        scene.setColor(new Color(0x715942));
+        scene.drawLine(x,y-5,x-spread+1,y-height);
+        scene.drawLine(x,y-7,x+spread-1,y-height-1);
+        for (int layer=0; layer<3; layer++) {
+            for (int leaf=0; leaf<5; leaf++) {
+                int lx = x-spread+leaves.nextInt(spread*2)-3;
+                int ly = y-height-layer*3+leaves.nextInt(4);
+                int w = 5+leaves.nextInt(6), h = 4+leaves.nextInt(5);
                 scene.setColor(new Color(dark));
-                scene.fillOval(lx,ly,10,8);
-                scene.setColor(mix(mid,dark,leaves.nextDouble()*.4));
-                scene.fillOval(lx,ly,8,6);
-                scene.setColor(mix(mid,light,.55));
-                scene.fillRect(lx+2,ly+1,3,1);
+                scene.fillOval(lx,ly,w,h);
+                scene.setColor(mix(mid,dark,leaves.nextDouble()*.32));
+                scene.fillOval(lx,ly,w-1,h-2);
+                scene.setColor(new Color(light));
+                scene.fillRect(lx+1,ly+1,2,1);
+                if (blossom) scene.fillRect(lx+3,ly+2,1,1);
             }
         }
     }
 
     private static void palm(Graphics2D scene, int x, int y, Palette colors) {
+        var original = scene.getTransform();
+        scene.translate(x,y);
+        double size = .72 + Math.floorMod(19*x+31*y,29)*.01;
+        scene.scale(size,size);
+        scene.shear((Math.floorMod(x+3*y,9)-4)*.035,0);
+        scene.translate(-x,-y);
         shadow(scene,x,y,17);
         scene.setColor(new Color(0x776749));
         scene.fillRect(x-1,y-16,3,17);
@@ -475,6 +587,7 @@ final class PixelMapBackdrop {
         }
         scene.setColor(new Color(colors.leaves));
         scene.fillRect(x-2,y-20,4,5);
+        scene.setTransform(original);
     }
 
     private static void windmill(Graphics2D scene, int x, int y, Palette colors) {
@@ -526,6 +639,23 @@ final class PixelMapBackdrop {
     }
 
     private static void garden(Graphics2D scene, int x, int y, Palette colors, int country) {
+        if (country == 8) {
+            scene.setColor(new Color(0xaa8456));
+            scene.fillRoundRect(x-9,y-12,19,13,3,3);
+            for (int r=0; r<3; r++) {
+                int cy=y-10+r*4;
+                scene.setColor(new Color(0x735c40));
+                scene.fillRect(x-8,cy+1,16,1);
+                for (int c=0;c<5;c++) {
+                    int cx=x-7+c*3+(r%2);
+                    scene.setColor(new Color(0x527844));
+                    scene.drawLine(cx,cy+1,cx+1,cy-2);
+                    scene.setColor(new Color((r+c)%3==0 ? 0xd6b758 : 0xaac463));
+                    scene.fillRect(cx-1,cy-1,2,1);
+                }
+            }
+            return;
+        }
         scene.setColor(new Color(0x8c7951));
         scene.fillRect(x-9,y-14,18,14);
         for (int row = 0; row < 3; row++) {

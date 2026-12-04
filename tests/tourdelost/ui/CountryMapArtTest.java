@@ -42,6 +42,7 @@ public final class CountryMapArtTest {
                 if (!Arrays.equals(terrain, renderTerrain(art)) || !terrainHashes.add(Arrays.hashCode(terrain))) {
                     throw new AssertionError("Terrain must be stable and distinct for " + id);
                 }
+                checkScenery(id);
                 int[] baseline = renderBoard(art, level, List.of(), Map.of(), Set.of());
                 var missionEdge = level.map().graph().edges().stream()
                     .filter(edge -> edge.type() != Edge.Type.ROAD).findFirst();
@@ -113,6 +114,26 @@ public final class CountryMapArtTest {
             List.of(),Set.of(),selected,candidates,notes);
         graphics.dispose();
         return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+    }
+
+    private static void checkScenery(String id) {
+        int width = 944, height = 501;
+        var bounds = PixelMapBackdrop.activityBounds(id,width,height);
+        int[] previous = null;
+        for (int frame : new int[]{0,7}) {
+            var image = new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+            var g = image.createGraphics();
+            g.scale(width / (double) CanalMapArt.WIDTH,height / (double) CanalMapArt.HEIGHT);
+            PixelMapBackdrop.paintActivity(g,id,frame);
+            g.dispose();
+            int[] pixels = ((DataBufferInt)image.getRaster().getDataBuffer()).getData();
+            for (int i = 0; i < pixels.length; i++) {
+                if (pixels[i] != 0 && !bounds.contains(i % width,i / width))
+                    throw new AssertionError("Scenery outside repaint area: " + id);
+            }
+            if (previous != null) requireChanged(previous,pixels,id + " ambient movement");
+            previous = pixels;
+        }
     }
 
     private static int[] renderTerrain(CanalMapArt art) {
