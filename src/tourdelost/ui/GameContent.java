@@ -117,6 +117,13 @@ final class GameContent extends JPanel {
     }
 
     private void perform(String id) {
+        if (id.equals(GameSession.UNDO_ACTION_ID)) {
+            if (session.undo()) {
+                audio.play(AudioPlayback.Cue.ACTION);
+                refreshGameplay();
+            }
+            return;
+        }
         session.perform(id);
         playOutcome(AudioPlayback.Cue.ACTION);
         refreshGameplay();
@@ -155,8 +162,12 @@ final class GameContent extends JPanel {
         };
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
-        var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
-            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
+        var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
+            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
+        if (level.id().equals("L01")) {
+            actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
+                session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));
+        }
         boolean completed = status == MissionStatus.COMPLETED;
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
             session.node(), resources, progress, actions, session.message(), completed,

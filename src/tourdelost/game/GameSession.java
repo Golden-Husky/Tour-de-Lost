@@ -18,6 +18,7 @@ import tourdelost.world.Player;
 /** Commands for a single attempt, called on the Swing event dispatch thread. */
 public final class GameSession {
     public static final String START_ACTION_ID = "start";
+    public static final String UNDO_ACTION_ID = "undo";
 
     private final Level level;
     private Player player;
@@ -26,6 +27,8 @@ public final class GameSession {
     private Move pending;
     private boolean started;
     private int travelSpent;
+    private final List<Step> steps = new ArrayList<>();
+    private record Step(Move move, String actionId) {}
 
     public GameSession(Level level) {
         this.level = level;
@@ -44,6 +47,7 @@ public final class GameSession {
         mission = level.mission().apply(level.map());
         player = new Player(mission.walkingGraph(), level.map().startNodeId());
         travelSpent = 0;
+        steps.clear();
     }
 
     private MissionResult startAttempt() {
@@ -78,6 +82,35 @@ public final class GameSession {
         return Optional.of(pending);
     }
 
+    public boolean canUndo() {
+        return pending == null && !steps.isEmpty();
+    }
+
+    /** Rebuilds the previous state from completed commands, including mission activity state. */
+    public boolean undo() {
+        if (!canUndo()) {
+            return false;
+        }
+        GameSession restored = new GameSession(level);
+        restored.perform(START_ACTION_ID);
+        for (Step step : steps.subList(0, steps.size() - 1)) {
+            if (step.move() != null) {
+                Move approved = restored.requestMove(step.move().to()).orElseThrow();
+                restored.completeMove(approved);
+            } else {
+                restored.perform(step.actionId());
+            }
+        }
+        player = restored.player;
+        mission = restored.mission;
+        result = restored.result;
+        travelSpent = restored.travelSpent;
+        started = restored.started;
+        steps.clear();
+        steps.addAll(restored.steps);
+        return true;
+    }
+
     public void completeMove(Move move) {
         if (pending == null || move != pending) {
             return;
@@ -86,6 +119,7 @@ public final class GameSession {
         var record = player.confirmMove(move.from(), move.to(), move.edgeId()).orElseThrow();
         travelSpent += record.cost();
         result = mission.moved(record);
+        steps.add(new Step(move, null));
         checkStranded();
     }
 
@@ -94,6 +128,9 @@ public final class GameSession {
             if (action.id().equals(id) && action.enabled()) {
                 Graph previous = mission.walkingGraph();
                 result = action.perform().get();
+                if (!id.equals(START_ACTION_ID) && result.status() != MissionResult.Status.REJECTED) {
+                    steps.add(new Step(null, id));
+                }
                 if (previous != mission.walkingGraph()) {
                     player.updateGraph(mission.walkingGraph());
                 }

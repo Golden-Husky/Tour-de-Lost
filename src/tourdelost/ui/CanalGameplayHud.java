@@ -40,6 +40,7 @@ final class CanalGameplayHud extends JPanel {
     private final transient CanalMapArt art = new CanalMapArt();
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
+    private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
     private final UiButton lesson = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
@@ -93,6 +94,7 @@ final class CanalGameplayHud extends JPanel {
         mission.add(lesson);
         mission.add(nextLevel);
         mission.add(restart);
+        mission.add(undoStep);
         status.setOpaque(false);
         status.setEditable(false);
         status.setFocusable(false);
@@ -106,6 +108,9 @@ final class CanalGameplayHud extends JPanel {
         footer.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, PAPER));
         fillCard(routeChip, traveledRoute);
         routeChip.setBorder(BorderFactory.createEmptyBorder(5, 16, 5, 16));
+        routeChip.setMinimumSize(new java.awt.Dimension(0, 32));
+        undoStep.setFont(UiFonts.create(Font.BOLD, 16));
+        undoStep.setMargin(new Insets(4, 12, 4, 12));
         traveledRoute.getAccessibleContext().setAccessibleName("ประวัติการเดิน");
         spentEnergy.setForeground(PAPER);
         JLabel divider = centered("|", 18);
@@ -113,7 +118,11 @@ final class CanalGameplayHud extends JPanel {
         GridBagConstraints footerCell = new GridBagConstraints();
         footerCell.insets = new Insets(0, 10, 0, 10);
         footerCell.gridx = 0;
+        footerCell.weightx = 1;
+        footerCell.fill = GridBagConstraints.HORIZONTAL;
         footer.add(routeChip, footerCell);
+        footerCell.weightx = 0;
+        footerCell.fill = GridBagConstraints.NONE;
         footerCell.gridx = 1;
         footer.add(divider, footerCell);
         footerCell.gridx = 2;
@@ -130,6 +139,8 @@ final class CanalGameplayHud extends JPanel {
         deliver.addActionListener(event -> action.accept("deliver"));
         lesson.addActionListener(event -> lessonAction.run());
         nextLevel.addActionListener(event -> nextLevelAction.run());
+        undoStep.addActionListener(event -> action.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
+        undoStep.setToolTipText("คืนตำแหน่ง พลังงาน และสถานะก่อนขั้นล่าสุด");
     }
 
     void attachMap() {
@@ -153,6 +164,9 @@ final class CanalGameplayHud extends JPanel {
         deliver.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
         lesson.setVisible(state.lessonAvailable());
         nextLevel.setVisible(state.nextLevelAvailable());
+        undoStep.setEnabled(state.actions().stream().anyMatch(action ->
+            action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
+                && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
         showStatus(state.statusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
     }
@@ -169,11 +183,13 @@ final class CanalGameplayHud extends JPanel {
             traveledRoute.setText(route.toString());
         }
         int spent = moves.stream().mapToInt(MoveRecord::cost).sum();
+        traveledRoute.setToolTipText(traveledRoute.getText());
         spentEnergy.setText("ใช้พลังงาน " + spent + " หน่วย");
         map.showTravelHistory(moves);
     }
 
     void beginWalk(String node) {
+        undoStep.setEnabled(false);
         inspect.setVisible(false);
         deliver.setVisible(false);
         showStatus("กำลังเดินไป " + node);
@@ -219,8 +235,10 @@ final class CanalGameplayHud extends JPanel {
         int lessonWidth = (contentWidth - buttonGap) / 2;
         lesson.setBounds(inset, actionY, lessonWidth, 48);
         nextLevel.setBounds(inset + lessonWidth + buttonGap, actionY, contentWidth - lessonWidth - buttonGap, 48);
-        int restartWidth = Math.min(168, contentWidth);
-        restart.setBounds((cardWidth - restartWidth) / 2, cardHeight - 53, restartWidth, 44);
+        int controlWidth = (contentWidth - buttonGap) / 2;
+        undoStep.setBounds(inset, cardHeight - 53, controlWidth, 44);
+        restart.setBounds(inset + controlWidth + buttonGap, cardHeight - 53,
+            contentWidth - controlWidth - buttonGap, 44);
 
         footer.setBounds(0, footerTop, width, footerHeight);
         map.setBounds(0, 0, mapWidth, height);

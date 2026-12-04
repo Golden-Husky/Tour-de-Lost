@@ -39,6 +39,9 @@ public final class GameFlowTest {
             checkRealAnimation();
         }
         SwingUtilities.invokeAndWait(() -> {
+            if (args.length == 0 || Arrays.asList(args).contains("L01")) {
+                new GameFlowTest().checkReturnToPrevious();
+            }
             List<String> available = IntStream.rangeClosed(1, 15)
                 .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
                 .filter(id -> Levels.find(id).isPresent()).toList();
@@ -105,6 +108,41 @@ public final class GameFlowTest {
         }
     }
 
+    private void checkReturnToPrevious() {
+        start("L01");
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled before a completed step");
+        move("A");
+        GraphMapPanel map = clickMap("H");
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled while moving");
+        map.finishCharacterAnimation();
+        press("ตรวจอุณหภูมิยา");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: H", "3 / 11");
+        require(button("ตรวจอุณหภูมิยา").isEnabled(), "Undo must restore inspection activity");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: A", "8 / 11");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: S", "11 / 11");
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo history should be empty");
+        move("B"); move("C");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: B", "9 / 11", "เดินแล้ว S → B");
+        press("ส่งคำสั่งเริ่มด่านใหม่");
+        expect("11 / 11");
+        require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Restart must clear undo history");
+        move("A"); move("H"); press("ตรวจอุณหภูมิยา"); move("T"); press("ส่งยา");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: T", "1 / 11");
+        noButton("เปิดบทเรียน");
+        require(button("ส่งยา").isEnabled(), "Undo victory must restore delivery action");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: H", "3 / 11");
+        move("T"); move("D");
+        press("ย้อนขั้นก่อนหน้า");
+        expect("ตำแหน่ง: T", "1 / 11");
+        require(button("ส่งยา").isEnabled(), "Undo must recover a stranded attempt");
+        System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
+    }
     private void checkL01() {
         select("L01");
         move("A");
