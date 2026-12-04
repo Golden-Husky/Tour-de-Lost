@@ -81,8 +81,89 @@ final class CanalMapArt {
                 10, new float[] {28, 37}, 0));
             scene.setColor(new Color(0xd5eae0));
             scene.draw(canal);
+            paintCanalDetails(scene);
         } finally {
             scene.dispose();
+        }
+    }
+
+    private static void paintCanalDetails(Graphics2D scene) {
+        paintBankPlants(scene, 85, 565, 1.15);
+        paintBankPlants(scene, 618, 743, .85);
+        paintBankPlants(scene, 1143, 500, .93);
+        paintPier(scene);
+        paintLotus(scene, 300, 844, 1.0);
+        paintLotus(scene, 655, 807, .78);
+    }
+
+    private static void paintBankPlants(Graphics2D scene, double x, double y, double scale) {
+        Graphics2D plants = (Graphics2D) scene.create();
+        try {
+            plants.translate(x, y);
+            plants.scale(scale, scale);
+            plants.setColor(new Color(0xe3d9b4));
+            plants.fillOval(-44, 1, 88, 18);
+            plants.setColor(new Color(0xa8b882));
+            plants.fillOval(-37, -9, 31, 21);
+            plants.fillOval(10, -14, 29, 24);
+            plants.setColor(new Color(0xc1c998));
+            plants.fillOval(-25, -11, 31, 19);
+            plants.fillOval(22, -6, 20, 16);
+
+            Path2D leaves = new Path2D.Double();
+            leaves.moveTo(-2, 7);
+            leaves.quadTo(-26, -3, -25, -25);
+            leaves.quadTo(-9, -19, 0, 2);
+            leaves.quadTo(-10, -18, -5, -36);
+            leaves.quadTo(8, -22, 5, 2);
+            leaves.quadTo(10, -21, 22, -25);
+            leaves.quadTo(23, -7, 8, 7);
+            leaves.closePath();
+            plants.setColor(new Color(0x879e72));
+            plants.fill(leaves);
+        } finally {
+            plants.dispose();
+        }
+    }
+
+    private static void paintPier(Graphics2D scene) {
+        Graphics2D pier = (Graphics2D) scene.create();
+        try {
+            pier.translate(88, 666);
+            pier.rotate(Math.toRadians(22));
+            pier.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            pier.setColor(new Color(0xa88b6f));
+            pier.fillRoundRect(-12, -21, 24, 48, 7, 7);
+            pier.setColor(new Color(0xd3b796));
+            pier.fillRoundRect(-10, -23, 20, 47, 5, 5);
+            pier.setColor(new Color(0xad9175));
+            for (int y = -15; y < 22; y += 8) {
+                pier.drawLine(-9, y, 9, y);
+            }
+            pier.fillOval(-15, 17, 7, 12);
+            pier.fillOval(8, 17, 7, 12);
+        } finally {
+            pier.dispose();
+        }
+    }
+
+    private static void paintLotus(Graphics2D scene, double x, double y, double scale) {
+        Graphics2D lotus = (Graphics2D) scene.create();
+        try {
+            lotus.translate(x, y);
+            lotus.scale(scale, scale);
+            lotus.setColor(new Color(0xc2e1d5));
+            lotus.fillOval(-28, -2, 56, 18);
+            lotus.setColor(new Color(0x80ac91));
+            lotus.fillArc(-24, -2, 26, 14, 18, 327);
+            lotus.fillArc(6, 2, 20, 11, 45, 320);
+            lotus.setColor(new Color(0xc2878c));
+            lotus.fillOval(-4, -10, 11, 11);
+            lotus.setColor(new Color(0xe4adb1));
+            lotus.fillOval(-9, -7, 10, 9);
+            lotus.fillOval(2, -7, 10, 9);
+        } finally {
+            lotus.dispose();
         }
     }
 
