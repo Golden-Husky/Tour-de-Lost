@@ -43,14 +43,14 @@ public final class GameplayLayoutTest {
                 game.setSize(size);
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
-                click(game, "เริ่มภารกิจ");
+                click(game, "เริ่มเกม");
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
                 for (int number = 1; number <= 15; number++) {
                     String id = String.format(Locale.ROOT, "L%02d", number);
                     clickMapCard(game, id);
                     checkIntro(game, id);
-                    click(game, "เริ่มภารกิจ");
+                    click(game, "เริ่มเกม");
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
@@ -96,31 +96,40 @@ public final class GameplayLayoutTest {
 
         var map = descendants(card).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
-        var start = button(game, "เริ่มภารกิจ");
         var modal = descendants(card).filter(MissionBriefing.class::isInstance).findFirst().orElseThrow();
         var briefing = descendants(modal).filter(JTextPane.class::isInstance)
             .map(JTextPane.class::cast)
             .filter(pane -> "รายละเอียดภารกิจ".equals(pane.getAccessibleContext().getAccessibleName()))
             .findFirst().orElseThrow();
-        require(!start.isVisible(), "Start appeared before the briefing finished: " + id);
         require(briefingHasTitle(modal, level.title()) && briefingHasTitle(modal, level.name())
                 && briefingHasTitle(modal, "เรื่องราว") && !briefingHasTitle(modal, "เป้าหมายภารกิจ"),
             "Briefing did not open on the story: " + id);
         click(game, "ข้ามแอนิเมชัน");
+        var advance = button(game, "ต่อไป");
+        require(briefingText(briefing).equals(level.story()) && briefingHasTitle(modal, "เรื่องราว"),
+            "Skipping the story should show it in full before advancing: " + id);
+        click(game, "ต่อไป");
+        require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && !advance.isVisible(),
+            "Objective should start typing only after Next: " + id);
+        click(game, "ข้ามแอนิเมชัน");
         layout(game);
-        String copy;
-        try {
-            copy = briefing.getText(0, briefing.getDocument().getLength());
-        } catch (BadLocationException failure) {
-            throw new AssertionError("Cannot read briefing: " + id, failure);
-        }
-        require(copy.equals(level.objective()) && briefingHasTitle(modal, "เป้าหมายภารกิจ")
+        require(briefingText(briefing).equals(level.objective()) && briefingHasTitle(modal, "เป้าหมายภารกิจ")
                 && !briefingHasTitle(modal, "เรื่องราว"),
             "Skipping did not replace the story with only the objective: " + id);
+        var start = button(game, "เริ่มเกม");
+        require(start == advance, "Start should reuse the Next button: " + id);
         require(button(game, "ข้ามแอนิเมชัน").isVisible(),
             "Skip disappeared after the briefing finished: " + id);
         require(start.getVisibleRect().equals(new Rectangle(start.getSize())),
             "Start button is clipped at " + game.getSize() + " in " + id);
+    }
+
+    private static String briefingText(JTextPane briefing) {
+        try {
+            return briefing.getText(0, briefing.getDocument().getLength());
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Cannot read briefing", failure);
+        }
     }
 
     private static boolean briefingHasTitle(Component modal, String title) {

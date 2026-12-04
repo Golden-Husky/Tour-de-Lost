@@ -68,7 +68,7 @@ public final class DesktopSmokeTest {
             click(game, "เริ่มเกม");
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
             checkIntro(game, "L01");
-            click(game, "เริ่มภารกิจ");
+            click(game, "เริ่มเกม");
             click(game, "ย้อนกลับไปหน้าก่อนหน้า");
             click(game, "ตั้งค่า");
             require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
@@ -97,7 +97,7 @@ public final class DesktopSmokeTest {
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id + "-intro"));
             SwingUtilities.invokeAndWait(() -> {
-                click(game, "เริ่มภารกิจ");
+                click(game, "เริ่มเกม");
                 layout(game);
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
