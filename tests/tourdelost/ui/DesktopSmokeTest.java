@@ -95,6 +95,7 @@ public final class DesktopSmokeTest {
             click(game, "เลือกด่าน");
             require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
         });
+        SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "level-select"));
 
         for (int index = 1; index <= 15; index++) {
             String id = String.format(Locale.ROOT, "L%02d", index);
@@ -134,9 +135,14 @@ public final class DesktopSmokeTest {
             .filter(UiButton.class::isInstance)
             .map(UiButton.class::cast)
             .filter(Component::isVisible)
-            .forEach(button -> require(button.getText() != null && !button.getText().isBlank(),
-                "Visible button has no text on " + screenName + ": "
-                    + button.getAccessibleContext().getAccessibleName()));
+            .forEach(button -> {
+                String text = button.getText();
+                require(text != null && !text.isBlank(),
+                    "Visible button has no text on " + screenName + ": "
+                        + button.getAccessibleContext().getAccessibleName());
+                require(!text.toLowerCase(Locale.ROOT).contains("<html>"),
+                    "Visible button exposes HTML markup on " + screenName + ": " + text);
+            });
     }
 
     private static void click(GameContent game, String name) {

@@ -106,13 +106,32 @@ final class UiButton extends JButton {
         if (text == null || text.isEmpty()) {
             return;
         }
-        graphics.setFont(getFont());
         graphics.setColor(isEnabled() ? palette.text() : palette.disabledText());
-        TextLayout layout = new TextLayout(text, getFont(), graphics.getFontRenderContext());
-        float x = Math.max(8.0f, (getWidth() - layout.getAdvance()) / 2.0f);
-        float y = ((getHeight() - layout.getAscent() - layout.getDescent()) / 2.0f)
-            + layout.getAscent() + pressOffset - 2.0f;
-        layout.draw(graphics, x, y);
+        String[] lines = text.split("\\R", -1);
+        TextLayout[] layouts = new TextLayout[lines.length];
+        float totalHeight = 0.0f;
+        for (int index = 0; index < lines.length; index++) {
+            float size = index == 0
+                ? getFont().getSize2D()
+                : Math.max(13.0f, getFont().getSize2D() - 4.0f);
+            layouts[index] = new TextLayout(
+                lines[index],
+                getFont().deriveFont(size),
+                graphics.getFontRenderContext()
+            );
+            totalHeight += layouts[index].getAscent() + layouts[index].getDescent();
+            if (index > 0) {
+                totalHeight += 4.0f;
+            }
+        }
+
+        float y = ((getHeight() - totalHeight) / 2.0f) + pressOffset - 2.0f;
+        for (TextLayout layout : layouts) {
+            y += layout.getAscent();
+            float x = Math.max(8.0f, (getWidth() - layout.getAdvance()) / 2.0f);
+            layout.draw(graphics, x, y);
+            y += layout.getDescent() + 4.0f;
+        }
     }
 
     private record ButtonPalette(
