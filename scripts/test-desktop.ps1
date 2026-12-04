@@ -8,8 +8,11 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $classes = Get-TourBuildDirectory
 $tools = Get-TourJavaTools
-$test = Join-Path $root 'tests/tourdelost/ui/DesktopSmokeTest.java'
-& $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes $test
+$tests = @(
+    (Join-Path $root 'tests/tourdelost/ui/DesktopSmokeTest.java')
+    (Join-Path $root 'tests/tourdelost/ui/GameplayLayoutTest.java')
+)
+& $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes @tests
 if ($LASTEXITCODE -ne 0) { throw 'Desktop smoke test compilation failed.' }
 
 $testArgs = @()

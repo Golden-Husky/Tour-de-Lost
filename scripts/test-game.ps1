@@ -11,6 +11,7 @@ $tools = Get-TourJavaTools
 $tests = @(
     (Join-Path $root 'tests/tourdelost/ui/GameFlowTest.java')
     (Join-Path $root 'tests/tourdelost/ui/LessonExpectations.java')
+    (Join-Path $root 'tests/tourdelost/ui/GameplayLayoutTest.java')
     (Join-Path $root 'tests/tourdelost/ui/AudioSettingsTest.java')
 )
 & $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes @tests
@@ -21,3 +22,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Audio settings test failed.' }
 
 & $tools.Java '-Djava.awt.headless=true' -cp $classes tourdelost.ui.GameFlowTest @Level
 if ($LASTEXITCODE -ne 0) { throw 'Game flow test failed.' }
+
+if (!$Level) {
+    & $tools.Java '-Djava.awt.headless=true' -cp $classes tourdelost.ui.GameplayLayoutTest
+    if ($LASTEXITCODE -ne 0) { throw 'Headless gameplay layout test failed.' }
+}

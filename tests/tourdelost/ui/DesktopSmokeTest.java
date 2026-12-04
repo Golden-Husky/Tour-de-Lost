@@ -1,26 +1,24 @@
 package tourdelost.ui;
 
-import java.awt.Component;
-import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.ActionEvent;
-import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Stream;
 import javax.imageio.ImageIO;
-import javax.swing.AbstractButton;
-import javax.swing.JTextArea;
-import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
-import tourdelost.game.Levels;
+
+import static tourdelost.ui.GameplayLayoutTest.checkIntro;
+import static tourdelost.ui.GameplayLayoutTest.click;
+import static tourdelost.ui.GameplayLayoutTest.layout;
+import static tourdelost.ui.GameplayLayoutTest.require;
+import static tourdelost.ui.GameplayLayoutTest.visibleCard;
+import static tourdelost.ui.GameplayLayoutTest.waitForMenu;
 
 /** Exercises the actual JFrame and Swing hit-testing without moving the system pointer. */
 public final class DesktopSmokeTest {
@@ -61,23 +59,6 @@ public final class DesktopSmokeTest {
         System.out.println("PASS Windows JFrame: title clicks, settings, and all 15 stories, maps and start buttons at two sizes");
     }
 
-    private static void waitForMenu(GameContent game) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
-        while (System.nanoTime() < deadline) {
-            var ready = new FutureTask<>(() -> {
-                layout(game);
-                var button = button(game, "ตั้งค่า");
-                return button.isVisible() && button.getX() + button.getWidth() < game.getWidth();
-            });
-            SwingUtilities.invokeLater(ready);
-            if (ready.get(2, TimeUnit.SECONDS)) {
-                return;
-            }
-            Thread.sleep(40);
-        }
-        throw new AssertionError("Title menu did not settle");
-    }
-
     private static void checkScreens(GameContent game, Path snapshots) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             click(game, "เริ่มเกม");
@@ -114,30 +95,6 @@ public final class DesktopSmokeTest {
         click(game, "กลับหน้าเริ่มเกม");
     }
 
-    private static void checkIntro(GameContent game, String id) {
-        layout(game);
-        var level = Levels.find(id).orElseThrow();
-        var story = displayedText(game, "เรื่องราว");
-        var objective = displayedText(game, "เป้าหมาย");
-        require(story.getText().equals(level.story()) && !level.story().isBlank(), "Wrong story for " + id);
-        require(objective.getText().contains(level.objective()), "Wrong objective for " + id);
-        for (JTextArea area : new JTextArea[] {story, objective}) {
-            var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
-            var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
-            require(area.isVisible() && area.getParent().isVisible() && viewport.getViewRect().contains(bounds),
-                area.getAccessibleContext().getAccessibleName() + " is clipped at " + game.getSize() + " in " + id);
-        }
-
-        var map = descendants(visibleCard(game)).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
-        require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
-    }
-
-    private static JTextArea displayedText(GameContent game, String name) {
-        return descendants(visibleCard(game)).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
-            .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
-            .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
-    }
-
     private static void snapshot(GameContent game, Path snapshots, String name) {
         if (snapshots == null) {
             return;
@@ -153,53 +110,6 @@ public final class DesktopSmokeTest {
             throw new UncheckedIOException(failure);
         } finally {
             graphics.dispose();
-        }
-    }
-
-    private static void click(GameContent game, String name) {
-        layout(game);
-        var button = button(game, name);
-        int x = button.getWidth() / 2;
-        int y = button.getHeight() / 2;
-        var point = SwingUtilities.convertPoint(button, x, y, game);
-        require(button.isVisible() && button.isEnabled() &&
-                SwingUtilities.getDeepestComponentAt(game, point.x, point.y) == button,
-            "Button did not receive the mouse at its center: " + name);
-        long time = System.currentTimeMillis();
-        button.dispatchEvent(new MouseEvent(button, MouseEvent.MOUSE_PRESSED, time,
-            MouseEvent.BUTTON1_DOWN_MASK, x, y, point.x, point.y, 1, false, MouseEvent.BUTTON1));
-        button.dispatchEvent(new MouseEvent(button, MouseEvent.MOUSE_RELEASED, time,
-            0, x, y, point.x, point.y, 1, false, MouseEvent.BUTTON1));
-    }
-
-    private static void layout(Container container) {
-        container.doLayout();
-        for (Component child : container.getComponents()) {
-            if (child.isVisible() && child instanceof Container panel) {
-                layout(panel);
-            }
-        }
-    }
-
-    private static Component visibleCard(GameContent game) {
-        return Arrays.stream(game.getComponents()).filter(Component::isVisible).findFirst().orElseThrow();
-    }
-
-    private static AbstractButton button(GameContent game, String name) {
-        return descendants(visibleCard(game)).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
-            .filter(child -> name.equals(child.getText()) || name.equals(child.getAccessibleContext().getAccessibleName()))
-            .findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
-    }
-
-    private static Stream<Component> descendants(Component root) {
-        return root instanceof Container panel
-            ? Stream.concat(Stream.of(root), Arrays.stream(panel.getComponents()).flatMap(DesktopSmokeTest::descendants))
-            : Stream.of(root);
-    }
-
-    private static void require(boolean condition, String message) {
-        if (!condition) {
-            throw new AssertionError(message);
         }
     }
 }
