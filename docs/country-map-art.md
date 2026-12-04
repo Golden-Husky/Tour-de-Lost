@@ -1,5 +1,10 @@
 # Illustrated country maps
 
+![All 15 country maps](images/all-country-maps.png)
+
+The overview above shows the current gameplay board for each level, in order
+from L01 to L15. Norway shows only the locations initially visible in its fog mission.
+
 Levels 5–15 extend the landmark-board approach used by KornFlex’s maps 1–4.
 The new artwork uses country-specific buildings, with locations taken from
 `Levels.java` and connections taken directly from `WorldLevelMaps.java`.
