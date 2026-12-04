@@ -58,7 +58,7 @@ public final class GameFlowTest {
             game.expect("L01", "ตำแหน่ง: S");
             game.expectIntro("L01");
             require(game.music.equals(List.of(MusicTrack.MENU, MusicTrack.L01)), "Quick start did not cue L01");
-            game.press("เริ่มภารกิจ");
+            game.startMission();
             game.clickMap("A");
             game.expect("ตำแหน่ง: S", "11 / 11", "กำลังเดินไป A");
             return game;
@@ -110,7 +110,7 @@ public final class GameFlowTest {
         move("A");
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
-        press("เริ่มภารกิจ");
+        startMission();
         require(visibleStory().isEmpty(), "Starting should clear the story from the gameplay HUD");
 
         GraphMapPanel map = clickMap("A");
@@ -120,7 +120,7 @@ public final class GameFlowTest {
         map.finishCharacterAnimation();
         expect("ตำแหน่ง: S", "11 / 11");
         expectIntro("L01");
-        press("เริ่มภารกิจ");
+        startMission();
 
         move("T");
         expect("ไม่มีถนนตรง", "ตำแหน่ง: S");
@@ -131,13 +131,13 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
-        press("เริ่มภารกิจ");
+        startMission();
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
-        press("เริ่มภารกิจ");
+        startMission();
         walk("A", "H");
         press("ตรวจอุณหภูมิยา");
         move("T");
@@ -164,7 +164,7 @@ public final class GameFlowTest {
         for (List<String> route : List.of(List.of("A", "B"), List.of("A", "D"), List.of("C", "D"))) {
             press("เริ่มใหม่");
             expect("3 / 3");
-            press("เริ่มภารกิจ");
+            startMission();
             walk(route.get(0), route.get(1), "T");
             expect("0 / 3");
             press("ส่งอาหาร");
@@ -183,7 +183,7 @@ public final class GameFlowTest {
         expect("14 / 19");
         press("เริ่มใหม่");
         expect("19 / 19", "ตำแหน่ง: A");
-        press("เริ่มภารกิจ");
+        startMission();
         press("ต่อสายไป B (3)");
         press("ต่อสายไป D (5)");
         walk("D");
@@ -401,7 +401,7 @@ public final class GameFlowTest {
         noButton("เปิดบทเรียน");
         press("เริ่มใหม่");
         expect("1 / 1", "ทดสอบ 0 / 8");
-        press("เริ่มภารกิจ");
+        startMission();
         walk("F");
         press("สร้างถนน F–G");
         walk("G", "F");
@@ -411,7 +411,7 @@ public final class GameFlowTest {
         press("ส่งผลทดสอบถนน");
         wins("Biconnected Components", LessonExpectations.roads("road-fg"));
         press("เริ่มใหม่");
-        press("เริ่มภารกิจ");
+        startMission();
         walk("F", "E");
         press("สร้างถนน E–H");
         walk("H", "E");
@@ -526,7 +526,7 @@ public final class GameFlowTest {
         wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"));
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
-        press("เริ่มภารกิจ");
+        startMission();
         walk("E");
         press("มอบ E ให้ B");
         walk("F");
@@ -561,7 +561,7 @@ public final class GameFlowTest {
         require(!story.isBlank(), "Missing story for " + id);
         require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
             "Wrong story for " + id);
-        require(button("เริ่มภารกิจ").isEnabled(), "Mission cannot start from " + id);
+        require(button("ข้ามแอนิเมชัน").isEnabled(), "Briefing cannot be skipped for " + id);
         noButton("เปิดบทเรียน");
     }
 
@@ -573,7 +573,7 @@ public final class GameFlowTest {
 
     private void start(String id) {
         select(id);
-        press("เริ่มภารกิจ");
+        startMission();
     }
 
     private void walk(String... nodes) {
@@ -674,6 +674,13 @@ public final class GameFlowTest {
 
     private Component current() {
         return Arrays.stream(content.getComponents()).filter(Component::isVisible).findFirst().orElseThrow();
+    }
+
+    private void startMission() {
+        press("ข้ามแอนิเมชัน");
+        press("ต่อไป");
+        press("ข้ามแอนิเมชัน");
+        press("เริ่มเกม");
     }
 
     private void press(String name) {

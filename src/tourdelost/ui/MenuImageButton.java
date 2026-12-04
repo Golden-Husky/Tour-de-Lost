@@ -8,10 +8,9 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Objects;
-import javax.swing.JButton;
 
 /** ปุ่มเมนูที่ใช้ภาพจริงและยังคงรับคีย์บอร์ดได้ */
-final class MenuImageButton extends JButton {
+final class MenuImageButton extends GameButton {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final double MAXIMUM_HOVER_SCALE = 1.045;

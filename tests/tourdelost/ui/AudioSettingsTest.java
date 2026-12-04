@@ -2,6 +2,7 @@ package tourdelost.ui;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -22,6 +23,7 @@ public final class AudioSettingsTest {
             require(store.load().equals(new SettingsViewState(70, 31)), "Invalid value should use its default");
             checkSamplesAndMix();
             SwingUtilities.invokeAndWait(() -> checkControls(store));
+            SwingUtilities.invokeAndWait(AudioSettingsTest::checkButtonHover);
         } finally {
             Files.deleteIfExists(file);
             Files.deleteIfExists(folder);
@@ -73,12 +75,42 @@ public final class AudioSettingsTest {
         for (var cue : AudioPlayback.Cue.values()) {
             require(DesktopAudio.read(cue.file()).length > 0, "Empty effect: " + cue);
         }
+        short[] hover = DesktopAudio.read(AudioPlayback.Cue.HOVER.file());
+        short[] click = DesktopAudio.read(AudioPlayback.Cue.ACTION.file());
+        require(hover.length < click.length && !Arrays.equals(hover, click),
+            "Hover must be a separate short cue");
         require(DesktopAudio.mix((short) 6000, (short) 12000, new SettingsViewState(50, 0)) == 3000,
             "Music and effect levels are not independent");
         require(DesktopAudio.mix((short) 6000, (short) 12000, new SettingsViewState(0, 50)) == 6000,
             "Music did not mute independently");
         require(DesktopAudio.mix(Short.MAX_VALUE, Short.MAX_VALUE, new SettingsViewState(100, 100)) == Short.MAX_VALUE,
             "Mixer overflow");
+    }
+
+    private static void checkButtonHover() {
+        var audio = new RecordingAudio();
+        var game = new GameContent(SettingsViewState.standard(), state -> true, audio);
+        var maps = button(game, "เลือกด่าน");
+        hover(maps);
+        require(audio.cue == AudioPlayback.Cue.HOVER, "Lobby image button did not play hover");
+        maps.doClick();
+        require(audio.cue == AudioPlayback.Cue.ACTION, "Click did not keep its original cue");
+
+        var card = button(game, "เลือกด่าน L01");
+        hover(card);
+        require(audio.cue == AudioPlayback.Cue.HOVER, "Map card did not play hover");
+        audio.cue = null;
+        var disabled = button(game, "แผนที่ก่อนหน้า");
+        require(!disabled.isEnabled(), "Previous arrow must start disabled");
+        hover(disabled);
+        require(audio.cue == null, "Disabled button played hover");
+        hover(button(game, "กลับหน้าเริ่มเกม"));
+        require(audio.cue == AudioPlayback.Cue.HOVER, "Shared Swing button did not play hover");
+    }
+
+    private static void hover(AbstractButton button) {
+        button.dispatchEvent(new MouseEvent(button, MouseEvent.MOUSE_ENTERED,
+            System.currentTimeMillis(), 0, 1, 1, 0, false, MouseEvent.NOBUTTON));
     }
 
     private static final class RecordingAudio implements AudioPlayback {

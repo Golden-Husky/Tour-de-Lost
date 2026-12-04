@@ -14,7 +14,7 @@ interface AudioPlayback {
     void playMusic(MusicTrack track);
 
     enum Cue {
-        STEP("step"), ACTION("action"), SUCCESS("success"), REJECTED("rejected");
+        STEP("step"), ACTION("action"), SUCCESS("success"), REJECTED("rejected"), HOVER("hover");
 
         private final String file;
 

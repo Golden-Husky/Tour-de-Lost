@@ -46,6 +46,10 @@ final class GameContent extends JPanel {
         showTitle();
     }
 
+    void playButtonHover() {
+        audio.play(AudioPlayback.Cue.HOVER);
+    }
+
     private void handleMenuAction(MenuAction action) {
         audio.play(AudioPlayback.Cue.ACTION);
         switch (action) {

@@ -20,6 +20,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
+import javax.swing.OverlayLayout;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
@@ -58,7 +59,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
-    private final UiButton startButton;
+    private final MissionBriefing briefing;
 
     GameplayShellPanel(
         CityTheme theme,
@@ -81,12 +82,21 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(lessonAction, "lessonAction");
         Objects.requireNonNull(backAction, "backAction");
 
-        setLayout(new BorderLayout(16, 16));
-        setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
+        setLayout(new OverlayLayout(this));
+        briefing = new MissionBriefing(
+            () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
+        add(briefing);
+
+        JPanel hud = new JPanel(new BorderLayout(16, 16));
+        hud.setOpaque(false);
+        hud.setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
+        hud.setAlignmentX(CENTER_ALIGNMENT);
+        hud.setAlignmentY(CENTER_ALIGNMENT);
+        add(hud);
 
         titleLabel = createTitleLabel();
         currentNodeLabel = createCurrentNodeLabel();
-        add(createHeader(backAction), BorderLayout.NORTH);
+        hud.add(createHeader(backAction), BorderLayout.NORTH);
 
         graphMapPanel = new GraphMapPanel(
             graph,
@@ -96,10 +106,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.useTheme(theme);
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
-
-        startButton = UiButton.primary("เริ่มภารกิจ", "เริ่มภารกิจ");
-        startButton.setVisible(false);
-        startButton.addActionListener(event -> activitySelectedAction.accept(START_ACTION_ID));
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -127,7 +133,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         content.add(createMapColumn(), BorderLayout.CENTER);
         hudSidebar = createHudSidebar();
         content.add(hudSidebar, BorderLayout.EAST);
-        add(content, BorderLayout.CENTER);
+        hud.add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
         statusLabel.setOpaque(true);
@@ -135,9 +141,14 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setForeground(Color.WHITE);
         statusLabel.setFont(UiFonts.create(Font.BOLD, 15));
         statusLabel.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
-        add(statusLabel, BorderLayout.SOUTH);
+        hud.add(statusLabel, BorderLayout.SOUTH);
 
         updateView(graph, initialState, Map.of(), MapMarks.NONE);
+    }
+
+    @Override
+    public boolean isOptimizedDrawingEnabled() {
+        return false;
     }
 
     void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks) {
@@ -156,7 +167,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         resourceSection.setVisible(!state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
-        updateActions(state.actions(), !state.story().isBlank());
+        updateActions(state);
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
         if (sidebarAtTop) {
@@ -165,6 +176,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void deactivate() {
+        briefing.dismiss();
         graphMapPanel.cancelCharacterAnimation();
     }
 
@@ -205,7 +217,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         controls.setOpaque(false);
         UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
         restartButton.addActionListener(event -> restartAction.run());
-        controls.add(startButton);
         controls.add(restartButton);
         controls.add(lessonButton);
 
@@ -297,16 +308,20 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         refreshList(missionListPanel);
     }
 
-    private void updateActions(List<GameplayViewState.ActionItem> actions, boolean hasStory) {
+    private void updateActions(GameplayViewState state) {
+        var actions = state.actions();
         var startAction = actions.stream().filter(action -> action.id().equals(START_ACTION_ID)).findFirst();
         boolean awaitingStart = startAction.isPresent();
-        if (startButton.isVisible() != awaitingStart) {
+        if (briefing.isVisible() != awaitingStart) {
             hudSidebar.getViewport().setViewPosition(new Point());
+            if (awaitingStart) {
+                briefing.open(state);
+            } else {
+                briefing.dismiss();
+                graphMapPanel.requestFocusInWindow();
+            }
         }
-        startButton.setVisible(awaitingStart);
-        startAction.ifPresent(action ->
-            startButton.setEnabled(action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
-        storySection.setVisible(awaitingStart && hasStory);
+        storySection.setVisible(awaitingStart && !state.story().isBlank());
         populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)).toList());
     }
 

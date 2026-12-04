@@ -5,18 +5,20 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.EnumMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
-/** Streams the music loop and one effect using independent software gains. */
+/** Streams music, gameplay effects, and button hover feedback with software gains. */
 final class DesktopAudio implements AudioPlayback, AutoCloseable {
     private static final AudioFormat FORMAT = new AudioFormat(22_050, 16, 1, true, false);
     private static final int CHUNK_FRAMES = 512;
     private static final int FADE_FRAMES = Math.round(FORMAT.getSampleRate() * 0.16f);
     private final AtomicReference<Cue> pending = new AtomicReference<>();
+    private final AtomicBoolean pendingHover = new AtomicBoolean();
     private volatile SettingsViewState settings;
     private volatile MusicTrack requestedMusic = MusicTrack.MENU;
     private volatile boolean closed;
@@ -43,7 +45,11 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
     @Override
     public void play(Cue cue) {
         if (settings.soundEffectVolume() > 0) {
-            pending.set(cue);
+            if (cue == Cue.HOVER) {
+                pendingHover.set(true);
+            } else {
+                pending.set(cue);
+            }
         }
     }
 
@@ -75,6 +81,8 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
                 MusicTrack selected = MusicTrack.MENU;
                 short[] effect = new short[0];
                 int effectIndex = 0;
+                short[] hover = effects.get(Cue.HOVER);
+                int hoverIndex = hover.length;
                 while (!closed) {
                     MusicTrack request = requestedMusic;
                     if (request != selected && !music.isFading()) {
@@ -86,9 +94,15 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
                         effect = effects.get(next);
                         effectIndex = 0;
                     }
+                    if (pendingHover.getAndSet(false)) {
+                        hoverIndex = 0;
+                    }
                     var volume = settings;
                     for (int offset = 0; offset < frames.length; offset += 2) {
-                        short effectSample = effectIndex < effect.length ? effect[effectIndex++] : 0;
+                        int effectSample = effectIndex < effect.length ? effect[effectIndex++] : 0;
+                        if (hoverIndex < hover.length) {
+                            effectSample += hover[hoverIndex++];
+                        }
                         short sample = mix(music.nextSample(), effectSample, volume);
                         frames[offset] = (byte) sample;
                         frames[offset + 1] = (byte) (sample >> 8);
@@ -115,7 +129,7 @@ final class DesktopAudio implements AudioPlayback, AutoCloseable {
         }
     }
 
-    static short mix(short music, short effect, SettingsViewState volume) {
+    static short mix(short music, int effect, SettingsViewState volume) {
         int mixed = (music * volume.musicVolume() + effect * volume.soundEffectVolume()) / 100;
         return (short) Math.clamp(mixed, Short.MIN_VALUE, Short.MAX_VALUE);
     }
