@@ -133,11 +133,6 @@ final class GraphMapPanel extends JPanel {
         nodeCenters.clear();
     }
 
-    void useStandardBoard() {
-        canalArt = null;
-        nodeCenters.clear();
-    }
-
     void showTravelHistory(List<MoveRecord> moves) {
         travelHistory = List.copyOf(moves);
         repaint();

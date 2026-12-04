@@ -18,11 +18,10 @@ import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import tourdelost.game.Levels;
 import tourdelost.ui.LessonExpectations.ExpectedStep;
-
-import static tourdelost.ui.GameplayLayoutTest.compactText;
 
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
@@ -111,7 +110,8 @@ public final class GameFlowTest {
         expect("ตำแหน่ง: S", "11 / 11");
         noButton("เปิดบทเรียน");
         startMission();
-        require(visibleStory().isEmpty(), "Starting should clear the story from the gameplay HUD");
+        require(components(current()).filter(MissionBriefing.class::isInstance).noneMatch(Component::isVisible),
+            "Starting should dismiss the mission briefing");
         expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
 
         GraphMapPanel map = clickMap("A");
@@ -553,17 +553,14 @@ public final class GameFlowTest {
     private void expectIntro(String id) {
         String story = Levels.find(id).orElseThrow().story();
         require(!story.isBlank(), "Missing story for " + id);
-        require(compactText(visibleStory().orElseThrow().getText()).equals(compactText(story)),
-            "Wrong story for " + id);
-        require(buttons("ข้ามแอนิเมชัน").findAny().isPresent() || button("ต่อไป").isEnabled(),
-            "Briefing has no story action for " + id);
+        var modal = components(current()).filter(MissionBriefing.class::isInstance)
+            .filter(Component::isVisible).findFirst().orElseThrow();
+        buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
+        var briefing = components(modal).filter(JTextPane.class::isInstance)
+            .map(JTextPane.class::cast).findFirst().orElseThrow();
+        require(briefing.getText().equals(story), "Wrong story for " + id);
+        require(button("ต่อไป").isEnabled(), "Briefing has no story action for " + id);
         noButton("เปิดบทเรียน");
-    }
-
-    private Optional<JTextArea> visibleStory() {
-        return components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
-            .filter(area -> "เรื่องราว".equals(area.getAccessibleContext().getAccessibleName()))
-            .filter(area -> area.isVisible() && area.getParent().isVisible()).findFirst();
     }
 
     private void start(String id) {

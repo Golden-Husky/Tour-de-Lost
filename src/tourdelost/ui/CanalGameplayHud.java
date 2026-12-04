@@ -30,7 +30,7 @@ import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
 
-/** หน้าภารกิจยาด่วนริมคลองหลังเริ่มเล่น โดยใช้ปุ่มและสถานะจากเกมจริง */
+/** หน้าภารกิจยาด่วนริมคลองที่ใช้ทั้งขณะอ่าน briefing และระหว่างเล่น */
 final class CanalGameplayHud extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
@@ -121,17 +121,14 @@ final class CanalGameplayHud extends JPanel {
         add(energyCard);
         add(mission);
         add(footer);
+        map.useCanalBoard(art);
+        add(map);
 
         back.addActionListener(event -> backAction.run());
         restart.addActionListener(event -> restartAction.run());
         inspect.addActionListener(event -> action.accept("inspect"));
         deliver.addActionListener(event -> action.accept("deliver"));
         lesson.addActionListener(event -> lessonAction.run());
-    }
-
-    void attachMap() {
-        map.useCanalBoard(art);
-        add(map);
     }
 
     void update(GameplayViewState state, Set<String> completedLocations, List<MoveRecord> travelHistory) {
