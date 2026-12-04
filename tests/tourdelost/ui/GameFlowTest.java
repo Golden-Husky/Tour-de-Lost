@@ -21,6 +21,7 @@ import tourdelost.game.Levels;
 /** Clicks the actual title, level selector, map, activity, and lesson controls. */
 public final class GameFlowTest {
     private final JPanel content = new GameContent();
+    private CityTheme expectedTheme = CityTheme.forLevel("L01");
 
     public static void main(String[] args) throws Exception {
         if (args.length == 0) {
@@ -30,6 +31,8 @@ public final class GameFlowTest {
             List<String> available = IntStream.rangeClosed(1, 15)
                 .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
                 .filter(id -> Levels.find(id).isPresent()).toList();
+            require(available.stream().map(id -> CityTheme.forLevel(id).map()).distinct().count() == available.size(),
+                "Playable levels share a map palette");
             for (String id : args.length == 0 ? available : Arrays.asList(args)) {
                 new GameFlowTest().check(id);
                 System.out.println("PASS main game flow " + id);
@@ -524,7 +527,10 @@ public final class GameFlowTest {
                 "Incorrect availability for " + candidate);
         }
         press("เลือกด่าน " + id);
+        expectedTheme = CityTheme.forLevel(id);
+        require(expectedTheme != CityTheme.MENU, "Missing theme for " + id);
         expect(id);
+        paintMap();
     }
 
     private void start(String id) {
@@ -556,6 +562,7 @@ public final class GameFlowTest {
         } finally {
             graphics.dispose();
         }
+        require(image.getRGB(12, 55) == expectedTheme.map().getRGB(), "The map did not use the level palette");
         return map;
     }
 
