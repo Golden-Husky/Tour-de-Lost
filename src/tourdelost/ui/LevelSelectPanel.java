@@ -5,23 +5,23 @@ import java.awt.Color;
 import java.awt.GridLayout;
 import java.io.Serial;
 import java.util.Objects;
-import java.util.function.IntConsumer;
+import java.util.function.Consumer;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import tourdelost.game.Levels;
 
-/** หน้าเลือกด่านแบบข้อมูลจำลองที่ไม่ผูกกับรายละเอียดด่านจริง */
+/** หน้าเลือกด่าน */
 final class LevelSelectPanel extends ScreenBackgroundPanel {
     @Serial
     private static final long serialVersionUID = 1L;
-    private static final int PLACEHOLDER_LEVEL_COUNT = 15;
+    private static final int LEVEL_COUNT = 15;
 
-    LevelSelectPanel(IntConsumer levelSelectedAction, Runnable backAction) {
+    LevelSelectPanel(Consumer<String> levelSelectedAction, Runnable backAction) {
         Objects.requireNonNull(levelSelectedAction, "levelSelectedAction");
         Objects.requireNonNull(backAction, "backAction");
         setLayout(new BorderLayout(24, 24));
@@ -29,7 +29,6 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
 
         add(createHeader(backAction), BorderLayout.NORTH);
         add(createLevelGrid(levelSelectedAction), BorderLayout.CENTER);
-        add(createFooter(), BorderLayout.SOUTH);
     }
 
     private static JPanel createHeader(Runnable backAction) {
@@ -46,16 +45,7 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         title.setForeground(new Color(11, 40, 67));
         title.setFont(UiFonts.create(java.awt.Font.BOLD, 42));
         title.setAlignmentX(CENTER_ALIGNMENT);
-        JLabel subtitle = new JLabel(
-            "โครงหน้าจอพร้อมรับข้อมูลด่านฉบับใหม่",
-            SwingConstants.CENTER
-        );
-        subtitle.setForeground(new Color(64, 60, 77));
-        subtitle.setFont(UiFonts.create(java.awt.Font.BOLD, 17));
-        subtitle.setAlignmentX(CENTER_ALIGNMENT);
         titles.add(title);
-        titles.add(Box.createVerticalStrut(6));
-        titles.add(subtitle);
 
         JPanel spacer = new JPanel();
         spacer.setOpaque(false);
@@ -67,19 +57,19 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         return header;
     }
 
-    private static JScrollPane createLevelGrid(IntConsumer levelSelectedAction) {
+    private static JScrollPane createLevelGrid(Consumer<String> levelSelectedAction) {
         JPanel grid = new JPanel(new GridLayout(0, 5, 18, 18));
         grid.setOpaque(false);
         grid.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        for (int levelNumber = 1; levelNumber <= PLACEHOLDER_LEVEL_COUNT; levelNumber++) {
-            int selectedLevel = levelNumber;
-            String displayText = String.format(
-                "<html><center>ด่าน %02d<br><span style='font-size:12px'>รอข้อมูลด่าน</span></center></html>",
-                levelNumber
-            );
-            String accessibleName = String.format("เลือกด่าน %02d", levelNumber);
-            UiButton levelButton = UiButton.secondary(displayText, accessibleName);
-            levelButton.addActionListener(event -> levelSelectedAction.accept(selectedLevel));
+        for (int levelNumber = 1; levelNumber <= LEVEL_COUNT; levelNumber++) {
+            String id = String.format(java.util.Locale.ROOT, "L%02d", levelNumber);
+            var level = Levels.find(id);
+            String country = level.map(tourdelost.game.Level::country).orElse("รอสเปก");
+            String text = "<html><center>" + id + "<br><span style='font-size:12px'>"
+                + country + "</span></center></html>";
+            UiButton levelButton = UiButton.secondary(text, "เลือกด่าน " + id);
+            levelButton.setEnabled(level.isPresent());
+            levelButton.addActionListener(event -> levelSelectedAction.accept(id));
             grid.add(levelButton);
         }
 
@@ -95,13 +85,4 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         return scrollPane;
     }
 
-    private static JLabel createFooter() {
-        JLabel footer = new JLabel(
-            "ยังไม่กำหนดประเทศ ภารกิจ สถานะล็อก หรือกติกาของด่าน",
-            SwingConstants.CENTER
-        );
-        footer.setForeground(Color.WHITE);
-        footer.setFont(UiFonts.create(java.awt.Font.BOLD, 16));
-        return footer;
-    }
 }

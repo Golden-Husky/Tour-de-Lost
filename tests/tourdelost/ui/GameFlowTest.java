@@ -1,0 +1,642 @@
+package tourdelost.ui;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import tourdelost.game.Levels;
+
+/** Clicks the actual title, level selector, map, activity, and lesson controls. */
+public final class GameFlowTest {
+    private final JPanel content = new GameContent();
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 0) {
+            checkRealAnimation();
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            List<String> available = IntStream.rangeClosed(1, 15)
+                .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
+                .filter(id -> Levels.find(id).isPresent()).toList();
+            for (String id : args.length == 0 ? available : Arrays.asList(args)) {
+                new GameFlowTest().check(id);
+                System.out.println("PASS main game flow " + id);
+            }
+        });
+    }
+
+    private static void checkRealAnimation() throws Exception {
+        var started = new FutureTask<>(() -> {
+            var game = new GameFlowTest();
+            game.press("เริ่มเกม");
+            game.expect("L01", "ตำแหน่ง: S");
+            game.press("เริ่มภารกิจ");
+            game.clickMap("A");
+            game.expect("ตำแหน่ง: S", "11 / 11", "กำลังเดินไป A");
+            return game;
+        });
+        SwingUtilities.invokeLater(started);
+        GameFlowTest game = started.get(5, TimeUnit.SECONDS);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            var arrived = new FutureTask<>(() -> {
+                if (!game.hasText("ตำแหน่ง: A")) {
+                    return false;
+                }
+                game.expect("8 / 11");
+                return true;
+            });
+            SwingUtilities.invokeLater(arrived);
+            if (arrived.get(1, TimeUnit.SECONDS)) {
+                System.out.println("PASS title quick start and real Swing movement timer");
+                return;
+            }
+            Thread.sleep(30);
+        }
+        throw new AssertionError("Swing animation timer did not complete the approved move");
+    }
+
+    private void check(String id) {
+        switch (id) {
+            case "L01" -> checkL01();
+            case "L02" -> checkL02();
+            case "L04" -> checkL04();
+            case "L06" -> checkL06();
+            case "L07" -> checkL07();
+            case "L08" -> checkL08();
+            case "L09" -> checkL09();
+            case "L10" -> checkL10();
+            case "L11" -> checkL11();
+            case "L12" -> checkL12();
+            case "L13" -> checkL13();
+            case "L14" -> checkL14();
+            case "L03" -> checkL03();
+            case "L05" -> checkL05();
+            case "L15" -> checkL15();
+            default -> throw new AssertionError("Missing game flow test for " + id);
+        }
+    }
+
+    private void checkL01() {
+        select("L01");
+        move("A");
+        expect("ตำแหน่ง: S", "11 / 11");
+        noButton("เปิดบทเรียน");
+        press("เริ่มภารกิจ");
+
+        GraphMapPanel map = clickMap("A");
+        clickMap("B");
+        expect("ตำแหน่ง: S", "กำลังเดินไป A");
+        press("เริ่มใหม่");
+        map.finishCharacterAnimation();
+        expect("ตำแหน่ง: S", "11 / 11");
+        press("เริ่มภารกิจ");
+
+        move("T");
+        expect("ไม่มีถนนตรง", "ตำแหน่ง: S");
+        walk("B", "C", "T");
+        expect("3 / 11");
+        press("ส่งยา");
+        expect("ต้องตรวจอุณหภูมิ");
+        noButton("เปิดบทเรียน");
+
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("A", "S", "B", "C");
+        expect("ไม่สำเร็จ", "1 / 11");
+        noButton("เปิดบทเรียน");
+
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("A", "H");
+        press("ตรวจอุณหภูมิยา");
+        move("T");
+        expect("1 / 11");
+        press("ส่งยา");
+        wins("Dijkstra");
+        press("เริ่มใหม่");
+        expect("ตำแหน่ง: S", "11 / 11");
+        noButton("เปิดบทเรียน");
+        press("ย้อนกลับ");
+        require(button("เลือกด่าน L01").isEnabled(), "Back must return to the level selector");
+    }
+
+    private void checkL02() {
+        start("L02");
+        walk("A", "S", "C");
+        expect("0 / 3", "ไม่สำเร็จ");
+        noButton("เปิดบทเรียน");
+        for (List<String> route : List.of(List.of("A", "B"), List.of("A", "D"), List.of("C", "D"))) {
+            press("เริ่มใหม่");
+            expect("3 / 3");
+            press("เริ่มภารกิจ");
+            walk(route.get(0), route.get(1), "T");
+            expect("0 / 3");
+            press("ส่งอาหาร");
+            wins("BFS");
+        }
+    }
+
+    private void checkL04() {
+        start("L04");
+        walk("B");
+        noButton("ต่อสายไป E (4)");
+        walk("A");
+        press("ต่อสายไป D (5)");
+        walk("B", "C", "F");
+        noButton("ต่อสายไป G (1)");
+        expect("14 / 19");
+        press("เริ่มใหม่");
+        expect("19 / 19", "ตำแหน่ง: A");
+        press("เริ่มภารกิจ");
+        press("ต่อสายไป B (3)");
+        press("ต่อสายไป D (5)");
+        walk("D");
+        press("ต่อสายไป E (2)");
+        walk("E");
+        press("ต่อสายไป F (5)");
+        walk("F");
+        press("ต่อสายไป G (1)");
+        press("ต่อสายไป C (3)");
+        expect("0 / 19", "7 / 7");
+        wins("Prim");
+    }
+
+    private void checkL06() {
+        start("L06");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำถึงปลายทาง 0 / 8");
+        adjust("S→A เพิ่มน้ำ", 4);
+        noButton("S→A เพิ่มน้ำ");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำเข้าออกไม่สมดุลที่ A");
+        noButton("เปิดบทเรียน");
+        walk("A", "S");
+        expect("ต้นทุน 0");
+        adjust("S→B เพิ่มน้ำ", 4);
+        walk("A");
+        adjust("A→C เพิ่มน้ำ", 4);
+        walk("C");
+        adjust("C→T เพิ่มน้ำ", 5);
+        press("D→C เพิ่มน้ำ");
+        walk("D");
+        adjust("B→D เพิ่มน้ำ", 4);
+        adjust("D→E เพิ่มน้ำ", 3);
+        walk("E");
+        adjust("E→T เพิ่มน้ำ", 3);
+        press("ทดสอบแผนน้ำ");
+        wins("Maximum Flow");
+        press("เริ่มใหม่");
+        expect("น้ำถึง T 0 / 8");
+    }
+
+    private void adjust(String name, int times) {
+        for (int n = 0; n < times; n++) {
+            press(name);
+        }
+    }
+
+    private void checkL07() {
+        start("L07");
+        press("ปิด S→A");
+        expect("เกินงบ", "4 / 4");
+        walk("A");
+        press("ปิด A→C");
+        press("เปิด A→C");
+        expect("4 / 4");
+        press("ปิด A→C");
+        press("ทดสอบวาล์ว");
+        expect("น้ำยังไหลถึง T");
+        noButton("เปิดบทเรียน");
+        walk("C");
+        press("ปิด D→C");
+        walk("T");
+        press("ปิด E→T");
+        expect("0 / 4");
+        press("ทดสอบวาล์ว");
+        wins("Minimum Cut");
+        press("เริ่มใหม่");
+        expect("4 / 4", "A→C · เปิด");
+    }
+
+    private void checkL08() {
+        start("L08");
+        expect("น้ำถึง T 5 / 7");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำถึงปลายทาง 5 / 7");
+        adjust("S→B เพิ่มน้ำ", 2);
+        walk("B");
+        adjust("B→D เพิ่มน้ำ", 2);
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำเข้าออกไม่สมดุลที่ D");
+        walk("D");
+        adjust("C→D ลดน้ำ", 2);
+        walk("C");
+        adjust("C→T เพิ่มน้ำ", 2);
+        press("ทดสอบแผนน้ำ");
+        expect("7 หน่วยต่อรอบ");
+        wins("Maximum Flow");
+        press("เริ่มใหม่");
+        expect("น้ำถึง T 5 / 7", "C→D · 2 / 2");
+    }
+
+    private void checkL09() {
+        start("L09");
+        walk("B", "E");
+        press("ทำงานที่ E");
+        expect("รองานที่ B, D", "0 / 7");
+        walk("B", "A");
+        press("ทำงานที่ A");
+        walk("D");
+        press("ทำงานที่ D");
+        walk("E");
+        press("ทำงานที่ E");
+        expect("รองานที่ B");
+        walk("B");
+        press("ทำงานที่ B");
+        walk("E");
+        press("ทำงานที่ E");
+        walk("F");
+        press("ทำงานที่ F");
+        expect("รองานที่ C");
+        walk("C");
+        press("ทำงานที่ C");
+        walk("F");
+        press("ทำงานที่ F");
+        walk("G");
+        press("เปิดประตูท่าเรือ");
+        wins("Topological Sort");
+        press("เริ่มใหม่");
+        expect("0 / 7", "ตำแหน่ง: A");
+    }
+
+    private void checkL10() {
+        start("L10");
+        press("เริ่มบันทึกวงที่ G");
+        move("F");
+        expect("ต้องเดินตามลูกศร", "ตำแหน่ง: G");
+        press("ส่งหลักฐานวง");
+        expect("ต้องปิดวง");
+        noButton("เปิดบทเรียน");
+        press("ล้างการบันทึก");
+        walk("F", "C", "B");
+        press("เริ่มบันทึกวงที่ B");
+        walk("E", "F", "C", "B");
+        press("ส่งหลักฐานวง");
+        wins("Acyclic Checker");
+        press("เริ่มใหม่");
+        expect("ตำแหน่ง: G", "เลือกจุดเริ่มบันทึกได้เอง");
+    }
+
+    private void checkL11() {
+        start("L11");
+        press("ปลด A→B");
+        walk("B");
+        press("ปลด B→F");
+        expect("ปลดได้ครั้งละหนึ่งเส้น");
+        press("ส่งแผนซ่อม");
+        expect("ยังมีวงรอ");
+        noButton("เปิดบทเรียน");
+        press("กู้คืน A→B");
+        walk("F");
+        press("ปลด F→G");
+        press("ส่งแผนซ่อม");
+        expect("ยังมีวงรอ");
+        press("กู้คืน F→G");
+        press("ปลด B→F");
+        walk("B");
+        press("ส่งแผนซ่อม");
+        wins("Acyclic Checker");
+        press("เริ่มใหม่");
+        expect("1 / 1", "ยังไม่ปลดเงื่อนไข");
+    }
+
+    private void checkL12() {
+        start("L12");
+        press("ตั้งจุดตรวจที่ C");
+        press("ส่งแผนจุดตรวจ");
+        expect("ยังมีถนน", "4 / 9");
+        noButton("เปิดบทเรียน");
+        walk("A");
+        press("ตั้งจุดตรวจที่ A");
+        press("ถอนจุดตรวจที่ A");
+        expect("5 / 6");
+        press("ตั้งจุดตรวจที่ A");
+        walk("C", "D");
+        press("ตั้งจุดตรวจที่ D");
+        walk("E");
+        press("ตั้งจุดตรวจที่ E");
+        expect("ดูแลถนน 9 / 9");
+        press("ส่งแผนจุดตรวจ");
+        expect("ใช้ 4 จุด");
+        wins("Approximated Vertex Cover");
+        press("เริ่มใหม่");
+        expect("6 / 6", "ดูแลถนน 0 / 9");
+    }
+
+    private void checkL13() {
+        start("L13");
+        walk("F");
+        move("G");
+        expect("ไม่มีถนนตรง");
+        press("ทดสอบปิด B");
+        expect("ถนนที่เหลือแยก");
+        walk("E", "A");
+        press("สร้างถนน A–C");
+        expect("ทดสอบ 0 / 8", "0 / 1");
+        walk("C");
+        press("ส่งผลทดสอบถนน");
+        expect("ทดสอบการปิดทุกจุด");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        expect("ไม่สำเร็จ");
+        noButton("เปิดบทเรียน");
+        press("เริ่มใหม่");
+        expect("1 / 1", "ทดสอบ 0 / 8");
+        press("เริ่มภารกิจ");
+        walk("F");
+        press("สร้างถนน F–G");
+        walk("G", "F");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        wins("Biconnected Components");
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("F", "E");
+        press("สร้างถนน E–H");
+        walk("H", "E");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        wins("Biconnected Components");
+    }
+
+    private void checkL14() {
+        start("L14");
+        walk("D");
+        press("ประมวลผล D");
+        expect("เกินช่องที่เหลือ", "2 / 2", "ประมวลผล 0 / 8");
+        noButton("เปิดบทเรียน");
+        walk("G");
+        press("ประมวลผล G");
+        walk("D", "E", "F", "H");
+        press("ประมวลผล H");
+        walk("F", "E", "D", "A");
+        press("ประมวลผล A");
+        walk("B", "C");
+        press("ประมวลผล C");
+        expect("คู่ใหม่สะสม B–D, B–F", "0 / 2");
+        walk("B", "A", "D");
+        press("ประมวลผล D");
+        walk("E", "F");
+        press("ประมวลผล F");
+        walk("C", "B");
+        press("ประมวลผล B");
+        walk("E");
+        press("ประมวลผล E");
+        wins("Cholesky (symbolic)");
+        press("เริ่มใหม่");
+        expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
+    }
+
+    private void checkL03() {
+        start("L03");
+        GraphMapPanel fog = paintMap();
+        var startPosition = fog.nodeCenter("S");
+        try {
+            fog.nodeCenter("F");
+            throw new AssertionError("F was visible before exploring");
+        } catch (IllegalStateException expected) {
+            // The map has no clickable point for a hidden location.
+        }
+        walk("A");
+        require(paintMap().nodeCenter("S").equals(startPosition), "Exploration shifted the visible map");
+        move("S");
+        expect("ยังมีเพื่อนบ้านที่ต้องตรวจ");
+        walk("C", "D", "B");
+        move("A");
+        expect("ต้องม้วนสายกลับตามจุดที่เดินมา", "ตำแหน่ง: B");
+        walk("D", "C", "A", "E", "F");
+        expect("ตรวจแล้ว 7 / 7");
+        noButton("เปิดบทเรียน");
+        walk("E", "A", "S");
+        wins("DFS");
+        press("เริ่มใหม่");
+        expect("ตรวจแล้ว 1 / 7", "ตำแหน่ง: S");
+    }
+
+    private void checkL05() {
+        start("L05");
+        press("ต่อสาย A–B (2)");
+        walk("B");
+        press("ต่อสาย B–C (7)");
+        expect("สองสายแรกต้องอยู่ภายในคนละเขต");
+        press("ต่อสาย B–F (4)");
+        expect("สองสายแรกต้องอยู่ภายในคนละเขต");
+        walk("C", "D");
+        press("ต่อสาย D–H (1)");
+        press("ต่อสาย C–D (2)");
+        walk("H");
+        press("ต่อสาย G–H (3)");
+        walk("G", "C");
+        press("ต่อสาย C–G (4)");
+        expect("ปลายสายอยู่ในกลุ่มเดียวกัน");
+        walk("B");
+        press("ต่อสาย B–F (4)");
+        walk("F");
+        press("ต่อสาย E–F (3)");
+        walk("B");
+        press("ต่อสาย B–C (7)");
+        expect("0 / 22");
+        wins("Kruskal");
+        press("เริ่มใหม่");
+        expect("22 / 22", "เริ่มงานแล้ว 0 / 2");
+    }
+
+    private void checkL15() {
+        start("L15");
+        noButton("มอบ A ให้ B");
+        press("ส่งแผนมอบหมาย");
+        expect("ต้องมอบหมายสถานี");
+        walk("E");
+        press("มอบ E ให้ A");
+        walk("F");
+        press("มอบ F ให้ C");
+        walk("G");
+        press("มอบ G ให้ D");
+        walk("H");
+        press("มอบ H ให้ C");
+        press("ส่งแผนมอบหมาย");
+        expect("ช่อง A–E ไม่มีช่องรองรับระหว่าง A กับ A");
+        noButton("เปิดบทเรียน");
+        walk("G", "F", "E");
+        press("มอบ E ให้ B");
+        press("ส่งแผนมอบหมาย");
+        wins("Endomorphism Animator");
+        press("เริ่มใหม่");
+        expect("E → รอมอบหมาย", "ตำแหน่ง: A");
+        press("เริ่มภารกิจ");
+        walk("E");
+        press("มอบ E ให้ B");
+        walk("F");
+        press("มอบ F ให้ A");
+        walk("G");
+        press("มอบ G ให้ B");
+        walk("H");
+        press("มอบ H ให้ C");
+        press("ส่งแผนมอบหมาย");
+        wins("Endomorphism Animator");
+    }
+
+    private void select(String id) {
+        press("เลือกด่าน");
+        for (int i = 1; i <= 15; i++) {
+            String candidate = String.format(Locale.ROOT, "L%02d", i);
+            require(button("เลือกด่าน " + candidate).isEnabled() == Levels.find(candidate).isPresent(),
+                "Incorrect availability for " + candidate);
+        }
+        press("เลือกด่าน " + id);
+        expect(id);
+    }
+
+    private void start(String id) {
+        select(id);
+        press("เริ่มภารกิจ");
+    }
+
+    private void walk(String... nodes) {
+        for (String node : nodes) {
+            move(node);
+            expect("ตำแหน่ง: " + node);
+        }
+    }
+
+    private void move(String node) {
+        clickMap(node).finishCharacterAnimation();
+    }
+
+    private GraphMapPanel paintMap() {
+        content.setSize(944, 501);
+        layout(content);
+        GraphMapPanel map = components(current()).filter(GraphMapPanel.class::isInstance)
+            .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
+        require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
+        var image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
+        try {
+            map.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        return map;
+    }
+
+    private static void layout(Container container) {
+        container.doLayout();
+        for (Component component : container.getComponents()) {
+            if (component.isVisible() && component instanceof Container child) {
+                layout(child);
+            }
+        }
+    }
+
+    private GraphMapPanel clickMap(String node) {
+        GraphMapPanel map = paintMap();
+        var point = map.nodeCenter(node);
+        require(map.contains(point), "Map node outside viewport: " + node);
+        map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+            0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+        return map;
+    }
+
+    private void wins(String algorithm) {
+        expect("สำเร็จ");
+        press("เปิดบทเรียน");
+        expect(algorithm, "ขั้น 1 / ");
+        paintMap();
+        press("ขั้นถัดไป");
+        expect("ขั้น 2 / ");
+        paintMap();
+        while (button("ขั้นถัดไป").isEnabled()) {
+            press("ขั้นถัดไป");
+            paintMap();
+        }
+        press("เริ่มสาธิตใหม่");
+        expect("ขั้น 1 / ");
+        press("ย้อนกลับ");
+        require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
+    }
+
+    private Component current() {
+        return Arrays.stream(content.getComponents()).filter(Component::isVisible).findFirst().orElseThrow();
+    }
+
+    private void press(String name) {
+        AbstractButton button = button(name);
+        require(button.isEnabled(), "Disabled button: " + name);
+        button.doClick(0);
+    }
+
+    private AbstractButton button(String name) {
+        return buttons(name).findFirst().orElseThrow(() -> new AssertionError("Missing button: " + name));
+    }
+
+    private void noButton(String name) {
+        require(buttons(name).findAny().isEmpty(), "Unexpected button: " + name);
+    }
+
+    private Stream<AbstractButton> buttons(String name) {
+        return components(current()).filter(AbstractButton.class::isInstance).map(AbstractButton.class::cast)
+            .filter(button -> (button.isVisible() || button instanceof MenuImageButton)
+                && (name.equals(button.getText()) || name.equals(button.getAccessibleContext().getAccessibleName())));
+    }
+
+    private boolean hasText(String part) {
+        return screenText().stream().anyMatch(value -> value != null && value.contains(part));
+    }
+
+    private List<String> screenText() {
+        return components(current()).map(component -> switch (component) {
+            case JLabel label -> label.getText();
+            case JTextArea area -> area.getText();
+            default -> "";
+        }).toList();
+    }
+
+    private void expect(String... expected) {
+        var text = screenText();
+        for (String part : expected) {
+            require(text.stream().anyMatch(value -> value != null && value.contains(part)),
+                "Expected " + part + " in " + text);
+        }
+    }
+
+    private static Stream<Component> components(Component root) {
+        return root instanceof Container container
+            ? Stream.concat(Stream.of(root), Arrays.stream(container.getComponents()).flatMap(GameFlowTest::components))
+            : Stream.of(root);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}

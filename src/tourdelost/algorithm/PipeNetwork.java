@@ -1,0 +1,113 @@
+package tourdelost.algorithm;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import tourdelost.lesson.Lesson;
+import tourdelost.lesson.Lesson.Step;
+import tourdelost.world.Edge;
+import tourdelost.world.Graph;
+
+public final class PipeNetwork {
+    private PipeNetwork() {
+    }
+
+    public static Lesson maximumFlow(Graph graph, String source, String sink, Map<String, Integer> initial) {
+        var flow = augment(graph, source, sink, initial);
+        var steps = new ArrayList<>(flow.steps());
+        steps.add(new Step("ได้ปริมาณสูงสุด", "ไม่มีเส้นทางเพิ่มน้ำจากต้นทางไปปลายทางในกราฟส่วนเหลือ",
+            "ปริมาณสูงสุด = " + flow.total() + " หน่วยต่อรอบ", Set.of(source, sink), Set.of()));
+        return new Lesson(graph, "Maximum Flow", "หาเส้นทางเพิ่มน้ำทีละรอบด้วย BFS บนกราฟส่วนเหลือ", steps);
+    }
+
+    public static Lesson minimumCut(Graph graph, String source, String sink) {
+        var flow = augment(graph, source, sink, Map.of());
+        var steps = new ArrayList<>(flow.steps());
+        var cut = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE)
+            .filter(edge -> flow.reachable().contains(edge.fromNodeId()) && !flow.reachable().contains(edge.toNodeId()))
+            .toList();
+        steps.add(new Step("แยกฝั่งที่น้ำยังเดินทางถึง", "เมื่อเพิ่มน้ำไม่ได้แล้ว ไล่จากต้นทางตามกราฟส่วนเหลือ",
+            String.join(", ", flow.reachable().stream().sorted().toList()), flow.reachable(), Set.of()));
+        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ผลรวมความจุของท่อข้ามฝั่งเท่ากับปริมาณน้ำสูงสุด",
+            String.join(" + ", cut.stream().map(edge -> Integer.toString(edge.capacity().orElseThrow())).toList())
+                + " = " + flow.total(), flow.reachable(), Set.copyOf(cut.stream().map(Edge::id).toList())));
+        return new Lesson(graph, "Minimum Cut", "หาเครือข่ายท่อที่ตัดต้นทางออกจากปลายทางด้วยความจุรวมน้อยที่สุด", steps);
+    }
+
+    private static FlowRun augment(Graph graph, String source, String sink, Map<String, Integer> initial) {
+        List<Edge> pipes = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
+        Map<String, Integer> flow = new LinkedHashMap<>();
+        pipes.forEach(pipe -> flow.put(pipe.id(), initial.getOrDefault(pipe.id(), 0)));
+        List<Step> steps = new ArrayList<>();
+        int total = pipes.stream().filter(pipe -> pipe.toNodeId().equals(sink))
+            .mapToInt(pipe -> flow.get(pipe.id())).sum();
+        steps.add(new Step(initial.isEmpty() ? "เริ่มจากท่อว่าง" : "เริ่มจากแผนเดิม",
+            "หาเส้นทางจากต้นทางไปปลายทางที่ยังปรับยอดน้ำได้",
+            "น้ำถึง " + sink + " = " + total, Set.of(source, sink), initial.keySet()));
+        while (true) {
+            Map<String, Residual> reached = search(pipes, flow, source);
+            if (!reached.containsKey(sink)) {
+                return new FlowRun(steps, total, Set.copyOf(reached.keySet()));
+            }
+            var path = new ArrayList<Residual>();
+            int change = Integer.MAX_VALUE;
+            for (String node = sink; !node.equals(source); ) {
+                Residual via = reached.get(node);
+                path.add(via);
+                change = Math.min(change, via.remaining());
+                node = via.from();
+            }
+            var nodes = new LinkedHashSet<String>();
+            var edges = new LinkedHashSet<String>();
+            var edits = new ArrayList<String>();
+            nodes.add(source);
+            for (Residual via : path.reversed()) {
+                flow.merge(via.pipe().id(), via.forward() ? change : -change, Integer::sum);
+                nodes.add(via.to());
+                edges.add(via.pipe().id());
+                edits.add(via.pipe().fromNodeId() + "→" + via.pipe().toNodeId()
+                    + (via.forward() ? " +" : " −") + change);
+            }
+            total += change;
+            steps.add(new Step("เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes),
+                "ปรับได้เท่ากับช่องว่างที่น้อยที่สุดของเส้นทาง การย้อนบนกราฟส่วนเหลือคือลดยอดเดิม",
+                String.join(", ", edits) + " · รวม " + total, nodes, edges));
+        }
+    }
+
+    private record FlowRun(List<Step> steps, int total, Set<String> reachable) { }
+
+    private static Map<String, Residual> search(List<Edge> pipes, Map<String, Integer> flow, String source) {
+        Map<String, Residual> reached = new LinkedHashMap<>();
+        var queue = new ArrayDeque<String>();
+        reached.put(source, null);
+        queue.add(source);
+        while (!queue.isEmpty()) {
+            String from = queue.remove();
+            for (Edge pipe : pipes) {
+                int amount = flow.get(pipe.id());
+                if (pipe.fromNodeId().equals(from)) {
+                    explore(reached, queue, new Residual(from, pipe.toNodeId(), pipe,
+                        pipe.capacity().orElseThrow() - amount, true));
+                }
+                if (pipe.toNodeId().equals(from)) {
+                    explore(reached, queue, new Residual(from, pipe.fromNodeId(), pipe, amount, false));
+                }
+            }
+        }
+        return reached;
+    }
+
+    private static void explore(Map<String, Residual> reached, ArrayDeque<String> queue, Residual via) {
+        if (via.remaining() > 0 && !reached.containsKey(via.to())) {
+            reached.put(via.to(), via);
+            queue.add(via.to());
+        }
+    }
+
+    private record Residual(String from, String to, Edge pipe, int remaining, boolean forward) { }
+}

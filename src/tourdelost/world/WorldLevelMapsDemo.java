@@ -13,7 +13,7 @@ public final class WorldLevelMapsDemo {
 
     public static void main(String[] args) {
         List<String> expectedLevelIds = List.of(
-            "L01", "L02", "L04", "L06", "L07", "L08", "L09", "L10", "L11", "L12", "L13", "L14"
+            "L01", "L02", "L03", "L04", "L05", "L06", "L07", "L08", "L09", "L10", "L11", "L12", "L13", "L14", "L15"
         );
         require(WorldLevelMaps.all().stream().map(WorldLevelMaps.LevelMap::levelId).toList()
             .equals(expectedLevelIds), "Unexpected level IDs");

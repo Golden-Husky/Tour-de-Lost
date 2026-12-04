@@ -10,6 +10,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -18,10 +19,13 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.QuadCurve2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -31,6 +35,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
 import tourdelost.world.Node;
@@ -47,7 +52,9 @@ final class GraphMapPanel extends JPanel {
     private static final int CHARACTER_WIDTH = 118;
     private static final int CHARACTER_HEIGHT = 132;
 
-    private final transient Graph graph;
+    private transient Graph graph;
+    private final transient Collection<Node> layoutNodes;
+    private transient Map<String, String> places = Map.of();
     private final transient Consumer<String> nodeSelectedAction;
     private final DisplayMode displayMode;
     private final Font edgeFont;
@@ -60,8 +67,9 @@ final class GraphMapPanel extends JPanel {
     private String characterNodeId;
     private String hoveredNodeId;
     private String selectedNodeId;
-    private transient Set<String> lessonNodeIds = Set.of();
-    private transient Set<String> lessonEdgeIds = Set.of();
+    private transient Set<String> markedNodeIds = Set.of();
+    private transient Set<String> markedEdgeIds = Set.of();
+    private transient List<Edge> candidateRoads = List.of();
     private transient CharacterMotion characterMotion;
     private transient Runnable characterCompletion;
 
@@ -80,6 +88,7 @@ final class GraphMapPanel extends JPanel {
         DisplayMode displayMode
     ) {
         this.graph = Objects.requireNonNull(graph, "graph");
+        layoutNodes = graph.nodes();
         this.nodeSelectedAction = Objects.requireNonNull(
             nodeSelectedAction,
             "nodeSelectedAction"
@@ -134,8 +143,15 @@ final class GraphMapPanel extends JPanel {
                 throw new IllegalArgumentException("Unknown edge: " + edgeId);
             }
         }
-        lessonNodeIds = copiedNodeIds;
-        lessonEdgeIds = copiedEdgeIds;
+        markedNodeIds = copiedNodeIds;
+        markedEdgeIds = copiedEdgeIds;
+        repaint();
+    }
+
+    void updateMissionMarks(MapMarks marks) {
+        markedNodeIds = marks.nodes();
+        markedEdgeIds = marks.edges();
+        candidateRoads = marks.candidates();
         repaint();
     }
 
@@ -147,6 +163,15 @@ final class GraphMapPanel extends JPanel {
         selectedNodeId = null;
         setHoveredNode(null);
         repaint();
+    }
+
+    void updateMap(Graph updatedGraph, String nodeId, Map<String, String> updatedPlaces) {
+        if (graph != updatedGraph) {
+            graph = Objects.requireNonNull(updatedGraph, "updatedGraph");
+            nodeCenters.clear();
+        }
+        places = updatedPlaces;
+        resetView(nodeId);
     }
 
     void animateCharacter(String fromNodeId, String toNodeId, Runnable completion) {
@@ -199,8 +224,15 @@ final class GraphMapPanel extends JPanel {
             return;
         }
 
+        finishCharacterAnimation();
+    }
+
+    void finishCharacterAnimation() {
+        if (characterMotion == null) {
+            return;
+        }
         characterTimer.stop();
-        characterNodeId = motion.toNodeId();
+        characterNodeId = characterMotion.toNodeId();
         characterMotion = null;
         Runnable completion = characterCompletion;
         characterCompletion = null;
@@ -244,6 +276,7 @@ final class GraphMapPanel extends JPanel {
             return;
         }
         hoveredNodeId = nodeId;
+        setToolTipText(nodeId == null ? null : places.get(nodeId));
         setCursor(nodeId == null
             ? Cursor.getDefaultCursor()
             : Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -260,8 +293,8 @@ final class GraphMapPanel extends JPanel {
     private Optional<String> findNodeAt(Point point) {
         return nodeCenters.entrySet().stream()
             .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
-            .map(Map.Entry::getKey)
-            .findFirst();
+            .min(Comparator.comparingDouble(entry -> entry.getValue().distanceSq(point)))
+            .map(Map.Entry::getKey);
     }
 
     @Override
@@ -274,7 +307,7 @@ final class GraphMapPanel extends JPanel {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             paintMapBackground(copy);
             MapProjection projection = MapProjection.create(
-                graph.nodes(),
+                layoutNodes,
                 getWidth(),
                 getHeight(),
                 MAP_HORIZONTAL_PADDING,
@@ -282,6 +315,7 @@ final class GraphMapPanel extends JPanel {
                 mapBottomPadding(getHeight())
             );
             updateNodeCenters(projection);
+            paintCandidateRoads(copy);
             paintEdges(copy);
             paintNodes(copy);
             if (displayMode == DisplayMode.GAMEPLAY) {
@@ -318,7 +352,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private static int mapTopPadding(int height) {
-        return Math.min(165, Math.max(145, height / 3));
+        return Math.min(150, Math.max(64, height / 4));
     }
 
     private static int mapBottomPadding(int height) {
@@ -332,60 +366,77 @@ final class GraphMapPanel extends JPanel {
         }
     }
 
+    private void paintCandidateRoads(Graphics2D graphics) {
+        graphics.setColor(new Color(141, 79, 137));
+        graphics.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
+            10.0f, new float[] {7.0f, 10.0f}, 0.0f));
+        for (Edge road : candidateRoads) {
+            graphics.draw(roadShape(requireNodeCenter(road.fromNodeId()), requireNodeCenter(road.toNodeId())));
+        }
+    }
+
     private void paintEdges(Graphics2D graphics) {
         graphics.setFont(edgeFont);
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
-            if (lessonEdgeIds.contains(edge.id())) {
-                graphics.setColor(new Color(255, 151, 64, 185));
-                graphics.setStroke(new BasicStroke(
-                    12.0f,
-                    BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND
-                ));
-                graphics.draw(new Line2D.Double(from, to));
+            boolean besideRoad = edge.type() != Edge.Type.ROAD
+                && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty();
+            if (besideRoad) {
+                paintParallelEdge(graphics, edge, from, to);
+            } else {
+                paintEdge(graphics, edge, from, to, from, to, edgeLabel(edge.cost(), edge.capacity()));
             }
-            EdgeStyle style = EdgeStyle.from(edge.type());
-            if (displayMode == DisplayMode.PREVIEW && edge.type() != Edge.Type.ROAD
-                && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
-                paintParallelEdge(graphics, edge, from, to, style);
-                continue;
-            }
-            graphics.setColor(style.color());
-            graphics.setStroke(style.stroke());
-            graphics.draw(new Line2D.Double(from, to));
-            if (edge.direction() == Edge.Direction.DIRECTED) {
-                paintArrowHead(graphics, from, to, style.color());
-            }
-            paintEdgeLabel(graphics, edgeLabel(edge.cost(), edge.capacity()), from, to);
         }
     }
 
     /** Offset the mission edge and its label so the walking road stays visible. */
-    private static void paintParallelEdge(Graphics2D graphics, Edge edge, Point2D.Double from,
-                                          Point2D.Double to, EdgeStyle style) {
+    private void paintParallelEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to) {
         double length = from.distance(to);
         if (length == 0) {
             return;
         }
         double normalX = (from.y - to.y) / length;
         double normalY = (to.x - from.x) / length;
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            copy.translate(15 * normalX, 15 * normalY);
-            copy.setColor(style.color());
-            copy.setStroke(style.stroke());
-            copy.draw(new Line2D.Double(from, to));
-            if (edge.direction() == Edge.Direction.DIRECTED) {
-                paintArrowHead(copy, from, to, style.color());
-            }
-            copy.translate(25 * normalX, 25 * normalY);
-            String label = Integer.toString(edge.capacity().orElse(edge.cost()));
-            paintEdgeLabel(copy, label, from, to);
-        } finally {
-            copy.dispose();
+        paintEdge(graphics, edge, shifted(from, normalX, normalY, 15), shifted(to, normalX, normalY, 15),
+            shifted(from, normalX, normalY, 40), shifted(to, normalX, normalY, 40),
+            Integer.toString(edge.capacity().orElse(edge.cost())));
+    }
+
+    private static Point2D.Double shifted(Point2D.Double point, double nx, double ny, double offset) {
+        return new Point2D.Double(point.x + offset * nx, point.y + offset * ny);
+    }
+
+    private void paintEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to,
+                           Point2D.Double labelFrom, Point2D.Double labelTo, String label) {
+        Shape line = edge.type() == Edge.Type.ROAD ? roadShape(from, to) : new Line2D.Double(from, to);
+        if (markedEdgeIds.contains(edge.id())) {
+            graphics.setColor(new Color(255, 151, 64, 185));
+            graphics.setStroke(new BasicStroke(12.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
         }
+        EdgeStyle style = EdgeStyle.from(edge.type());
+        graphics.setColor(style.color());
+        graphics.setStroke(style.stroke());
+        graphics.draw(line);
+        if (edge.direction() == Edge.Direction.DIRECTED) {
+            paintArrowHead(graphics, from, to, style.color());
+        }
+        if (line instanceof QuadCurve2D curve) {
+            double rise = (curve.getCtrlY() - from.y) / 2.0;
+            labelFrom = shifted(from, 0, 1, rise);
+            labelTo = shifted(to, 0, 1, rise);
+        }
+        paintEdgeLabel(graphics, label, labelFrom, labelTo);
+    }
+
+    private Shape roadShape(Point2D.Double from, Point2D.Double to) {
+        if (from.y == to.y && nodeCenters.values().stream().anyMatch(point -> point.y == from.y
+            && point.x > Math.min(from.x, to.x) && point.x < Math.max(from.x, to.x))) {
+            double rise = from.y < getHeight() / 2.0 ? -84.0 : 84.0;
+            return new QuadCurve2D.Double(from.x, from.y, (from.x + to.x) / 2.0, from.y + rise, to.x, to.y);
+        }
+        return new Line2D.Double(from, to);
     }
 
     private Point2D.Double requireNodeCenter(String nodeId) {
@@ -469,7 +520,7 @@ final class GraphMapPanel extends JPanel {
             && node.id().equals(currentNodeId);
         boolean hovered = node.id().equals(hoveredNodeId);
         boolean selected = node.id().equals(selectedNodeId);
-        boolean lessonHighlighted = lessonNodeIds.contains(node.id());
+        boolean lessonHighlighted = markedNodeIds.contains(node.id());
         double radius = hovered ? NODE_RADIUS + 3.0 : NODE_RADIUS;
         Ellipse2D circle = new Ellipse2D.Double(
             center.x - radius,
@@ -541,10 +592,11 @@ final class GraphMapPanel extends JPanel {
             Point2D.Double to = projection.project(
                 graph.findNode(motion.toNodeId()).orElseThrow()
             );
-            position = new Point2D.Double(
-                interpolate(from.x, to.x, easedProgress),
-                interpolate(from.y, to.y, easedProgress)
-            );
+            double y = interpolate(from.y, to.y, easedProgress);
+            if (roadShape(from, to) instanceof QuadCurve2D curve) {
+                y += 2.0 * easedProgress * (1.0 - easedProgress) * (curve.getCtrlY() - from.y);
+            }
+            position = new Point2D.Double(interpolate(from.x, to.x, easedProgress), y);
             bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
             pose = walkingPose(from, to, motion.elapsedNanos(now));
         }
@@ -586,20 +638,23 @@ final class GraphMapPanel extends JPanel {
         double bounce
     ) {
         BufferedImage image = playerSprites.frame(pose.frameIndex());
-        double x = position.x - (CHARACTER_WIDTH / 2.0);
-        double y = position.y - CHARACTER_HEIGHT + 23.0 + bounce;
+        double scale = Math.min(1.0, getHeight() / 400.0);
+        double spriteWidth = CHARACTER_WIDTH * scale;
+        double spriteHeight = CHARACTER_HEIGHT * scale;
+        double x = position.x - (spriteWidth / 2.0);
+        double y = position.y - spriteHeight + 23.0 * scale + bounce;
         AffineTransform transform = new AffineTransform();
         if (pose.flippedHorizontally()) {
-            transform.translate(x + CHARACTER_WIDTH, y);
+            transform.translate(x + spriteWidth, y);
             transform.scale(
-                -CHARACTER_WIDTH / (double) image.getWidth(),
-                CHARACTER_HEIGHT / (double) image.getHeight()
+                -spriteWidth / image.getWidth(),
+                spriteHeight / image.getHeight()
             );
         } else {
             transform.translate(x, y);
             transform.scale(
-                CHARACTER_WIDTH / (double) image.getWidth(),
-                CHARACTER_HEIGHT / (double) image.getHeight()
+                spriteWidth / image.getWidth(),
+                spriteHeight / image.getHeight()
             );
         }
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
@@ -624,8 +679,7 @@ final class GraphMapPanel extends JPanel {
         int x = 24;
         int y = 32;
         for (Edge.Type type : Edge.Type.values()) {
-            if ((displayMode == DisplayMode.PREVIEW || type == Edge.Type.DEPENDENCY || type == Edge.Type.DATA_LINK)
-                && graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
+            if (graph.edges().stream().noneMatch(edge -> edge.type() == type)) {
                 continue;
             }
             EdgeStyle style = EdgeStyle.from(type);

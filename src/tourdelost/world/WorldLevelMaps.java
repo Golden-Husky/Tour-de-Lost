@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-/** Initial world maps from the 15-level design. L03, L05, and L15 are pending. */
+/** Initial world maps from the 15-level design. */
 public final class WorldLevelMaps {
     public record LevelMap(String levelId, String startNodeId, Graph graph, List<Edge> candidateRoads) {
         public LevelMap {
@@ -31,9 +31,17 @@ public final class WorldLevelMaps {
             road("SA", 1), road("AB", 1), road("SC", 1), road("AD", 1),
             road("BT", 1), road("CD", 1), road("DT", 1), road("DE", 1)
         )),
+        map("L03", "S", grid(". C D", "S A B", ". E F"), List.of(
+            road("SA", 1), road("AB", 1), road("AC", 1), road("CD", 1),
+            road("DB", 1), road("AE", 1), road("EF", 1)
+        )),
         map("L04", "A", grid("A B C .", "D E F G"), withServiceRoads(List.of(
             power("AB", 3), power("BC", 6), power("AD", 5), power("BE", 4),
             power("CF", 3), power("DE", 2), power("EF", 5), power("FG", 1)
+        ))),
+        map("L05", "A", grid("A B C D", "E F G H"), withServiceRoads(List.of(
+            power("AB", 2), power("BC", 7), power("CD", 2), power("EF", 3), power("FG", 6),
+            power("GH", 3), power("AE", 5), power("BF", 4), power("CG", 4), power("DH", 1)
         ))),
         map("L06", "S", grid("A C T", "S . .", "B D E"), withServiceRoads(List.of(
             pipe("SA", 4), pipe("SB", 4), pipe("AC", 4), pipe("BD", 4),
@@ -71,6 +79,10 @@ public final class WorldLevelMaps {
         map("L14", "G", grid("A B C", "D E F", "G . H"), withServiceRoads(List.of(
             dataLink("AB"), dataLink("BC"), dataLink("AD"), dataLink("BE"), dataLink("CF"),
             dataLink("DE"), dataLink("EF"), dataLink("DG"), dataLink("FH")
+        ))),
+        map("L15", "A", grid("A B C D", "E F G H"), withServiceRoads(List.of(
+            dataLink("AB"), dataLink("BC"), dataLink("CD"), dataLink("AE"), dataLink("BF"),
+            dataLink("CG"), dataLink("DH"), dataLink("EF"), dataLink("FG"), dataLink("GH")
         )))
     );
 
