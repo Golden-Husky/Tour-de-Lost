@@ -387,7 +387,7 @@ final class GraphMapPanel extends JPanel {
 
     private void paintEdges(Graphics2D graphics) {
         graphics.setFont(edgeFont);
-        boolean hasPipes = graph.edges().stream().anyMatch(edge -> edge.type() == Edge.Type.PIPE);
+        boolean hasMissionEdges = graph.edges().stream().anyMatch(edge -> edge.type() != Edge.Type.ROAD);
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
@@ -396,7 +396,7 @@ final class GraphMapPanel extends JPanel {
             if (besideRoad) {
                 paintParallelEdge(graphics, edge, from, to);
             } else {
-                String label = hasPipes && edge.type() == Edge.Type.ROAD && edge.cost() == 0
+                String label = hasMissionEdges && edge.type() == Edge.Type.ROAD && edge.cost() == 0
                     ? "" : edgeLabel(edge.cost(), edge.capacity());
                 paintEdge(graphics, edge, from, to, from, to, label);
             }
@@ -716,7 +716,10 @@ final class GraphMapPanel extends JPanel {
             graphics.drawLine(x, y, x + 28, y);
             graphics.setColor(new Color(11, 40, 67));
             String label = edgeTypeName(type);
-            if (displayMode == DisplayMode.PREVIEW) {
+            if (type == Edge.Type.ROAD && graph.edges().stream()
+                .noneMatch(edge -> edge.type() == Edge.Type.ROAD && edge.cost() > 0)) {
+                label += " (เดินฟรี)";
+            } else if (displayMode == DisplayMode.PREVIEW) {
                 label += type == Edge.Type.PIPE ? " (ความจุ)" : " (ต้นทุน)";
             }
             graphics.drawString(label, x + 38, y + 5);
