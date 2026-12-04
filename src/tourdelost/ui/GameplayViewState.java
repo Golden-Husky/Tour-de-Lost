@@ -6,6 +6,7 @@ import java.util.Objects;
 /** ข้อมูลอ่านอย่างเดียวที่หน้า Gameplay ใช้แสดงผลโดยไม่เก็บกติกาเกม */
 record GameplayViewState(
     String levelTitle,
+    String story,
     String objective,
     String currentNodeId,
     List<ResourceItem> resources,
@@ -16,6 +17,7 @@ record GameplayViewState(
 ) {
     GameplayViewState {
         levelTitle = requireText(levelTitle, "levelTitle");
+        Objects.requireNonNull(story, "story");
         objective = requireText(objective, "objective");
         currentNodeId = requireText(currentNodeId, "currentNodeId");
         resources = copyItems(resources, "resources");

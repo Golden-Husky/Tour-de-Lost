@@ -29,6 +29,8 @@ import javax.swing.SwingConstants;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
 
+import static tourdelost.game.GameSession.START_ACTION_ID;
+
 /** โครง HUD ที่รับข้อมูลมาแสดงโดยไม่เปลี่ยนสถานะหรือกติกาเกม */
 final class GameplayShellPanel extends ScreenBackgroundPanel {
     @Serial
@@ -45,7 +47,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JLabel titleLabel;
     private final JLabel currentNodeLabel;
     private final JLabel statusLabel;
+    private final JTextArea storyArea;
+    private final JPanel storySection;
     private final JTextArea objectiveArea;
+    private final JScrollPane hudSidebar;
     private final JPanel resourceListPanel;
     private final JPanel resourceSection;
     private final JPanel missionListPanel;
@@ -53,7 +58,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
-    private final JScrollPane hudScrollPane;
+    private final UiButton startButton;
 
     GameplayShellPanel(
         CityTheme theme,
@@ -92,7 +97,17 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         lessonButton = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
         lessonButton.addActionListener(event -> lessonAction.run());
 
-        objectiveArea = createObjectiveArea();
+        startButton = UiButton.primary("เริ่มภารกิจ", "เริ่มภารกิจ");
+        startButton.setVisible(false);
+        startButton.addActionListener(event -> activitySelectedAction.accept(START_ACTION_ID));
+
+        storyArea = createTextArea("เรื่องราว");
+        storySection = createVerticalListPanel();
+        storySection.add(createSectionTitle("เรื่องราว"));
+        storySection.add(Box.createVerticalStrut(8));
+        storySection.add(storyArea);
+        storySection.add(Box.createVerticalStrut(14));
+        objectiveArea = createTextArea("เป้าหมาย");
         resourceListPanel = createVerticalListPanel();
         resourceSection = createVerticalListPanel();
         resourceSection.add(createSectionTitle("ทรัพยากร"));
@@ -110,8 +125,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
         content.add(createMapColumn(), BorderLayout.CENTER);
-        hudScrollPane = createHudSidebar();
-        content.add(hudScrollPane, BorderLayout.EAST);
+        hudSidebar = createHudSidebar();
+        content.add(hudSidebar, BorderLayout.EAST);
         add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
@@ -127,10 +142,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
     void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks) {
         Objects.requireNonNull(state, "state");
-        boolean sidebarAtTop = hudScrollPane.getVerticalScrollBar().getValue()
-            == hudScrollPane.getVerticalScrollBar().getMinimum();
+        boolean sidebarAtTop = hudSidebar.getVerticalScrollBar().getValue()
+            == hudSidebar.getVerticalScrollBar().getMinimum();
         titleLabel.setText(state.levelTitle());
         currentNodeLabel.setText("ตำแหน่ง: " + state.currentNodeId());
+        storyArea.setText(wrapThaiText(storyArea, state.story()));
+        storyArea.setCaretPosition(0);
         objectiveArea.setText(wrapThaiText(objectiveArea, state.objective()));
         objectiveArea.setCaretPosition(0);
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
@@ -139,7 +156,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         resourceSection.setVisible(!state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
-        populateActions(state.actions());
+        updateActions(state.actions(), !state.story().isBlank());
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
         if (sidebarAtTop) {
@@ -188,6 +205,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         controls.setOpaque(false);
         UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
         restartButton.addActionListener(event -> restartAction.run());
+        controls.add(startButton);
         controls.add(restartButton);
         controls.add(lessonButton);
 
@@ -204,6 +222,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.setBackground(CREAM);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
+        sidebar.add(storySection);
         sidebar.add(createSectionTitle("เป้าหมาย"));
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(objectiveArea);
@@ -224,8 +243,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return scrollPane;
     }
 
-    private static JTextArea createObjectiveArea() {
+    private static JTextArea createTextArea(String accessibleName) {
         JTextArea area = new SidebarText("");
+        area.getAccessibleContext().setAccessibleName(accessibleName);
         area.setForeground(new Color(49, 61, 70));
         area.setFont(UiFonts.create(Font.PLAIN, 16));
         return area;
@@ -275,6 +295,19 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             missionListPanel.add(row);
         }
         refreshList(missionListPanel);
+    }
+
+    private void updateActions(List<GameplayViewState.ActionItem> actions, boolean hasStory) {
+        var startAction = actions.stream().filter(action -> action.id().equals(START_ACTION_ID)).findFirst();
+        boolean awaitingStart = startAction.isPresent();
+        if (startButton.isVisible() != awaitingStart) {
+            hudSidebar.getViewport().setViewPosition(new Point());
+        }
+        startButton.setVisible(awaitingStart);
+        startAction.ifPresent(action ->
+            startButton.setEnabled(action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
+        storySection.setVisible(awaitingStart && hasStory);
+        populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)).toList());
     }
 
     private void populateActions(List<GameplayViewState.ActionItem> actions) {
@@ -380,7 +413,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     private void resetSidebarScroll() {
-        hudScrollPane.getViewport().setViewPosition(new Point(0, 0));
+        hudSidebar.getViewport().setViewPosition(new Point(0, 0));
     }
 
     void animateMove(String from, String to, Runnable completion) {
@@ -394,7 +427,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         private static final long serialVersionUID = 1L;
 
         private SidebarText(String text) {
-            super(text);
+            setLocale(Locale.forLanguageTag("th-TH"));
+            setText(text);
             setEditable(false);
             setFocusable(false);
             setOpaque(false);

@@ -17,7 +17,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.JTextArea;
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
+import tourdelost.game.Levels;
 
 /** Exercises the actual JFrame and Swing hit-testing without moving the system pointer. */
 public final class DesktopSmokeTest {
@@ -55,7 +58,7 @@ public final class DesktopSmokeTest {
         } finally {
             SwingUtilities.invokeAndWait(window::dispose);
         }
-        System.out.println("PASS Windows JFrame: title clicks, quick start, settings, and all 15 gameplay cards at two sizes");
+        System.out.println("PASS Windows JFrame: title clicks, settings, and all 15 stories, maps and start buttons at two sizes");
     }
 
     private static void waitForMenu(GameContent game) throws Exception {
@@ -79,6 +82,7 @@ public final class DesktopSmokeTest {
         SwingUtilities.invokeAndWait(() -> {
             click(game, "เริ่มเกม");
             require(visibleCard(game) instanceof GameplayShellPanel, "Quick start did not open gameplay");
+            checkIntro(game, "L01");
             click(game, "เริ่มภารกิจ");
             click(game, "ย้อนกลับไปหน้าก่อนหน้า");
             click(game, "ตั้งค่า");
@@ -102,6 +106,11 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เลือกด่าน " + id);
                 require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
+                checkIntro(game, id);
+                layout(game);
+            });
+            SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id + "-intro"));
+            SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มภารกิจ");
                 layout(game);
             });
@@ -109,6 +118,36 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> click(game, "ย้อนกลับไปหน้าก่อนหน้า"));
         }
         SwingUtilities.invokeAndWait(() -> click(game, "กลับหน้าเริ่มเกม"));
+    }
+
+    private static void checkIntro(GameContent game, String id) {
+        layout(game);
+        var level = Levels.find(id).orElseThrow();
+        var story = displayedText(game, "เรื่องราว");
+        var objective = displayedText(game, "เป้าหมาย");
+        require(compactText(story.getText()).equals(compactText(level.story())) && !level.story().isBlank(),
+            "Wrong story for " + id);
+        require(compactText(objective.getText()).contains(compactText(level.objective())),
+            "Wrong objective for " + id);
+        for (JTextArea area : new JTextArea[] {story, objective}) {
+            var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, area);
+            var bounds = SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), viewport.getView());
+            require(area.isVisible() && area.getParent().isVisible() && viewport.getViewRect().contains(bounds),
+                area.getAccessibleContext().getAccessibleName() + " is clipped at " + game.getSize() + " in " + id);
+        }
+
+        var map = descendants(visibleCard(game)).filter(GraphMapPanel.class::isInstance).findFirst().orElseThrow();
+        require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
+    }
+
+    private static JTextArea displayedText(GameContent game, String name) {
+        return descendants(visibleCard(game)).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
+    }
+
+    private static String compactText(String text) {
+        return text.replaceAll("\\s+", "");
     }
 
     private static void snapshot(GameContent game, Path snapshots, String name) {

@@ -144,7 +144,7 @@ final class GameContent extends JPanel {
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
-        return new GameplayViewState(level.title(), level.name() + "\n" + level.objective(),
+        return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
             session.node(), resources, progress, actions, session.message(), status == MissionStatus.COMPLETED);
     }
 

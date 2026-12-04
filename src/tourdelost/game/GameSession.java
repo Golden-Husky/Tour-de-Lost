@@ -16,6 +16,8 @@ import tourdelost.world.Player;
 
 /** Commands for a single attempt, called on the Swing event dispatch thread. */
 public final class GameSession {
+    public static final String START_ACTION_ID = "start";
+
     private final Level level;
     private Player player;
     private Mission mission;
@@ -109,7 +111,7 @@ public final class GameSession {
             return List.of();
         }
         if (!started) {
-            return List.of(new Action("start", "เริ่มภารกิจ", () -> {
+            return List.of(new Action(START_ACTION_ID, "เริ่มภารกิจ", () -> {
                 started = true;
                 return MissionResult.active("คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน");
             }));
