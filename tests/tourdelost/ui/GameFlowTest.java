@@ -667,7 +667,7 @@ public final class GameFlowTest {
         Component modal = visibleResult().orElseThrow(() -> new AssertionError("Missing mission result modal"));
         layout(content);
         var labels = components(modal).filter(JLabel.class::isInstance).map(JLabel.class::cast).toList();
-        require(labels.stream().anyMatch(label -> (success ? "ภารกิจสำเร็จ" : "ภารกิจไม่สำเร็จ")
+        require(labels.stream().anyMatch(label -> (success ? "Success" : "Fail")
             .equals(label.getText())), "Wrong mission result title");
         require(labels.stream().anyMatch(label -> label.getIcon() != null
             && label.getWidth() >= label.getIcon().getIconWidth()

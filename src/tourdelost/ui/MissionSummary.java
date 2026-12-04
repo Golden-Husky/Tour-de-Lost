@@ -9,12 +9,12 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 import java.io.Serial;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -34,13 +34,12 @@ final class MissionSummary extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final Color INK = new Color(0x0B2843);
     private static final Color PAPER = new Color(0xFFFAED);
-    private static final Color GREEN = new Color(0x1C664E);
-    private static final Color RED = new Color(0x8C392B);
+    private static final Color GREEN = new Color(0x227554);
+    private static final Color RED = new Color(0xAC4038);
     private static final Color SCRIM = new Color(11, 31, 48, 170);
 
-    private final JLabel level = centered(15, INK);
-    private final JLabel icon = centered(15, INK);
-    private final JLabel heading = centered(34, INK);
+    private final JLabel icon = new JLabel("", SwingConstants.CENTER);
+    private final JLabel heading = new CurvedHeading();
     private final JTextPane detail = new JTextPane();
     private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
     private final UiButton restart = UiButton.primary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
@@ -55,50 +54,41 @@ final class MissionSummary extends JPanel {
         addMouseListener(new MouseAdapter() { });
         addMouseWheelListener(event -> event.consume());
 
-        JPanel card = new JPanel(new BorderLayout(0, 10));
-        card.setPreferredSize(new Dimension(590, 360));
-        card.setBackground(PAPER);
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(INK, 2, true),
-            BorderFactory.createEmptyBorder(22, 24, 16, 24)));
-
-        JPanel contents = new JPanel(new BorderLayout(0, 4));
+        JPanel card = new ResultCard();
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        icon.setPreferredSize(new Dimension(70, 90));
+        JPanel spacer = new JPanel();
+        spacer.setOpaque(false);
+        spacer.setPreferredSize(icon.getPreferredSize());
+        header.add(spacer, BorderLayout.WEST);
+        header.add(heading, BorderLayout.CENTER);
+        header.add(icon, BorderLayout.EAST);
+        JPanel contents = new JPanel(new BorderLayout(0, 9));
         contents.setOpaque(false);
-        JPanel emblem = new JPanel(new GridBagLayout());
-        emblem.setOpaque(false);
-        var row = new GridBagConstraints();
-        row.gridx = 0;
-        row.gridy = 0;
-        row.weightx = 1.0;
-        row.fill = GridBagConstraints.HORIZONTAL;
-        row.insets = new Insets(0, 0, 8, 0);
-        emblem.add(level, row);
-        row.gridy++;
-        row.insets = new Insets(0, 0, 5, 0);
-        emblem.add(icon, row);
-        row.gridy++;
-        emblem.add(heading, row);
-        contents.add(emblem, BorderLayout.CENTER);
-        detail.setFont(UiFonts.create(Font.PLAIN, 16));
+        contents.add(header, BorderLayout.NORTH);
+        detail.setFont(UiFonts.create(Font.PLAIN, 19));
         detail.setForeground(INK);
         detail.setOpaque(false);
         detail.setEditable(false);
         detail.setFocusable(false);
-        detail.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
-        detail.setPreferredSize(new Dimension(500, 48));
+        detail.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 24));
         detail.getAccessibleContext().setAccessibleName("รายละเอียดผลภารกิจ");
-        contents.add(detail, BorderLayout.SOUTH);
+        contents.add(detail, BorderLayout.CENTER);
         card.add(contents, BorderLayout.CENTER);
 
         UiButton back = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
         back.addActionListener(event -> leave.run());
         restart.addActionListener(event -> retry.run());
         lesson.addActionListener(event -> openLesson.run());
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 14, 0));
         footer.setOpaque(false);
         footer.add(back);
         footer.add(restart);
         footer.add(lesson);
+        for (Component action : footer.getComponents()) {
+            action.setPreferredSize(new Dimension(162, 56));
+        }
         card.add(footer, BorderLayout.SOUTH);
         add(card);
     }
@@ -110,11 +100,10 @@ final class MissionSummary extends JPanel {
         }
         boolean success = state.lessonAvailable();
         boolean opened = !isVisible();
-        level.setText(state.levelTitle());
-        heading.setText(success ? "ภารกิจสำเร็จ" : "ภารกิจไม่สำเร็จ");
+        heading.setText(success ? "Success" : "Fail");
         heading.setForeground(success ? GREEN : RED);
         icon.setIcon(success ? ResultIcon.SUCCESS : ResultIcon.FAILURE);
-        detail.setText(state.statusMessage());
+        detail.setText(state.statusMessage().replaceFirst("^(?:ไม่)?สำเร็จ · ", ""));
         var alignment = new SimpleAttributeSet();
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
         detail.setParagraphAttributes(alignment, false);
@@ -139,12 +128,79 @@ final class MissionSummary extends JPanel {
         graphics.fillRect(0, 0, getWidth(), getHeight());
     }
 
-    private static JLabel centered(int size, Color color) {
-        JLabel label = new JLabel("", SwingConstants.CENTER);
-        label.setAlignmentX(CENTER_ALIGNMENT);
-        label.setForeground(color);
-        label.setFont(UiFonts.create(Font.BOLD, size));
-        return label;
+    private static final class ResultCard extends JPanel {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private ResultCard() {
+            super(new BorderLayout(0, 12));
+            setOpaque(false);
+            setPreferredSize(new Dimension(634, 328));
+            setBorder(BorderFactory.createEmptyBorder(22, 26, 23, 26));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                var frame = new RoundRectangle2D.Double(1.5, 1.5, getWidth() - 3, getHeight() - 9, 32, 32);
+                g.setColor(INK);
+                g.fill(new RoundRectangle2D.Double(1.5, 7.5, getWidth() - 3, getHeight() - 9, 32, 32));
+                g.setColor(PAPER);
+                g.fill(frame);
+                g.setColor(INK);
+                g.setStroke(new BasicStroke(2.5f));
+                g.draw(frame);
+            } finally {
+                g.dispose();
+            }
+        }
+    }
+
+    private static final class CurvedHeading extends JLabel {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private CurvedHeading() {
+            super("", SwingConstants.CENTER);
+            setFont(MapCard.DISPLAY_FONT.deriveFont(78f));
+            setPreferredSize(new Dimension(400, 108));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            if (getText().isEmpty()) {
+                return;
+            }
+            Graphics2D g = (Graphics2D) graphics.create();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                var glyphs = getFont().createGlyphVector(g.getFontRenderContext(), getText());
+                var bounds = glyphs.getVisualBounds();
+                double left = getWidth() / 2.0 - bounds.getCenterX();
+                double baseline = getHeight() / 2.0 - bounds.getCenterY() - 5;
+                double halfWidth = bounds.getWidth() / 2.0;
+                var letters = new Path2D.Double();
+                for (int index = 0; index < glyphs.getNumGlyphs(); index++) {
+                    double center = (glyphs.getGlyphPosition(index).getX()
+                        + glyphs.getGlyphPosition(index + 1).getX()) / 2.0;
+                    double distance = (center - bounds.getCenterX()) / halfWidth;
+                    var transform = AffineTransform.getTranslateInstance(left + center,
+                        baseline + 11.0 * distance * distance);
+                    transform.rotate(Math.atan(22.0 * distance / halfWidth));
+                    transform.translate(-center, 0);
+                    letters.append(transform.createTransformedShape(glyphs.getGlyphOutline(index)), false);
+                }
+                g.setColor(getForeground().darker());
+                g.fill(AffineTransform.getTranslateInstance(0, 2.5).createTransformedShape(letters));
+                g.setColor(getForeground());
+                g.fill(letters);
+            } finally {
+                g.dispose();
+            }
+        }
     }
 
     private enum ResultIcon implements Icon {
@@ -161,14 +217,15 @@ final class MissionSummary extends JPanel {
             this.halo = halo;
         }
 
-        @Override public int getIconWidth() { return 114; }
-        @Override public int getIconHeight() { return 116; }
+        @Override public int getIconWidth() { return 68; }
+        @Override public int getIconHeight() { return 70; }
 
         @Override
         public void paintIcon(Component component, Graphics graphics, int x, int y) {
             Graphics2D g = (Graphics2D) graphics.create();
             try {
                 g.translate(x, y);
+                g.scale(.59, .59);
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setColor(halo);
                 g.fillOval(4, 0, 106, 106);
