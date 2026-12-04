@@ -50,7 +50,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\run.ps1
 ```
 
-คำสั่ง `.\run` เรียก `run.cmd` ซึ่งส่งต่อไปยัง `scripts\run.ps1` พร้อมตั้งค่า Execution Policy เฉพาะ process ที่ใช้เปิดเกม จึงไม่เปลี่ยนการตั้งค่า PowerShell ของเครื่องแบบถาวร
+คำสั่ง `.\run` เรียก `run.cmd` ซึ่งส่งต่อไปยัง `scripts\run.ps1` พร้อมตั้งค่า Execution Policy เฉพาะ process ที่ใช้เปิดเกม จึงไม่เปลี่ยนการตั้งค่า PowerShell ของเครื่องแบบถาวร สคริปต์ใช้คลาสจาก `work/cli` แยกจากไฟล์ที่ VS Code คอมไพล์อัตโนมัติลง `bin`
 
 ใน VS Code:
 
@@ -89,7 +89,8 @@ resources/        ภาพ เสียง ข้อมูลด่าน แ�
 run.cmd           คำสั่งสั้นสำหรับคอมไพล์และเปิดเกมบน Windows
 scripts/          Build/Run บน Windows
 docs/             กติกาเกมและข้อตกลงของทีม
-bin/              ผลคอมไพล์ ไม่เก็บใน Git
+bin/              ผลคอมไพล์จาก VS Code
+work/cli/         ผลคอมไพล์จากสคริปต์ Build, Run และ Test
 ```
 
 เมื่อเพิ่มไฟล์ข้อมูล ให้ใช้ UTF-8 และอ่าน resource ผ่าน classpath เช่น `Main.class.getResource("/images/player/hero.png")` สคริปต์และ launch configuration ใส่ `resources/` ใน classpath แล้ว หากอ่าน `.properties` ที่มีภาษาไทย ให้ใช้ Reader ที่กำหนด UTF-8

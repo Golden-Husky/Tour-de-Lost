@@ -1,6 +1,10 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Get-TourBuildDirectory {
+    Join-Path (Split-Path -Parent $PSScriptRoot) 'work/cli'
+}
+
 function Get-TourJavaTools {
     $candidateHomes = @()
 

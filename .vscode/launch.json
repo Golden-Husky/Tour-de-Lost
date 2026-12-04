@@ -8,7 +8,7 @@
       "mainClass": "tourdelost.Main",
       "cwd": "${workspaceFolder}",
       "classPaths": [
-        "${workspaceFolder}/bin",
+        "${workspaceFolder}/work/cli",
         "${workspaceFolder}/resources"
       ],
       "preLaunchTask": "Tour de Lost: Build",

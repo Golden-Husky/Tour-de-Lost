@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $javaTools = Get-TourJavaTools
-$classPath = (Join-Path $projectRoot 'bin') + [IO.Path]::PathSeparator +
+$classPath = (Get-TourBuildDirectory) + [IO.Path]::PathSeparator +
     (Join-Path $projectRoot 'resources')
 
 & $javaTools.Java -cp $classPath tourdelost.Main

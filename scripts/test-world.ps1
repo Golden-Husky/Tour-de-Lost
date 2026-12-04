@@ -4,10 +4,10 @@ $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'build.ps1')
 
 $root = Split-Path -Parent $PSScriptRoot
-$bin = Join-Path $root 'bin'
+$classes = Get-TourBuildDirectory
 $tools = Get-TourJavaTools
 $test = Join-Path $root 'tests/tourdelost/ui/WorldMapPreviewTest.java'
-& $tools.Javac -encoding UTF-8 --release 21 -cp $bin -d $bin $test
+& $tools.Javac -encoding UTF-8 --release 21 -cp $classes -d $classes $test
 if ($LASTEXITCODE -ne 0) { throw 'Preview test compilation failed.' }
 
 foreach ($class in @(
@@ -16,6 +16,6 @@ foreach ($class in @(
     'tourdelost.world.WorldLevelMapsDemo'
     'tourdelost.ui.WorldMapPreviewTest'
 )) {
-    & $tools.Java '-Djava.awt.headless=true' -cp $bin $class
+    & $tools.Java '-Djava.awt.headless=true' -cp $classes $class
     if ($LASTEXITCODE -ne 0) { throw "$class failed." }
 }
