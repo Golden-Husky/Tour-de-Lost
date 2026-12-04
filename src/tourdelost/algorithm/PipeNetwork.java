@@ -16,8 +16,8 @@ public final class PipeNetwork {
     private PipeNetwork() {
     }
 
-    public static Lesson maximumFlow(Graph graph, String source, String sink) {
-        var flow = augment(graph, source, sink);
+    public static Lesson maximumFlow(Graph graph, String source, String sink, Map<String, Integer> initial) {
+        var flow = augment(graph, source, sink, initial);
         var steps = new ArrayList<>(flow.steps());
         steps.add(new Step("ได้ปริมาณสูงสุด", "ไม่มีเส้นทางเพิ่มน้ำจากต้นทางไปปลายทางในกราฟส่วนเหลือ",
             "ปริมาณสูงสุด = " + flow.total() + " หน่วยต่อรอบ", Set.of(source, sink), Set.of()));
@@ -25,7 +25,7 @@ public final class PipeNetwork {
     }
 
     public static Lesson minimumCut(Graph graph, String source, String sink) {
-        var flow = augment(graph, source, sink);
+        var flow = augment(graph, source, sink, Map.of());
         var steps = new ArrayList<>(flow.steps());
         var cut = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE)
             .filter(edge -> flow.reachable().contains(edge.fromNodeId()) && !flow.reachable().contains(edge.toNodeId()))
@@ -38,14 +38,16 @@ public final class PipeNetwork {
         return new Lesson(graph, "Minimum Cut", "หาเครือข่ายท่อที่ตัดต้นทางออกจากปลายทางด้วยความจุรวมน้อยที่สุด", steps);
     }
 
-    private static FlowRun augment(Graph graph, String source, String sink) {
+    private static FlowRun augment(Graph graph, String source, String sink, Map<String, Integer> initial) {
         List<Edge> pipes = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
         Map<String, Integer> flow = new LinkedHashMap<>();
-        pipes.forEach(pipe -> flow.put(pipe.id(), 0));
+        pipes.forEach(pipe -> flow.put(pipe.id(), initial.getOrDefault(pipe.id(), 0)));
         List<Step> steps = new ArrayList<>();
-        int total = 0;
-        steps.add(new Step("เริ่มจากท่อว่าง", "หาเส้นทางจากต้นทางไปปลายทางที่ยังปรับยอดน้ำได้",
-            "น้ำถึง " + sink + " = 0", Set.of(source, sink), Set.of()));
+        int total = pipes.stream().filter(pipe -> pipe.toNodeId().equals(sink))
+            .mapToInt(pipe -> flow.get(pipe.id())).sum();
+        steps.add(new Step(initial.isEmpty() ? "เริ่มจากท่อว่าง" : "เริ่มจากแผนเดิม",
+            "หาเส้นทางจากต้นทางไปปลายทางที่ยังปรับยอดน้ำได้",
+            "น้ำถึง " + sink + " = " + total, Set.of(source, sink), initial.keySet()));
         while (true) {
             Map<String, Residual> reached = search(pipes, flow, source);
             if (!reached.containsKey(sink)) {

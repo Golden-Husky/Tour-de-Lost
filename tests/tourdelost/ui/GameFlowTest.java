@@ -39,6 +39,7 @@ public final class GameFlowTest {
             case "L04" -> checkL04();
             case "L06" -> checkL06();
             case "L07" -> checkL07();
+            case "L08" -> checkL08();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -183,6 +184,27 @@ public final class GameFlowTest {
         wins("Minimum Cut");
         press("เริ่มใหม่");
         expect("4 / 4", "A→C · เปิด");
+    }
+
+    private void checkL08() {
+        start("L08");
+        expect("น้ำถึง T 5 / 7");
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำถึงปลายทาง 5 / 7");
+        adjust("S→B เพิ่มน้ำ", 2);
+        walk("B");
+        adjust("B→D เพิ่มน้ำ", 2);
+        press("ทดสอบแผนน้ำ");
+        expect("น้ำเข้าออกไม่สมดุลที่ D");
+        walk("D");
+        adjust("C→D ลดน้ำ", 2);
+        walk("C");
+        adjust("C→T เพิ่มน้ำ", 2);
+        press("ทดสอบแผนน้ำ");
+        expect("7 หน่วยต่อรอบ");
+        wins("Maximum Flow");
+        press("เริ่มใหม่");
+        expect("น้ำถึง T 5 / 7", "C→D · 2 / 2");
     }
 
     private void select(String id) {

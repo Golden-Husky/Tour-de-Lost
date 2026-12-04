@@ -13,12 +13,14 @@ public final class WaterFlowMission extends Mission {
     private final List<Edge> pipes;
     private final Map<String, Integer> flow = new LinkedHashMap<>();
     private final int target;
+    private final Map<String, Integer> initial;
 
-    public WaterFlowMission(LevelMap map, int target) {
+    public WaterFlowMission(LevelMap map, int target, Map<String, Integer> initial) {
         super(map);
+        this.initial = Map.copyOf(initial);
         this.target = target;
         pipes = map.graph().edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
-        pipes.forEach(pipe -> flow.put(pipe.id(), 0));
+        pipes.forEach(pipe -> flow.put(pipe.id(), initial.getOrDefault(pipe.id(), 0)));
     }
 
     @Override
@@ -81,6 +83,6 @@ public final class WaterFlowMission extends Mission {
 
     @Override
     public Lesson lesson() {
-        return PipeNetwork.maximumFlow(map.graph(), "S", "T");
+        return PipeNetwork.maximumFlow(map.graph(), "S", "T", initial);
     }
 }
