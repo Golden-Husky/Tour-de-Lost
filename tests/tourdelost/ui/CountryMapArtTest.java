@@ -1,0 +1,116 @@
+package tourdelost.ui;
+
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Point;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
+import tourdelost.game.GameSession;
+import tourdelost.game.Levels;
+import tourdelost.game.Level;
+import tourdelost.game.mission.Mission.EdgeNote;
+import tourdelost.world.Edge;
+
+/** Verifies every atlas cell, landmark hit target and mission overlay on the illustrated boards. */
+public final class CountryMapArtTest {
+    public static void main(String[] args) throws Exception {
+        Path output = args.length == 0 ? null : Path.of(args[0]);
+        if (output != null) Files.createDirectories(output);
+        SwingUtilities.invokeAndWait(() -> {
+            var sheet = new BufferedImage(1440, 4 * 300, BufferedImage.TYPE_INT_RGB);
+            var contact = sheet.createGraphics();
+            contact.setColor(new Color(0x172a37));
+            contact.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+            for (int number = 5; number <= 15; number++) {
+                String id = String.format(Locale.ROOT, "L%02d", number);
+                var level = Levels.find(id).orElseThrow();
+                var session = new GameSession(level);
+                session.restart();
+                var art = CountryMapArt.createBoard(id);
+                int[] baseline = renderBoard(art, level, List.of(), Map.of(), Set.of());
+                var missionEdge = level.map().graph().edges().stream()
+                    .filter(edge -> edge.type() != Edge.Type.ROAD).findFirst();
+                missionEdge.ifPresent(edge -> {
+                    int[] highlighted = renderBoard(art, level, List.of(), Map.of(), Set.of(edge.id()));
+                    requireChanged(baseline, highlighted, id + " selected connection");
+                    if (edge.type() == Edge.Type.PIPE) {
+                        requireChanged(baseline, renderBoard(art, level, List.of(),
+                            Map.of(edge.id(), new EdgeNote("1/9", false)), Set.of()), id + " live pipe label");
+                        requireChanged(baseline, renderBoard(art, level, List.of(),
+                            Map.of(edge.id(), new EdgeNote("ปิด", true)), Set.of()), id + " closed pipe");
+                    }
+                });
+                if (!level.map().candidateRoads().isEmpty()) {
+                    requireChanged(baseline, renderBoard(art, level, level.map().candidateRoads(), Map.of(), Set.of()),
+                        id + " candidate roads");
+                }
+                for (Dimension size : List.of(new Dimension(678,501), new Dimension(1200,941))) {
+                    for (var node : level.map().graph().nodes()) {
+                        var center = art.center(node.id(), size.width, size.height);
+                        if (!art.findNodeAt(new Point((int) center.x, (int) center.y), size.width, size.height,
+                            level.map().graph()).orElseThrow().equals(node.id())) {
+                            throw new AssertionError(id + " wrong hit target for " + node.id());
+                        }
+                    }
+                }
+                var state = new GameplayViewState(level.title(), level.story(), level.name()+"\n"+level.objective(),
+                    session.node(), session.resources().stream().map(r -> new GameplayViewState.ResourceItem(r.label(),r.value())).toList(),
+                    session.progress().stream().map(p -> new GameplayViewState.MissionItem(p, GameplayViewState.MissionStatus.ACTIVE)).toList(),
+                    session.actions().stream().map(a -> new GameplayViewState.ActionItem(a.id(),a.label(),a.enabled()
+                        ? GameplayViewState.ActionAvailability.AVAILABLE : GameplayViewState.ActionAvailability.DISABLED)).toList(),
+                    session.message(), GameplayViewState.MissionOutcome.IN_PROGRESS, false);
+                var panel = new GameplayShellPanel(id, CityTheme.forLevel(id), session.visibleGraph(), state,
+                    node -> {}, action -> {}, () -> {}, () -> {}, () -> {}, () -> {});
+                panel.updateView(session.visibleGraph(),state,level.places(),session.mapMarks(),session.travelHistory());
+                panel.setSize(1672,941);
+                GameplayLayoutTest.layout(panel);
+                var image = new BufferedImage(1672,941,BufferedImage.TYPE_INT_RGB);
+                var graphics = image.createGraphics();
+                panel.paint(graphics);
+                graphics.dispose();
+                if (output != null) {
+                    try { ImageIO.write(image,"png",output.resolve(id+".png").toFile()); }
+                    catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
+                }
+                int index = number - 5;
+                int x = index % 3 * 480;
+                int y = index / 3 * 300;
+                contact.drawImage(image,x,y+25,480,270,null);
+                contact.setColor(Color.WHITE);
+                contact.setFont(new Font(Font.SANS_SERIF,Font.BOLD,16));
+                contact.drawString(level.title(),x+12,y+19);
+                panel.deactivate();
+                System.out.println("PASS illustrated landmarks, hit targets and overlays " + id);
+            }
+            contact.dispose();
+            if (output != null) {
+                try { ImageIO.write(sheet,"png",output.resolve("all-country-maps.png").toFile()); }
+                catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
+            }
+        });
+    }
+
+    private static int[] renderBoard(CanalMapArt art, Level level, List<Edge> candidates,
+                                     Map<String, EdgeNote> notes, Set<String> selected) {
+        var image = new BufferedImage(1200,941,BufferedImage.TYPE_INT_ARGB);
+        var graphics = image.createGraphics();
+        art.paintBoard(graphics,level.map().graph(),level.places(),level.map().startNodeId(),null,
+            List.of(),Set.of(),selected,candidates,notes);
+        graphics.dispose();
+        return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+    }
+
+    private static void requireChanged(int[] before, int[] after, String description) {
+        if (Arrays.equals(before,after)) throw new AssertionError("Missing illustrated overlay: " + description);
+    }
+}

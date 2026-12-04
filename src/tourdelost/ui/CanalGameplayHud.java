@@ -75,7 +75,8 @@ final class CanalGameplayHud extends JPanel {
             case "L02" -> JapanMapArt.createBoard();
             case "L03" -> NordicMapArt.norway();
             case "L04" -> NordicMapArt.iceland();
-            default -> new CanalMapArt();
+            case "L01" -> new CanalMapArt();
+            default -> CountryMapArt.createBoard(levelId);
         };
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
@@ -223,6 +224,11 @@ final class CanalGameplayHud extends JPanel {
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
         energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
+        Font resourceFont = UiFonts.create(Font.BOLD, 19);
+        int resourceTextWidth = energy.getFontMetrics(resourceFont).stringWidth(energy.getText());
+        int resourceSpace = energyWidth - 24 - energy.getIcon().getIconWidth() - energy.getIconTextGap();
+        energy.setFont(resourceFont.deriveFont(Math.min(19f, 19f * resourceSpace / Math.max(1, resourceTextWidth))));
+        energy.setToolTipText(energy.getText());
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
         int footerTop = height - footerHeight;
@@ -235,9 +241,20 @@ final class CanalGameplayHud extends JPanel {
         heading.setBounds(inset, 10, contentWidth, 32);
         objectiveHeading.setBounds(inset, 43, contentWidth, 22);
         var objectiveView = objective.getUI().getRootView(objective);
-        objectiveView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
-        int objectiveHeight = (int) Math.ceil(objectiveView.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 2;
+        var textInsets = objective.getInsets();
+        objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);
+        int objectiveHeight = (int) Math.ceil(objectiveView.getPreferredSpan(javax.swing.text.View.Y_AXIS))
+            + textInsets.top + textInsets.bottom + 2;
         objective.setBounds(inset, 65, contentWidth, objectiveHeight);
+        try {
+            var lastCaret = objective.modelToView2D(objective.getDocument().getLength());
+            if (lastCaret != null) {
+                objectiveHeight = Math.max(objectiveHeight, (int) Math.ceil(lastCaret.getMaxY()) + textInsets.bottom);
+                objective.setSize(contentWidth, objectiveHeight);
+            }
+        } catch (javax.swing.text.BadLocationException failure) {
+            throw new IllegalStateException("Cannot measure mission objective", failure);
+        }
         int positionY = 72 + objectiveHeight;
         position.setBounds(inset, positionY, contentWidth, 23);
         int statusHeight = 36;

@@ -112,12 +112,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             nodeSelectedAction
         );
         graphMapPanel.useTheme(theme);
-        illustratedDetails = levelId.equals("L03") || levelId.equals("L04");
-        canalHud = switch (levelId) {
-            case "L01", "L02", "L03", "L04" ->
-                new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
-            default -> null;
-        };
+        illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
+        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();

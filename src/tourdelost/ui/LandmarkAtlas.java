@@ -8,7 +8,7 @@ import javax.imageio.ImageIO;
 /** Reads a four-column atlas and fits each transparent sprite to a landmark plate. */
 final class LandmarkAtlas {
     private final BufferedImage image;
-    private final BufferedImage[] cells = new BufferedImage[7];
+    private final BufferedImage[] cells = new BufferedImage[8];
 
     LandmarkAtlas(String path) {
         var resource = LandmarkAtlas.class.getResource(path);

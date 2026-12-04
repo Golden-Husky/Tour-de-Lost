@@ -122,12 +122,8 @@ public final class GameplayLayoutTest {
         require(card instanceof GameplayShellPanel, "Did not open gameplay for " + id);
         var map = mapOf(card);
         require(map.isVisible() && map.getWidth() > 0 && map.getHeight() > 0, "No visible map for " + id);
-        if (java.util.Set.of("L01", "L02", "L03", "L04").contains(id)) {
-            require(map.getParent() instanceof CanalGameplayHud,
-                "Briefing should render over the full-width illustrated board for " + id);
-        } else {
-            checkSidebar(game, card, level);
-        }
+        require(map.getParent() instanceof CanalGameplayHud,
+            "Briefing should render over the full-width illustrated board for " + id);
         var modal = descendants(card).filter(MissionBriefing.class::isInstance).findFirst().orElseThrow();
         var briefing = descendants(modal).filter(JTextPane.class::isInstance)
             .map(JTextPane.class::cast)

@@ -378,7 +378,7 @@ final class GraphMapPanel extends JPanel {
         try {
             artwork.scale(getWidth() / (double) CanalMapArt.MAP_WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
             canalArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory,
-                markedNodeIds, markedEdgeIds);
+                markedNodeIds, markedEdgeIds, candidateRoads, edgeNotes);
         } finally {
             artwork.dispose();
         }
