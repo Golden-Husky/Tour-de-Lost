@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.CheckpointMission;
 import tourdelost.game.mission.RepairCycleMission;
 import tourdelost.game.mission.RecordCycleMission;
 import tourdelost.game.mission.HarborTasksMission;
@@ -46,7 +47,10 @@ public final class Levels {
             Map.of("A", "สำนักงานใบสั่งงาน", "B", "ฝ่ายต้นแบบ", "C", "แผนกบรรจุ", "D", "ห้องตรวจคุณภาพ", "E", "ฝ่ายรับรอง", "F", "คลังสินค้า", "G", "ลานจัดส่ง"), RecordCycleMission::new),
         level("L11", "Sweden", "ซ่อมวงรอด้วยฟิวส์ตัวเดียว",
             "เลือกปลด A→B, B→F หรือ F→G ได้ครั้งละหนึ่งเส้น ยืนที่ปลายเส้นแล้วส่งแผนเมื่อไม่มีวงรอ",
-            Map.of("A", "สำนักงานใบอนุญาต", "B", "ฝ่ายประปา", "C", "คลังส่งของ", "D", "โรงเรียนเทศบาล", "E", "ฝ่ายไฟฟ้า", "F", "ศูนย์ทดสอบ", "G", "ศูนย์ชุมชน", "H", "สถานีรถโดยสาร"), RepairCycleMission::new)
+            Map.of("A", "สำนักงานใบอนุญาต", "B", "ฝ่ายประปา", "C", "คลังส่งของ", "D", "โรงเรียนเทศบาล", "E", "ฝ่ายไฟฟ้า", "F", "ศูนย์ทดสอบ", "G", "ศูนย์ชุมชน", "H", "สถานีรถโดยสาร"), RepairCycleMission::new),
+        level("L12", "Brazil", "ตั้งจุดตรวจถนนก่อนขบวนเทศกาล",
+            "ตั้งจุดตรวจที่ปลายถนนอย่างน้อยหนึ่งด้านให้ครบทุกเส้น ใช้ไม่เกิน 6 ชุด วางและถอนได้ที่จุดที่ยืนอยู่",
+            Map.of("A", "ท่าเรือ", "B", "โรงเรียน", "C", "ตลาดชุมชน", "D", "สถานีรถโดยสาร", "E", "คลินิก", "F", "ลานเทศกาล", "G", "สวนชุมชน", "H", "ศูนย์อาสาสมัคร"), CheckpointMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,

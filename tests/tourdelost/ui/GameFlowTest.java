@@ -43,6 +43,7 @@ public final class GameFlowTest {
             case "L09" -> checkL09();
             case "L10" -> checkL10();
             case "L11" -> checkL11();
+            case "L12" -> checkL12();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -279,6 +280,29 @@ public final class GameFlowTest {
         wins("Acyclic Checker");
         press("เริ่มใหม่");
         expect("1 / 1", "ยังไม่ปลดเงื่อนไข");
+    }
+
+    private void checkL12() {
+        start("L12");
+        press("ตั้งจุดตรวจที่ C");
+        press("ส่งแผนจุดตรวจ");
+        expect("ยังมีถนน", "4 / 9");
+        noButton("เปิดบทเรียน");
+        walk("A");
+        press("ตั้งจุดตรวจที่ A");
+        press("ถอนจุดตรวจที่ A");
+        expect("5 / 6");
+        press("ตั้งจุดตรวจที่ A");
+        walk("C", "D");
+        press("ตั้งจุดตรวจที่ D");
+        walk("E");
+        press("ตั้งจุดตรวจที่ E");
+        expect("ดูแลถนน 9 / 9");
+        press("ส่งแผนจุดตรวจ");
+        expect("ใช้ 4 จุด");
+        wins("Approximated Vertex Cover");
+        press("เริ่มใหม่");
+        expect("6 / 6", "ดูแลถนน 0 / 9");
     }
 
     private void select(String id) {
