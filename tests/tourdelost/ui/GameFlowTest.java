@@ -2,7 +2,10 @@ package tourdelost.ui;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.util.ArrayList;
@@ -17,8 +20,10 @@ import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
 import tourdelost.game.Levels;
 import tourdelost.ui.LessonExpectations.ExpectedStep;
 
@@ -640,6 +645,9 @@ public final class GameFlowTest {
             int step = index + 1;
             expect("ขั้น " + step + " / " + total);
             checkLessonStep(expectedSteps.get(index), paintMap(), step);
+            if (index == 0 && algorithm.equals("BFS")) {
+                checkLessonScroll();
+            }
             boolean hasNext = step < total;
             require(button("ขั้นถัดไป").isEnabled() == hasNext, algorithm + " next button at step " + step);
             if (hasNext) {
@@ -659,6 +667,8 @@ public final class GameFlowTest {
 
     private void checkLessonStep(ExpectedStep expected, GraphMapPanel map, int step) {
         String context = expectedTheme + " lesson step " + step;
+        require(lessonScroll().getViewport().getViewPosition().equals(new Point()),
+            context + " should start at the top of the lesson");
         checkLessonTextBounds(context);
         boolean calculationMatches = screenText().contains(expected.calculation());
         require(calculationMatches,
@@ -669,20 +679,53 @@ public final class GameFlowTest {
         reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+
+        var compactSize = content.getSize();
+        content.setSize(1280, 720);
+        layout(content);
+        checkLessonTextBounds(context);
+        content.setSize(compactSize);
+        layout(content);
+    }
+
+    private JScrollPane lessonScroll() {
+        return components(current()).filter(JScrollPane.class::isInstance)
+            .map(JScrollPane.class::cast).findFirst().orElseThrow();
     }
 
     private void checkLessonTextBounds(String context) {
-        components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+        var viewport = lessonScroll().getViewport();
+        require(viewport.getView().getWidth() == viewport.getExtentSize().width,
+            context + " has text outside the viewport width");
+        components(viewport.getView()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
             .forEach(area -> {
-                try {
-                    var last = area.modelToView2D(area.getDocument().getLength());
-                    require(last != null && last.getMaxY() <= area.getHeight() + 1,
-                        context + " clips lesson text at " + content.getSize() + ": " + area.getText()
-                            + "; area height " + area.getHeight() + ", last line " + last);
-                } catch (javax.swing.text.BadLocationException failure) {
-                    throw new AssertionError(context, failure);
-                }
+                var last = lastLine(area);
+                require(last != null && last.getMaxY() <= area.getHeight() + 1,
+                    context + " clips lesson text at " + content.getSize() + ": " + area.getText()
+                        + "; area height " + area.getHeight() + ", last line " + last);
             });
+    }
+
+    private void checkLessonScroll() {
+        var scroll = lessonScroll();
+        var viewport = scroll.getViewport();
+        var calculation = components(viewport.getView()).filter(JTextArea.class::isInstance)
+            .map(JTextArea.class::cast)
+            .filter(area -> "การคำนวณ".equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        var finalLine = SwingUtilities.convertRectangle(calculation, lastLine(calculation).getBounds(), viewport.getView());
+        require(!viewport.getViewRect().contains(finalLine), "The compact L02 example should require scrolling");
+        scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            0, 10, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 30));
+        require(viewport.getViewRect().contains(finalLine), "Scrolling should reveal the full calculation");
+    }
+
+    private static Rectangle2D lastLine(JTextArea area) {
+        try {
+            return area.modelToView2D(area.getDocument().getLength());
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Cannot locate the final line of lesson text", failure);
+        }
     }
 
     private static int[] renderedPixels(GraphMapPanel map) {
