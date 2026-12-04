@@ -11,6 +11,7 @@ import tourdelost.world.WorldLevelMaps.LevelMap;
 public final class PowerExpansionMission extends Mission {
     private static final int BUDGET = 19;
     private final Set<String> powered = new LinkedHashSet<>();
+    private final Set<String> installed = new LinkedHashSet<>();
     private int spent;
 
     public PowerExpansionMission(LevelMap map) {
@@ -27,6 +28,11 @@ public final class PowerExpansionMission extends Mission {
     public List<String> progress() {
         return List.of("มีไฟแล้ว " + powered.size() + " / " + map.graph().nodes().size()
             + " · " + String.join(", ", powered));
+    }
+
+    @Override
+    public MapMarks mapMarks() {
+        return new MapMarks(powered, installed, List.of());
     }
 
     @Override
@@ -49,6 +55,7 @@ public final class PowerExpansionMission extends Mission {
             return MissionResult.rejected("งบติดตั้งไม่พอสำหรับสายนี้");
         }
         powered.add(target);
+        installed.add(edge.id());
         spent += edge.cost();
         if (powered.size() == map.graph().nodes().size()) {
             return MissionResult.won("สำเร็จ · ทุกอาคารมีไฟ ใช้งบ " + spent + " หน่วย");

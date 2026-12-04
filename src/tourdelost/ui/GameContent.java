@@ -145,7 +145,7 @@ final class GameContent extends JPanel {
 
     private void refreshGameplay() {
         List<MoveRecord> travelHistory = switch (level.id()) {
-            case "L01", "L02" -> session.travelHistory();
+            case "L01", "L02", "L03", "L04" -> session.travelHistory();
             default -> List.of();
         };
         gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),

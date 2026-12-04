@@ -4,6 +4,7 @@ import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
 
+import static tourdelost.ui.GameplayLayoutTest.button;
 import static tourdelost.ui.GameplayLayoutTest.checkGuideScroll;
 import static tourdelost.ui.GameplayLayoutTest.checkIntro;
 import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
@@ -146,6 +148,26 @@ public final class DesktopSmokeTest {
                     snapshot(game, snapshots, "L01-route");
                 });
             }
+            if (id.equals("L03") || id.equals("L04")) {
+                SwingUtilities.invokeAndWait(() -> {
+                    if (id.equals("L03")) {
+                        for (String node : List.of("A", "C", "D", "B", "D", "C", "A", "E", "F")) {
+                            GraphMapPanel map = paintedMap(game);
+                            clickMapPoint(game, map, map.nodeCenter(node));
+                        }
+                        require(paintedMap(game).nodeCenter("F").x > 0, "L03 did not reveal the watch cabin");
+                    } else {
+                        for (String action : List.of("ต่อสายไป B (3)", "ต่อสายไป D (5)")) {
+                            var button = button(game, action);
+                            require(button.getVisibleRect().equals(new Rectangle(button.getSize())),
+                                "L04 starting action is clipped: " + action);
+                        }
+                        click(game, "ต่อสายไป B (3)");
+                    }
+                    checkPlayingObjective(game, id);
+                    snapshot(game, snapshots, id + "-progress");
+                });
+            }
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "ส่งคำสั่งเริ่มด่านใหม่");
                 require(descendants(visibleCard(game)).filter(MissionBriefing.class::isInstance)
@@ -160,7 +182,7 @@ public final class DesktopSmokeTest {
         });
     }
 
-    private static void walkCanalRoute(GameContent game) {
+    private static GraphMapPanel paintedMap(GameContent game) {
         GraphMapPanel map = descendants(visibleCard(game)).filter(GraphMapPanel.class::isInstance)
             .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
         BufferedImage image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
@@ -170,6 +192,11 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
+        return map;
+    }
+
+    private static void walkCanalRoute(GameContent game) {
+        GraphMapPanel map = paintedMap(game);
         require(map.nodeCenter("A").y < map.nodeCenter("H").y
                 && map.nodeCenter("H").y < map.nodeCenter("S").y
                 && map.nodeCenter("T").x < map.nodeCenter("D").x
@@ -181,17 +208,21 @@ public final class DesktopSmokeTest {
                 point.translate(75 * map.getWidth() / CanalMapArt.MAP_WIDTH,
                     -60 * map.getHeight() / CanalMapArt.HEIGHT);
             }
-            Point onScreen = SwingUtilities.convertPoint(map, point, game);
-            require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,
-                "Canal road node is covered by another UI element: " + id);
-            map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
-                0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
-            map.finishCharacterAnimation();
+            clickMapPoint(game, map, point);
         }
         require(descendants(visibleCard(game)).filter(javax.swing.JLabel.class::isInstance)
             .map(javax.swing.JLabel.class::cast)
             .anyMatch(label -> "เดินแล้ว S → A → H".equals(label.getText())),
             "L01 footer did not record the completed route");
+    }
+
+    private static void clickMapPoint(GameContent game, GraphMapPanel map, Point point) {
+        Point onScreen = SwingUtilities.convertPoint(map, point, game);
+        require(SwingUtilities.getDeepestComponentAt(game, onScreen.x, onScreen.y) == map,
+            "Map location is covered by another UI element: " + point);
+        map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+            0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
+        map.finishCharacterAnimation();
     }
 
     private static void snapshot(GameContent game, Path snapshots, String name) {

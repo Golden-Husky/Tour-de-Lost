@@ -21,6 +21,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import tourdelost.world.MoveRecord;
@@ -38,7 +39,7 @@ final class CanalGameplayHud extends JPanel {
     private static final Color DONE = new Color(0xb2e9cf);
 
     private final transient CanalMapArt art;
-    private final boolean japan;
+    private final String levelId;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
@@ -63,13 +64,19 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel traveledRoute = centered("", 17);
     private final JLabel spentEnergy = centered("", 17);
     private final GraphMapPanel map;
+    private JScrollPane missionDetails;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable backAction, boolean japan) {
+                     Runnable backAction, String levelId) {
         super(null);
         this.map = map;
-        this.japan = japan;
-        art = japan ? JapanMapArt.createBoard() : new CanalMapArt();
+        this.levelId = levelId;
+        art = switch (levelId) {
+            case "L02" -> JapanMapArt.createBoard();
+            case "L03" -> NordicMapArt.norway();
+            case "L04" -> NordicMapArt.iceland();
+            default -> new CanalMapArt();
+        };
         setOpaque(true);
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
@@ -79,12 +86,12 @@ final class CanalGameplayHud extends JPanel {
         title.add(level, BorderLayout.NORTH);
         title.add(levelName, BorderLayout.CENTER);
         fillCard(energyCard, energy);
-        energy.setIcon(HudIcon.ENERGY);
+        energy.setIcon(levelId.equals("L03") ? HudIcon.SURVEY : HudIcon.ENERGY);
         fillCard(firstStep, inspection);
         fillCard(secondStep, delivery);
-        inspection.setIcon(japan ? null : HudIcon.THERMOMETER);
-        secondStep.setVisible(!japan);
-        if (japan) {
+        inspection.setIcon(levelId.equals("L01") ? HudIcon.THERMOMETER : null);
+        secondStep.setVisible(levelId.equals("L01"));
+        if (levelId.equals("L02")) {
             deliver.setText("ส่งอาหาร");
             deliver.getAccessibleContext().setAccessibleName("ส่งอาหาร");
         }
@@ -131,6 +138,18 @@ final class CanalGameplayHud extends JPanel {
         deliver.addActionListener(event -> action.accept("deliver"));
     }
 
+    void showMissionDetails(JScrollPane details) {
+        missionDetails = details;
+        firstStep.setVisible(false);
+        secondStep.setVisible(false);
+        details.getViewport().setBackground(PAPER);
+        if (details.getViewport().getView() instanceof JPanel list) {
+            list.setBackground(PAPER);
+            list.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 10));
+        }
+        mission.add(details);
+    }
+
     void update(GameplayViewState state, Set<String> completedLocations, List<MoveRecord> travelHistory) {
         level.setText(state.levelTitle());
         levelName.setText(state.objective().lines().findFirst().orElseThrow());
@@ -140,12 +159,14 @@ final class CanalGameplayHud extends JPanel {
             mission.revalidate();
         }
         energy.setText(state.resources().stream().findFirst()
-            .map(resource -> resource.label() + " " + resource.displayValue()).orElse(""));
+            .map(resource -> resource.label() + " " + resource.displayValue())
+            .orElseGet(() -> state.missions().stream().findFirst()
+                .map(GameplayViewState.MissionItem::description).orElse("")));
         position.setText("ตำแหน่ง: " + state.currentNodeId());
-        if (japan) {
+        if (levelId.equals("L02")) {
             firstStep.setFill(state.lessonAvailable() ? DONE : GOLD);
             inspection.setText(state.lessonAvailable() ? "1  ส่งอาหารสำเร็จ" : "1  ส่งอาหารที่ศูนย์เทศกาล T");
-        } else {
+        } else if (levelId.equals("L01")) {
             boolean inspected = completedLocations.contains("H");
             firstStep.setFill(inspected ? DONE : GOLD);
             secondStep.setFill(state.lessonAvailable() ? DONE : inspected ? GOLD : MUTED);
@@ -154,7 +175,8 @@ final class CanalGameplayHud extends JPanel {
             delivery.setIcon(inspected ? null : HudIcon.LOCK);
         }
         inspect.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("inspect")));
-        deliver.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
+        deliver.setVisible(missionDetails == null
+            && state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
         restart.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
         showStatus(state.statusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
@@ -172,7 +194,8 @@ final class CanalGameplayHud extends JPanel {
             traveledRoute.setText(route.toString());
         }
         int spent = moves.stream().mapToInt(MoveRecord::cost).sum();
-        spentEnergy.setText(japan ? "เดิน " + spent + " ช่วงถนน" : "ใช้พลังงาน " + spent + " หน่วย");
+        spentEnergy.setText(levelId.equals("L01") ? "ใช้พลังงาน " + spent + " หน่วย"
+            : "เดิน " + moves.size() + " ช่วงถนน");
         map.showTravelHistory(moves);
     }
 
@@ -217,15 +240,24 @@ final class CanalGameplayHud extends JPanel {
         objective.setBounds(inset, 65, contentWidth, objectiveHeight);
         int positionY = 72 + objectiveHeight;
         position.setBounds(inset, positionY, contentWidth, 23);
-        status.setBounds(inset, positionY + 24, contentWidth, 36);
-        int stepY = positionY + 63;
+        int statusHeight = 36;
+        if (missionDetails != null) {
+            var statusView = status.getUI().getRootView(status);
+            statusView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
+            statusHeight = Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)), 22, 36);
+        }
+        status.setBounds(inset, positionY + 24, contentWidth, statusHeight);
+        int stepY = positionY + 27 + statusHeight;
         int actionY = cardHeight - 108;
         int restartY = cardHeight - 53;
         int stepBottom = (inspect.isVisible() || deliver.isVisible() ? actionY : restartY) - 8;
-        int stepCount = japan ? 1 : 2;
+        int stepCount = secondStep.isVisible() ? 2 : 1;
         int stepHeight = Math.clamp((stepBottom - stepY - 8 * (stepCount - 1)) / stepCount, 0, 100);
         firstStep.setBounds(inset, stepY, contentWidth, stepHeight);
         secondStep.setBounds(inset, stepY + stepHeight + 8, contentWidth, stepHeight);
+        if (missionDetails != null) {
+            missionDetails.setBounds(inset, stepY, contentWidth, Math.max(0, stepBottom - stepY));
+        }
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
         int restartWidth = Math.min(168, contentWidth);
@@ -278,7 +310,7 @@ final class CanalGameplayHud extends JPanel {
     }
 
     private enum HudIcon implements Icon {
-        ENERGY, THERMOMETER, LOCK;
+        ENERGY, SURVEY, THERMOMETER, LOCK;
 
         @Override
         public int getIconWidth() {
@@ -299,6 +331,11 @@ final class CanalGameplayHud extends JPanel {
                 copy.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 switch (this) {
                     case ENERGY -> paintBolt(copy);
+                    case SURVEY -> {
+                        copy.setColor(INK);
+                        copy.drawRoundRect(3, 3, 16, 17, 5, 5);
+                        copy.drawPolyline(new int[] {6, 10, 16}, new int[] {12, 16, 8}, 3);
+                    }
                     case THERMOMETER -> paintThermometer(copy);
                     case LOCK -> paintLock(copy);
                 }
