@@ -45,6 +45,7 @@ public final class GameFlowTest {
             case "L11" -> checkL11();
             case "L12" -> checkL12();
             case "L13" -> checkL13();
+            case "L14" -> checkL14();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -336,6 +337,34 @@ public final class GameFlowTest {
         }
         press("ส่งผลทดสอบถนน");
         wins("Biconnected Components");
+    }
+
+    private void checkL14() {
+        start("L14");
+        walk("D");
+        press("ประมวลผล D");
+        expect("เกินช่องที่เหลือ", "2 / 2", "ประมวลผล 0 / 8");
+        noButton("เปิดบทเรียน");
+        walk("G");
+        press("ประมวลผล G");
+        walk("D", "E", "F", "H");
+        press("ประมวลผล H");
+        walk("F", "E", "D", "A");
+        press("ประมวลผล A");
+        walk("B", "C");
+        press("ประมวลผล C");
+        expect("คู่ใหม่สะสม B–D, B–F", "0 / 2");
+        walk("B", "A", "D");
+        press("ประมวลผล D");
+        walk("E", "F");
+        press("ประมวลผล F");
+        walk("C", "B");
+        press("ประมวลผล B");
+        walk("E");
+        press("ประมวลผล E");
+        wins("Cholesky (symbolic)");
+        press("เริ่มใหม่");
+        expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
     }
 
     private void select(String id) {
