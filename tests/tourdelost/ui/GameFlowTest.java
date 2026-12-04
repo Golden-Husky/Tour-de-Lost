@@ -7,6 +7,8 @@ import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
@@ -21,6 +23,9 @@ public final class GameFlowTest {
     private final JPanel content = new GameContent();
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 0) {
+            checkRealAnimation();
+        }
         SwingUtilities.invokeAndWait(() -> {
             List<String> available = IntStream.rangeClosed(1, 15)
                 .mapToObj(i -> String.format(Locale.ROOT, "L%02d", i))
@@ -30,6 +35,37 @@ public final class GameFlowTest {
                 System.out.println("PASS main game flow " + id);
             }
         });
+    }
+
+    private static void checkRealAnimation() throws Exception {
+        var started = new FutureTask<>(() -> {
+            var game = new GameFlowTest();
+            game.press("เริ่มเกม");
+            game.expect("L01", "ตำแหน่ง: S");
+            game.press("เริ่มภารกิจ");
+            game.clickMap("A");
+            game.expect("ตำแหน่ง: S", "11 / 11", "กำลังเดินไป A");
+            return game;
+        });
+        SwingUtilities.invokeLater(started);
+        GameFlowTest game = started.get(5, TimeUnit.SECONDS);
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            var arrived = new FutureTask<>(() -> {
+                if (!game.hasText("ตำแหน่ง: A")) {
+                    return false;
+                }
+                game.expect("8 / 11");
+                return true;
+            });
+            SwingUtilities.invokeLater(arrived);
+            if (arrived.get(1, TimeUnit.SECONDS)) {
+                System.out.println("PASS title quick start and real Swing movement timer");
+                return;
+            }
+            Thread.sleep(30);
+        }
+        throw new AssertionError("Swing animation timer did not complete the approved move");
     }
 
     private void check(String id) {
@@ -340,6 +376,16 @@ public final class GameFlowTest {
         }
         press("ส่งผลทดสอบถนน");
         wins("Biconnected Components");
+        press("เริ่มใหม่");
+        press("เริ่มภารกิจ");
+        walk("F", "E");
+        press("สร้างถนน E–H");
+        walk("H", "E");
+        for (String node : List.of("A", "B", "C", "D", "E", "F", "G", "H")) {
+            press("ทดสอบปิด " + node);
+        }
+        press("ส่งผลทดสอบถนน");
+        wins("Biconnected Components");
     }
 
     private void checkL14() {
@@ -372,7 +418,16 @@ public final class GameFlowTest {
 
     private void checkL03() {
         start("L03");
+        GraphMapPanel fog = paintMap();
+        var startPosition = fog.nodeCenter("S");
+        try {
+            fog.nodeCenter("F");
+            throw new AssertionError("F was visible before exploring");
+        } catch (IllegalStateException expected) {
+            // The map has no clickable point for a hidden location.
+        }
         walk("A");
+        require(paintMap().nodeCenter("S").equals(startPosition), "Exploration shifted the visible map");
         move("S");
         expect("ยังมีเพื่อนบ้านที่ต้องตรวจ");
         walk("C", "D", "B");
@@ -437,6 +492,17 @@ public final class GameFlowTest {
         wins("Endomorphism Animator");
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
+        press("เริ่มภารกิจ");
+        walk("E");
+        press("มอบ E ให้ B");
+        walk("F");
+        press("มอบ F ให้ A");
+        walk("G");
+        press("มอบ G ให้ B");
+        walk("H");
+        press("มอบ H ให้ C");
+        press("ส่งแผนมอบหมาย");
+        wins("Endomorphism Animator");
     }
 
     private void select(String id) {
@@ -466,10 +532,12 @@ public final class GameFlowTest {
         clickMap(node).finishCharacterAnimation();
     }
 
-    private GraphMapPanel clickMap(String node) {
+    private GraphMapPanel paintMap() {
+        content.setSize(944, 501);
+        layout(content);
         GraphMapPanel map = components(current()).filter(GraphMapPanel.class::isInstance)
             .map(GraphMapPanel.class::cast).findFirst().orElseThrow();
-        map.setSize(900, 500);
+        require(map.getWidth() > 0 && map.getHeight() > 0, "Map collapsed at minimum window size");
         var image = new BufferedImage(map.getWidth(), map.getHeight(), BufferedImage.TYPE_INT_ARGB);
         var graphics = image.createGraphics();
         try {
@@ -477,7 +545,22 @@ public final class GameFlowTest {
         } finally {
             graphics.dispose();
         }
+        return map;
+    }
+
+    private static void layout(Container container) {
+        container.doLayout();
+        for (Component component : container.getComponents()) {
+            if (component.isVisible() && component instanceof Container child) {
+                layout(child);
+            }
+        }
+    }
+
+    private GraphMapPanel clickMap(String node) {
+        GraphMapPanel map = paintMap();
         var point = map.nodeCenter(node);
+        require(map.contains(point), "Map node outside viewport: " + node);
         map.dispatchEvent(new MouseEvent(map, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
             0, point.x, point.y, 1, false, MouseEvent.BUTTON1));
         return map;
@@ -487,8 +570,14 @@ public final class GameFlowTest {
         expect("สำเร็จ");
         press("เปิดบทเรียน");
         expect(algorithm, "ขั้น 1 / ");
+        paintMap();
         press("ขั้นถัดไป");
         expect("ขั้น 2 / ");
+        paintMap();
+        while (button("ขั้นถัดไป").isEnabled()) {
+            press("ขั้นถัดไป");
+            paintMap();
+        }
         press("เริ่มสาธิตใหม่");
         expect("ขั้น 1 / ");
         press("ย้อนกลับ");
@@ -519,12 +608,20 @@ public final class GameFlowTest {
                 && (name.equals(button.getText()) || name.equals(button.getAccessibleContext().getAccessibleName())));
     }
 
-    private void expect(String... expected) {
-        var text = components(current()).map(component -> switch (component) {
+    private boolean hasText(String part) {
+        return screenText().stream().anyMatch(value -> value != null && value.contains(part));
+    }
+
+    private List<String> screenText() {
+        return components(current()).map(component -> switch (component) {
             case JLabel label -> label.getText();
             case JTextArea area -> area.getText();
             default -> "";
         }).toList();
+    }
+
+    private void expect(String... expected) {
+        var text = screenText();
         for (String part : expected) {
             require(text.stream().anyMatch(value -> value != null && value.contains(part)),
                 "Expected " + part + " in " + text);
