@@ -10,10 +10,9 @@ import java.awt.RenderingHints;
 import java.awt.font.TextLayout;
 import java.io.Serial;
 import java.util.Objects;
-import javax.swing.JButton;
 
 /** ปุ่มข้อความที่ใช้ร่วมกันในหน้าจอเมนูรอง */
-final class UiButton extends JButton {
+final class UiButton extends GameButton {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final int ARC_SIZE = 26;

@@ -20,10 +20,9 @@ import java.io.IOException;
 import java.io.Serial;
 import java.util.Locale;
 import javax.imageio.ImageIO;
-import javax.swing.JButton;
 import javax.swing.Timer;
 
-final class MapCard extends JButton {
+final class MapCard extends GameButton {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final String FONT_PATH = "/fonts/lilita-one/LilitaOne-Regular.ttf";
