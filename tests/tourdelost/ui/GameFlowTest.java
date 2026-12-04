@@ -40,6 +40,7 @@ public final class GameFlowTest {
             case "L06" -> checkL06();
             case "L07" -> checkL07();
             case "L08" -> checkL08();
+            case "L09" -> checkL09();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -205,6 +206,36 @@ public final class GameFlowTest {
         wins("Maximum Flow");
         press("เริ่มใหม่");
         expect("น้ำถึง T 5 / 7", "C→D · 2 / 2");
+    }
+
+    private void checkL09() {
+        start("L09");
+        walk("B", "E");
+        press("ทำงานที่ E");
+        expect("รองานที่ B, D", "0 / 7");
+        walk("B", "A");
+        press("ทำงานที่ A");
+        walk("D");
+        press("ทำงานที่ D");
+        walk("E");
+        press("ทำงานที่ E");
+        expect("รองานที่ B");
+        walk("B");
+        press("ทำงานที่ B");
+        walk("E");
+        press("ทำงานที่ E");
+        walk("F");
+        press("ทำงานที่ F");
+        expect("รองานที่ C");
+        walk("C");
+        press("ทำงานที่ C");
+        walk("F");
+        press("ทำงานที่ F");
+        walk("G");
+        press("เปิดประตูท่าเรือ");
+        wins("Topological Sort");
+        press("เริ่มใหม่");
+        expect("0 / 7", "ตำแหน่ง: A");
     }
 
     private void select(String id) {

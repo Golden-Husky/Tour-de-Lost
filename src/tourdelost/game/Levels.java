@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.HarborTasksMission;
 import tourdelost.game.mission.ValveCutMission;
 import tourdelost.game.mission.WaterFlowMission;
 import tourdelost.game.mission.PowerExpansionMission;
@@ -34,7 +35,10 @@ public final class Levels {
             "ปรับแผนเดิมจาก 5 เป็น 7 หน่วยต่อรอบ ให้ถึง T และให้น้ำเข้าออกทุกสถานีกลางสมดุล",
             Map.of("S", "อ่างเก็บน้ำ", "A", "ปั๊มเหนือ", "B", "ปั๊มใต้", "C", "สถานีแบ่งน้ำเหนือ", "D", "สถานีแบ่งน้ำใต้", "E", "บ่อพักชุมชน", "T", "แปลงเกษตรรวม"), map -> new WaterFlowMission(map, 7,
                 Map.of("pipe-sa", 4, "pipe-ac", 4, "pipe-sb", 1, "pipe-bd", 1,
-                    "pipe-ct", 2, "pipe-cd", 2, "pipe-de", 3, "pipe-et", 3)))
+                    "pipe-ct", 2, "pipe-cd", 2, "pipe-de", 3, "pipe-et", 3))),
+        level("L09", "Italy", "เปิดท่าเรือให้ทันวันงาน",
+            "เดินไปทำงานให้ครบทุกสถานที่แล้วเปิดประตู G งานที่มีลูกศรเข้าหลายเส้นต้องรองานต้นทางครบ",
+            Map.of("A", "สำนักงานอนุญาต", "B", "จุดตรวจท่าเรือ", "C", "สถานีวิทยุ", "D", "สถานีระบบน้ำ", "E", "ลานขนถ่าย", "F", "ศูนย์ตรวจความปลอดภัย", "G", "ประตูท่าเรือ"), HarborTasksMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,
