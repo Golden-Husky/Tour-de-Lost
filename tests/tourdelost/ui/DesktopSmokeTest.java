@@ -85,30 +85,33 @@ public final class DesktopSmokeTest {
             require(visibleCard(game) instanceof SettingsPanel, "Settings did not open");
             layout(game);
         });
-        // Let the slider receive its resize event before the settings card is painted.
-        SwingUtilities.invokeAndWait(() -> {
-            snapshot(game, snapshots, "settings");
-            checkLevelCards(game, snapshots);
-        });
+        SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, "settings"));
+        checkLevelCards(game, snapshots);
     }
 
-    private static void checkLevelCards(GameContent game, Path snapshots) {
-        click(game, "ย้อนกลับไปหน้าเริ่มเกม");
-        click(game, "เลือกด่าน");
-        require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
+    private static void checkLevelCards(GameContent game, Path snapshots) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            click(game, "ย้อนกลับไปหน้าเริ่มเกม");
+            click(game, "เลือกด่าน");
+            require(visibleCard(game) instanceof LevelSelectPanel, "Level selector did not open");
+        });
 
         for (int index = 1; index <= 15; index++) {
             String id = String.format(Locale.ROOT, "L%02d", index);
-            click(game, "เลือกด่าน " + id);
-            require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
-            click(game, "เริ่มภารกิจ");
-            snapshot(game, snapshots, id);
-            click(game, "ย้อนกลับไปหน้าก่อนหน้า");
+            SwingUtilities.invokeAndWait(() -> {
+                click(game, "เลือกด่าน " + id);
+                require(visibleCard(game) instanceof GameplayShellPanel, "Did not open " + id);
+                click(game, "เริ่มภารกิจ");
+                layout(game);
+            });
+            SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
+            SwingUtilities.invokeAndWait(() -> click(game, "ย้อนกลับไปหน้าก่อนหน้า"));
         }
-        click(game, "กลับหน้าเริ่มเกม");
+        SwingUtilities.invokeAndWait(() -> click(game, "กลับหน้าเริ่มเกม"));
     }
 
     private static void snapshot(GameContent game, Path snapshots, String name) {
+        requireVisibleButtonText(game, name);
         if (snapshots == null) {
             return;
         }
@@ -124,6 +127,16 @@ public final class DesktopSmokeTest {
         } finally {
             graphics.dispose();
         }
+    }
+
+    private static void requireVisibleButtonText(GameContent game, String screenName) {
+        descendants(visibleCard(game))
+            .filter(UiButton.class::isInstance)
+            .map(UiButton.class::cast)
+            .filter(Component::isVisible)
+            .forEach(button -> require(button.getText() != null && !button.getText().isBlank(),
+                "Visible button has no text on " + screenName + ": "
+                    + button.getAccessibleContext().getAccessibleName()));
     }
 
     private static void click(GameContent game, String name) {

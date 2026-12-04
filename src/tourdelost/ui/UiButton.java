@@ -7,6 +7,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.font.TextLayout;
 import java.io.Serial;
 import java.util.Objects;
 import javax.swing.JButton;
@@ -81,6 +82,8 @@ final class UiButton extends JButton {
         try {
             copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
+            copy.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int pressOffset = getModel().isPressed() ? 2 : 0;
             Color fill = getModel().isRollover() ? palette.hover() : palette.fill();
             copy.setColor(new Color(17, 31, 45, 65));
@@ -92,11 +95,24 @@ final class UiButton extends JButton {
             copy.setColor(palette.border());
             copy.drawRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
                 ARC_SIZE, ARC_SIZE);
+            paintText(copy, pressOffset);
         } finally {
             copy.dispose();
         }
-        setForeground(isEnabled() ? palette.text() : palette.disabledText());
-        super.paintComponent(graphics);
+    }
+
+    private void paintText(Graphics2D graphics, int pressOffset) {
+        String text = getText();
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        graphics.setFont(getFont());
+        graphics.setColor(isEnabled() ? palette.text() : palette.disabledText());
+        TextLayout layout = new TextLayout(text, getFont(), graphics.getFontRenderContext());
+        float x = Math.max(8.0f, (getWidth() - layout.getAdvance()) / 2.0f);
+        float y = ((getHeight() - layout.getAscent() - layout.getDescent()) / 2.0f)
+            + layout.getAscent() + pressOffset - 2.0f;
+        layout.draw(graphics, x, y);
     }
 
     private record ButtonPalette(

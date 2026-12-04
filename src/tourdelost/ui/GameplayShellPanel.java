@@ -5,10 +5,14 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.GridLayout;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.io.Serial;
+import java.text.BreakIterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -33,6 +37,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static final Color CREAM = new Color(255, 250, 237);
     private static final int SIDEBAR_WIDTH = 332;
     private static final int SIDEBAR_PADDING = 12;
+    private static final int SIDEBAR_TEXT_WIDTH = 270;
     private static final Color GREEN = new Color(28, 102, 78);
 
     private final transient Consumer<String> activitySelectedAction;
@@ -48,6 +53,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
     private final UiButton lessonButton;
+    private final JScrollPane hudScrollPane;
 
     GameplayShellPanel(
         CityTheme theme,
@@ -104,7 +110,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
         content.add(createMapColumn(), BorderLayout.CENTER);
-        content.add(createHudSidebar(), BorderLayout.EAST);
+        hudScrollPane = createHudSidebar();
+        content.add(hudScrollPane, BorderLayout.EAST);
         add(content, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ", SwingConstants.CENTER);
@@ -120,9 +127,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
     void updateView(Graph graph, GameplayViewState state, Map<String, String> places, MapMarks marks) {
         Objects.requireNonNull(state, "state");
+        boolean sidebarAtTop = hudScrollPane.getVerticalScrollBar().getValue()
+            == hudScrollPane.getVerticalScrollBar().getMinimum();
         titleLabel.setText(state.levelTitle());
         currentNodeLabel.setText("ตำแหน่ง: " + state.currentNodeId());
-        objectiveArea.setText(state.objective());
+        objectiveArea.setText(wrapThaiText(objectiveArea, state.objective()));
         objectiveArea.setCaretPosition(0);
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
         graphMapPanel.updateMissionMarks(marks);
@@ -133,6 +142,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         populateActions(state.actions());
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
+        if (sidebarAtTop) {
+            javax.swing.SwingUtilities.invokeLater(this::resetSidebarScroll);
+        }
     }
 
     void deactivate() {
@@ -254,8 +266,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private void populateMissions(List<GameplayViewState.MissionItem> missions) {
         missionListPanel.removeAll();
         for (GameplayViewState.MissionItem mission : missions) {
-            JTextArea row = new SidebarText(mission.description());
+            JTextArea row = new SidebarText("");
             row.setFont(UiFonts.create(Font.BOLD, 15));
+            row.setText(wrapThaiText(row, mission.description()));
             row.setForeground(missionColor(mission.status()));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
             row.setAlignmentX(LEFT_ALIGNMENT);
@@ -327,6 +340,47 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static void refreshList(JPanel panel) {
         panel.revalidate();
         panel.repaint();
+    }
+
+    static String wrapThaiText(JTextArea area, String text) {
+        Objects.requireNonNull(area, "area");
+        Objects.requireNonNull(text, "text");
+        FontMetrics metrics = area.getFontMetrics(area.getFont());
+        StringBuilder result = new StringBuilder(text.length());
+        String[] paragraphs = text.split("\\R", -1);
+        for (int paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
+            if (paragraphIndex > 0) {
+                result.append('\n');
+            }
+            appendWrappedParagraph(result, paragraphs[paragraphIndex], metrics);
+        }
+        return result.toString();
+    }
+
+    private static void appendWrappedParagraph(
+        StringBuilder result,
+        String paragraph,
+        FontMetrics metrics
+    ) {
+        BreakIterator iterator = BreakIterator.getLineInstance(Locale.forLanguageTag("th-TH"));
+        iterator.setText(paragraph);
+        StringBuilder line = new StringBuilder();
+        int start = iterator.first();
+        for (int end = iterator.next(); end != BreakIterator.DONE; start = end, end = iterator.next()) {
+            String segment = paragraph.substring(start, end);
+            if (!line.isEmpty()
+                && metrics.stringWidth(line.toString() + segment) > SIDEBAR_TEXT_WIDTH) {
+                result.append(line.toString().stripTrailing()).append('\n');
+                line.setLength(0);
+                segment = segment.stripLeading();
+            }
+            line.append(segment);
+        }
+        result.append(line.toString().stripTrailing());
+    }
+
+    private void resetSidebarScroll() {
+        hudScrollPane.getViewport().setViewPosition(new Point(0, 0));
     }
 
     void animateMove(String from, String to, Runnable completion) {

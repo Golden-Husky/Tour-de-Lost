@@ -6,7 +6,11 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Insets;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.io.Serial;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -18,6 +22,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 import javax.swing.SwingConstants;
+import javax.swing.plaf.basic.BasicSliderUI;
 
 /** หน้าตั้งค่าระดับเสียงเพลงและเอฟเฟกต์ */
 final class SettingsPanel extends ScreenBackgroundPanel {
@@ -96,6 +101,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
             BorderFactory.createLineBorder(NAVY, 3, true),
             BorderFactory.createEmptyBorder(26, 32, 26, 32)
         ));
+        card.setPreferredSize(new Dimension(820, 260));
 
         card.add(createSliderRow("เพลงประกอบ", musicSlider, musicValueLabel));
         card.add(Box.createVerticalStrut(20));
@@ -110,10 +116,9 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.gridx = 0;
         constraints.gridy = 0;
-        constraints.weightx = 1.0;
-        constraints.weighty = 1.0;
-        constraints.fill = GridBagConstraints.BOTH;
-        constraints.insets = new Insets(4, 130, 4, 130);
+        constraints.anchor = GridBagConstraints.CENTER;
+        constraints.fill = GridBagConstraints.NONE;
+        constraints.insets = new Insets(4, 4, 4, 4);
         area.add(card, constraints);
         return area;
     }
@@ -145,8 +150,9 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         JSlider slider = new JSlider(0, 100);
         slider.setOpaque(false);
         slider.setMajorTickSpacing(25);
-        slider.setPaintTicks(true);
+        slider.setPaintTicks(false);
         slider.setFocusable(true);
+        slider.setUI(new VolumeSliderUi(slider));
         slider.getAccessibleContext().setAccessibleName(accessibleName);
         return slider;
     }
@@ -230,5 +236,59 @@ final class SettingsPanel extends ScreenBackgroundPanel {
     private void updateDisplayedValues(SettingsViewState state) {
         musicValueLabel.setText(state.musicVolume() + "%");
         soundEffectValueLabel.setText(state.soundEffectVolume() + "%");
+    }
+
+    private static final class VolumeSliderUi extends BasicSliderUI {
+        private static final Color TRACK = new Color(191, 201, 195);
+        private static final Color ACTIVE_TRACK = new Color(28, 102, 78);
+        private static final Color THUMB = new Color(255, 207, 52);
+
+        private VolumeSliderUi(JSlider slider) {
+            super(slider);
+        }
+
+        @Override
+        public void paintTrack(Graphics graphics) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            try {
+                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+                int centerY = trackRect.y + (trackRect.height / 2);
+                int startX = trackRect.x;
+                int endX = trackRect.x + trackRect.width;
+                int valueX = xPositionForValue(slider.getValue());
+                copy.setStroke(new java.awt.BasicStroke(8.0f,
+                    java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                copy.setColor(TRACK);
+                copy.drawLine(startX, centerY, endX, centerY);
+                copy.setColor(ACTIVE_TRACK);
+                copy.drawLine(startX, centerY, valueX, centerY);
+            } finally {
+                copy.dispose();
+            }
+        }
+
+        @Override
+        public void paintThumb(Graphics graphics) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            try {
+                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+                Rectangle thumb = thumbRect;
+                copy.setColor(new Color(17, 31, 45, 65));
+                copy.fillOval(thumb.x + 2, thumb.y + 3, thumb.width - 2, thumb.height - 2);
+                copy.setColor(THUMB);
+                copy.fillOval(thumb.x, thumb.y, thumb.width - 2, thumb.height - 2);
+                copy.setColor(NAVY);
+                copy.drawOval(thumb.x, thumb.y, thumb.width - 2, thumb.height - 2);
+            } finally {
+                copy.dispose();
+            }
+        }
+
+        @Override
+        protected Dimension getThumbSize() {
+            return new Dimension(22, 22);
+        }
     }
 }
