@@ -17,6 +17,28 @@ public final class PipeNetwork {
     }
 
     public static Lesson maximumFlow(Graph graph, String source, String sink) {
+        var flow = augment(graph, source, sink);
+        var steps = new ArrayList<>(flow.steps());
+        steps.add(new Step("ได้ปริมาณสูงสุด", "ไม่มีเส้นทางเพิ่มน้ำจากต้นทางไปปลายทางในกราฟส่วนเหลือ",
+            "ปริมาณสูงสุด = " + flow.total() + " หน่วยต่อรอบ", Set.of(source, sink), Set.of()));
+        return new Lesson(graph, "Maximum Flow", "หาเส้นทางเพิ่มน้ำทีละรอบด้วย BFS บนกราฟส่วนเหลือ", steps);
+    }
+
+    public static Lesson minimumCut(Graph graph, String source, String sink) {
+        var flow = augment(graph, source, sink);
+        var steps = new ArrayList<>(flow.steps());
+        var cut = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE)
+            .filter(edge -> flow.reachable().contains(edge.fromNodeId()) && !flow.reachable().contains(edge.toNodeId()))
+            .toList();
+        steps.add(new Step("แยกฝั่งที่น้ำยังเดินทางถึง", "เมื่อเพิ่มน้ำไม่ได้แล้ว ไล่จากต้นทางตามกราฟส่วนเหลือ",
+            String.join(", ", flow.reachable().stream().sorted().toList()), flow.reachable(), Set.of()));
+        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ผลรวมความจุของท่อข้ามฝั่งเท่ากับปริมาณน้ำสูงสุด",
+            String.join(" + ", cut.stream().map(edge -> Integer.toString(edge.capacity().orElseThrow())).toList())
+                + " = " + flow.total(), flow.reachable(), Set.copyOf(cut.stream().map(Edge::id).toList())));
+        return new Lesson(graph, "Minimum Cut", "หาเครือข่ายท่อที่ตัดต้นทางออกจากปลายทางด้วยความจุรวมน้อยที่สุด", steps);
+    }
+
+    private static FlowRun augment(Graph graph, String source, String sink) {
         List<Edge> pipes = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
         Map<String, Integer> flow = new LinkedHashMap<>();
         pipes.forEach(pipe -> flow.put(pipe.id(), 0));
@@ -27,7 +49,7 @@ public final class PipeNetwork {
         while (true) {
             Map<String, Residual> reached = search(pipes, flow, source);
             if (!reached.containsKey(sink)) {
-                break;
+                return new FlowRun(steps, total, Set.copyOf(reached.keySet()));
             }
             var path = new ArrayList<Residual>();
             int change = Integer.MAX_VALUE;
@@ -53,10 +75,9 @@ public final class PipeNetwork {
                 "ปรับได้เท่ากับช่องว่างที่น้อยที่สุดของเส้นทาง การย้อนบนกราฟส่วนเหลือคือลดยอดเดิม",
                 String.join(", ", edits) + " · รวม " + total, nodes, edges));
         }
-        steps.add(new Step("ได้ปริมาณสูงสุด", "ไม่มีเส้นทางเพิ่มน้ำจากต้นทางไปปลายทางในกราฟส่วนเหลือ",
-            "ปริมาณสูงสุด = " + total + " หน่วยต่อรอบ", Set.of(source, sink), Set.of()));
-        return new Lesson(graph, "Maximum Flow", "หาเส้นทางเพิ่มน้ำทีละรอบด้วย BFS บนกราฟส่วนเหลือ", steps);
     }
+
+    private record FlowRun(List<Step> steps, int total, Set<String> reachable) { }
 
     private static Map<String, Residual> search(List<Edge> pipes, Map<String, Integer> flow, String source) {
         Map<String, Residual> reached = new LinkedHashMap<>();

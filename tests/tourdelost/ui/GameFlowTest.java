@@ -38,6 +38,7 @@ public final class GameFlowTest {
             case "L02" -> checkL02();
             case "L04" -> checkL04();
             case "L06" -> checkL06();
+            case "L07" -> checkL07();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -159,6 +160,29 @@ public final class GameFlowTest {
         for (int n = 0; n < times; n++) {
             press(name);
         }
+    }
+
+    private void checkL07() {
+        start("L07");
+        press("ปิด S→A");
+        expect("เกินงบ", "4 / 4");
+        walk("A");
+        press("ปิด A→C");
+        press("เปิด A→C");
+        expect("4 / 4");
+        press("ปิด A→C");
+        press("ทดสอบวาล์ว");
+        expect("น้ำยังไหลถึง T");
+        noButton("เปิดบทเรียน");
+        walk("C");
+        press("ปิด D→C");
+        walk("T");
+        press("ปิด E→T");
+        expect("0 / 4");
+        press("ทดสอบวาล์ว");
+        wins("Minimum Cut");
+        press("เริ่มใหม่");
+        expect("4 / 4", "A→C · เปิด");
     }
 
     private void select(String id) {
