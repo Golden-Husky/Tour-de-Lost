@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 
-/** Initial world maps from the 15-level design. L15 is pending. */
+/** Initial world maps from the 15-level design. */
 public final class WorldLevelMaps {
     public record LevelMap(String levelId, String startNodeId, Graph graph, List<Edge> candidateRoads) {
         public LevelMap {
@@ -79,6 +79,10 @@ public final class WorldLevelMaps {
         map("L14", "G", grid("A B C", "D E F", "G . H"), withServiceRoads(List.of(
             dataLink("AB"), dataLink("BC"), dataLink("AD"), dataLink("BE"), dataLink("CF"),
             dataLink("DE"), dataLink("EF"), dataLink("DG"), dataLink("FH")
+        ))),
+        map("L15", "A", grid("A B C D", "E F G H"), withServiceRoads(List.of(
+            dataLink("AB"), dataLink("BC"), dataLink("CD"), dataLink("AE"), dataLink("BF"),
+            dataLink("CG"), dataLink("DH"), dataLink("EF"), dataLink("FG"), dataLink("GH")
         )))
     );
 

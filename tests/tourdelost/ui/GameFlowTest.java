@@ -48,6 +48,7 @@ public final class GameFlowTest {
             case "L14" -> checkL14();
             case "L03" -> checkL03();
             case "L05" -> checkL05();
+            case "L15" -> checkL15();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -412,6 +413,30 @@ public final class GameFlowTest {
         wins("Kruskal");
         press("เริ่มใหม่");
         expect("22 / 22", "เริ่มงานแล้ว 0 / 2");
+    }
+
+    private void checkL15() {
+        start("L15");
+        noButton("มอบ A ให้ B");
+        press("ส่งแผนมอบหมาย");
+        expect("ต้องมอบหมายสถานี");
+        walk("E");
+        press("มอบ E ให้ A");
+        walk("F");
+        press("มอบ F ให้ C");
+        walk("G");
+        press("มอบ G ให้ D");
+        walk("H");
+        press("มอบ H ให้ C");
+        press("ส่งแผนมอบหมาย");
+        expect("ช่อง A–E ไม่มีช่องรองรับระหว่าง A กับ A");
+        noButton("เปิดบทเรียน");
+        walk("G", "F", "E");
+        press("มอบ E ให้ B");
+        press("ส่งแผนมอบหมาย");
+        wins("Endomorphism Animator");
+        press("เริ่มใหม่");
+        expect("E → รอมอบหมาย", "ตำแหน่ง: A");
     }
 
     private void select(String id) {

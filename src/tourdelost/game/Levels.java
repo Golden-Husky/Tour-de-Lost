@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.ServiceAssignmentMission;
 import tourdelost.game.mission.DistrictPowerMission;
 import tourdelost.game.mission.FogSurveyMission;
 import tourdelost.game.mission.ForecastMission;
@@ -66,7 +67,10 @@ public final class Levels {
             Map.of("S", "ฐานกู้ภัย", "A", "ตลาดปลา", "B", "สถานีเรือ", "C", "โรงเรียน", "D", "ประภาคาร", "E", "สถานีอากาศ", "F", "กระท่อมเวร"), FogSurveyMission::new),
         level("L05", "Germany", "สองทีมต่อไฟคนละย่าน",
             "สองสายแรกอยู่ภายในคนละเขต ตะวันตก A B E F และตะวันออก C D G H จากนั้นรวมคนละกลุ่มให้ครบภายใน 22 หน่วย",
-            Map.of("A", "สถานีจ่ายไฟ", "B", "ศาลากลาง", "C", "โรงเรียนอาชีพ", "D", "คลินิก", "E", "พิพิธภัณฑ์", "F", "ตลาดกลาง", "G", "ศูนย์กีฬา", "H", "สถานีรถไฟ"), DistrictPowerMission::new)
+            Map.of("A", "สถานีจ่ายไฟ", "B", "ศาลากลาง", "C", "โรงเรียนอาชีพ", "D", "คลินิก", "E", "พิพิธภัณฑ์", "F", "ตลาดกลาง", "G", "ศูนย์กีฬา", "H", "สถานีรถไฟ"), DistrictPowerMission::new),
+        level("L15", "Singapore", "รวมผู้ดูแลโดยคงช่องสื่อสาร",
+            "คงศูนย์ A–D ไว้ มอบหน้าที่สถานี E–H ให้ศูนย์หลัก ช่องเดิมทุกเส้นต้องมีช่องจริงระหว่างผู้รับหน้าที่",
+            Map.of("A", "ศูนย์เหนือ", "B", "ศูนย์การค้า", "C", "ศูนย์กลาง", "D", "ศูนย์ใต้", "E", "ท่าเรือ", "F", "ตลาด", "G", "โรงเรียน", "H", "โรงพยาบาล"), ServiceAssignmentMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,
