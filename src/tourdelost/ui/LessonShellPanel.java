@@ -328,6 +328,11 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private static final class LessonText extends JTextArea {
         @Serial
         private static final long serialVersionUID = 1L;
+        private static final int CARET_WIDTH = 1;
+
+        private LessonText() {
+            putClientProperty("caretWidth", CARET_WIDTH);
+        }
 
         @Override
         public Dimension getPreferredSize() {
@@ -342,7 +347,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
                 - scroll.getVerticalScrollBar().getPreferredSize().width;
             var insets = getInsets();
             var view = getUI().getRootView(this);
-            view.setSize(Math.max(1, width - insets.left - insets.right), Integer.MAX_VALUE);
+            int textWidth = Math.max(1, width - insets.left - insets.right - CARET_WIDTH);
+            view.setSize(textWidth, Integer.MAX_VALUE);
             int height = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
             return new Dimension(Math.max(1, width), height + insets.top + insets.bottom);
         }
