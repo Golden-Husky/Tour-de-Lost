@@ -1,36 +1,41 @@
 package tourdelost.ui;
 
 import java.awt.Font;
+import java.awt.FontFormatException;
+import java.awt.GraphicsEnvironment;
+import java.io.IOException;
 
-/** เลือกฟอนต์ที่แสดงภาษาไทยได้สำหรับทุกหน้าจอ */
+/** ฟอนต์ Prompt ที่มากับเกมสำหรับข้อความไทยใน Swing */
 public final class UiFonts {
-    private static final String THAI_SAMPLE = "ภาษาไทย";
-    private static final String[] CANDIDATES = {
-        "Tahoma",
-        "Leelawadee UI",
-        "Noto Sans Thai",
-        Font.SANS_SERIF
-    };
+    private static final Font REGULAR = load("Prompt-Regular.ttf");
+    private static final Font BOLD = load("Prompt-Bold.ttf");
 
     private UiFonts() {
     }
 
     static Font previewBody() {
-        Font font = new Font("Leelawadee UI", Font.PLAIN, 16);
-        if (font.getFamily().equalsIgnoreCase("Leelawadee UI")
-            && font.canDisplayUpTo("เริ่มใหม่ ต้นทุนรวม") == -1) {
-            return font;
-        }
         return create(Font.PLAIN, 16);
     }
 
     public static Font create(int style, int size) {
-        for (String candidate : CANDIDATES) {
-            Font font = new Font(candidate, style, size);
-            if (font.canDisplayUpTo(THAI_SAMPLE) == -1) {
-                return font;
+        Font face = (style & Font.BOLD) == 0 ? REGULAR : BOLD;
+        return (style & Font.ITALIC) == 0
+            ? face.deriveFont((float) size)
+            : face.deriveFont(Font.ITALIC, (float) size);
+    }
+
+    private static Font load(String name) {
+        String path = "/fonts/prompt/" + name;
+        try (var stream = UiFonts.class.getResourceAsStream(path)) {
+            if (stream == null) {
+                throw new IOException("Missing font: " + path);
             }
+            Font font = Font.createFont(Font.TRUETYPE_FONT, stream);
+            // Swing styled documents resolve font families by name.
+            GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+            return font;
+        } catch (IOException | FontFormatException failure) {
+            throw new IllegalStateException("Cannot load Thai font " + name, failure);
         }
-        throw new IllegalStateException("No installed font can display Thai text.");
     }
 }
