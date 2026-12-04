@@ -17,7 +17,7 @@ import tourdelost.world.Player;
 /** Commands for a single attempt, called on the Swing event dispatch thread. */
 public final class GameSession {
     private final Level level;
-    private final Player player;
+    private Player player;
     private Mission mission;
     private MissionResult result;
     private Move pending;
@@ -26,14 +26,13 @@ public final class GameSession {
 
     public GameSession(Level level) {
         this.level = level;
-        player = new Player(level.map().graph(), level.map().startNodeId());
         restart();
     }
 
     public void restart() {
         pending = null;
         mission = level.mission().apply(level.map());
-        player.reset();
+        player = new Player(mission.walkingGraph(), level.map().startNodeId());
         started = false;
         travelSpent = 0;
         result = MissionResult.active("อ่านโจทย์และดูแผนที่ แล้วกดเริ่มภารกิจ");
@@ -47,7 +46,7 @@ public final class GameSession {
         if (from.equals(to)) {
             return Optional.empty();
         }
-        Optional<Edge> road = level.map().graph().roadEdgesBetween(from, to).stream()
+        Optional<Edge> road = mission.walkingGraph().roadEdgesBetween(from, to).stream()
             .min(Comparator.comparingInt(Edge::cost));
         if (road.isEmpty()) {
             result = MissionResult.rejected("ไม่มีถนนตรงไป " + to);
@@ -80,7 +79,11 @@ public final class GameSession {
     public void perform(String id) {
         for (Action action : actions()) {
             if (action.id().equals(id) && action.enabled()) {
+                Graph previous = mission.walkingGraph();
                 result = action.perform().get();
+                if (previous != mission.walkingGraph()) {
+                    player.updateGraph(mission.walkingGraph());
+                }
                 checkStranded();
                 return;
             }
@@ -90,7 +93,7 @@ public final class GameSession {
     private void checkStranded() {
         if (started && !result.finished() && mission.travelBudget().isPresent()
             && !mission.canFinishHere(node())
-            && level.map().graph().outgoingEdges(node()).stream()
+            && mission.walkingGraph().outgoingEdges(node()).stream()
                 .noneMatch(edge -> edge.type() == Edge.Type.ROAD && edge.cost() <= travelRemaining())) {
             result = MissionResult.lost("ไม่สำเร็จ · ทรัพยากรเดินทางเหลือไม่พอไปทำภารกิจต่อ");
         }

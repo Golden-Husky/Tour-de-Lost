@@ -7,7 +7,7 @@ import java.util.Optional;
 
 /** Position and completed moves for one player on a graph. */
 public final class Player {
-    private final Graph graph;
+    private Graph graph;
     private final String startNodeId;
     private final List<MoveRecord> history = new ArrayList<>();
 
@@ -48,6 +48,17 @@ public final class Player {
             }
         }
         return Optional.empty();
+    }
+
+    /** Updates the road network while preserving the position and completed travel. */
+    public synchronized void updateGraph(Graph updated) {
+        Objects.requireNonNull(updated, "updated");
+        if (updated.findNode(startNodeId).isEmpty() || history.stream().anyMatch(move ->
+            updated.roadEdgesBetween(move.fromNodeId(), move.toNodeId()).stream()
+                .noneMatch(edge -> edge.id().equals(move.edgeId()) && edge.cost() == move.cost()))) {
+            throw new IllegalArgumentException("The updated graph must preserve completed travel.");
+        }
+        graph = updated;
     }
 
     public synchronized void reset() {

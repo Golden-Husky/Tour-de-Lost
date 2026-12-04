@@ -18,8 +18,12 @@ public abstract class Mission {
         this.map = map;
     }
 
-    public Graph visibleGraph() {
+    public Graph walkingGraph() {
         return map.graph();
+    }
+
+    public Graph visibleGraph() {
+        return walkingGraph();
     }
 
     public MapMarks mapMarks() {
