@@ -83,11 +83,12 @@ final class GameContent extends JPanel {
         session = new GameSession(level);
         gameplayBackScreen = backScreen;
         if (gameplayPanel != null) {
+            gameplayPanel.deactivate();
             remove(gameplayPanel);
         }
         gameplayPanel = new GameplayShellPanel(level.id(), CityTheme.forLevel(level.id()), level.map().graph(),
             gameplayState(), this::walk,
-            this::perform, this::restart, this::openLesson, this::leaveGameplay);
+            this::perform, this::restart, this::openLesson, this::openNextLevel, this::leaveGameplay);
         add(gameplayPanel, ScreenId.GAMEPLAY.name());
         refreshGameplay();
         showScreen(ScreenId.GAMEPLAY);
@@ -157,8 +158,16 @@ final class GameContent extends JPanel {
         var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList();
+        boolean won = status == MissionStatus.COMPLETED;
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, progress, actions, session.message(), status == MissionStatus.COMPLETED);
+            session.node(), resources, progress, actions, session.message(), won,
+            won && Levels.nextAfter(level.id()).isPresent());
+    }
+
+    private void openNextLevel() {
+        if (session.status() == Status.WON) {
+            Levels.nextAfter(level.id()).ifPresent(next -> openLevel(next, gameplayBackScreen));
+        }
     }
 
     private void openLesson() {

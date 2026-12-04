@@ -43,6 +43,7 @@ final class CanalGameplayHud extends JPanel {
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
     private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
+    private final UiButton nextLevel = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
     private final Card title = new Card(PAPER);
     private final Card energyCard = new Card(PAPER);
     private final Card mission = new Card(PAPER);
@@ -63,7 +64,7 @@ final class CanalGameplayHud extends JPanel {
     private final GraphMapPanel map;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable lessonAction, Runnable backAction) {
+                     Runnable lessonAction, Runnable nextLevelAction, Runnable backAction) {
         super(null);
         this.map = map;
         setOpaque(true);
@@ -90,6 +91,7 @@ final class CanalGameplayHud extends JPanel {
         mission.add(inspect);
         mission.add(deliver);
         mission.add(lesson);
+        mission.add(nextLevel);
         mission.add(restart);
         status.setOpaque(false);
         status.setEditable(false);
@@ -126,7 +128,10 @@ final class CanalGameplayHud extends JPanel {
         restart.addActionListener(event -> restartAction.run());
         inspect.addActionListener(event -> action.accept("inspect"));
         deliver.addActionListener(event -> action.accept("deliver"));
+        lesson.setFont(UiFonts.create(Font.BOLD, 16));
+        nextLevel.setFont(UiFonts.create(Font.BOLD, 16));
         lesson.addActionListener(event -> lessonAction.run());
+        nextLevel.addActionListener(event -> nextLevelAction.run());
     }
 
     void attachMap() {
@@ -149,6 +154,7 @@ final class CanalGameplayHud extends JPanel {
         inspect.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("inspect")));
         deliver.setVisible(state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
         lesson.setVisible(state.lessonAvailable());
+        nextLevel.setVisible(state.nextLevelAvailable());
         showStatus(state.statusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
     }
@@ -211,7 +217,10 @@ final class CanalGameplayHud extends JPanel {
         int actionY = cardHeight - 108;
         inspect.setBounds(inset, actionY, contentWidth, 48);
         deliver.setBounds(inset, actionY, contentWidth, 48);
-        lesson.setBounds(inset, actionY, contentWidth, 48);
+        int actionGap = 8;
+        int halfWidth = Math.max(0, (contentWidth - actionGap) / 2);
+        lesson.setBounds(inset, actionY, nextLevel.isVisible() ? halfWidth : contentWidth, 48);
+        nextLevel.setBounds(inset + halfWidth + actionGap, actionY, halfWidth, 48);
         int restartWidth = Math.min(168, contentWidth);
         restart.setBounds((cardWidth - restartWidth) / 2, cardHeight - 53, restartWidth, 44);
 

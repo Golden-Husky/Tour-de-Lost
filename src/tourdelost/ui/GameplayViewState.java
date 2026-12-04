@@ -13,7 +13,8 @@ record GameplayViewState(
     List<MissionItem> missions,
     List<ActionItem> actions,
     String statusMessage,
-    boolean lessonAvailable
+    boolean lessonAvailable,
+    boolean nextLevelAvailable
 ) {
     GameplayViewState {
         levelTitle = requireText(levelTitle, "levelTitle");
