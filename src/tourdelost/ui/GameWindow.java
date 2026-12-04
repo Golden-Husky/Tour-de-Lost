@@ -12,7 +12,8 @@ public final class GameWindow extends JFrame {
     public GameWindow() {
         super("Tour de Lost");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setContentPane(new GameContent());
+        var settings = AudioSettingsStore.forCurrentUser();
+        setContentPane(new GameContent(settings.load(), settings::save));
         setMinimumSize(new Dimension(960, 540));
         pack();
         setLocationRelativeTo(null);

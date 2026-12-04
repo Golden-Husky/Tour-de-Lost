@@ -9,24 +9,23 @@ import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.io.Serial;
 import java.util.Objects;
-import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
-import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 
-/** หน้าตั้งค่าเสียงที่ส่งค่าผ่าน callback โดยไม่บันทึกหรือควบคุมระบบเสียงเอง */
+/** หน้าตั้งค่าระดับเสียงเพลงและเอฟเฟกต์ */
 final class SettingsPanel extends ScreenBackgroundPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final Color NAVY = new Color(11, 40, 67);
     private static final Color GREEN = new Color(28, 102, 78);
 
-    private final transient Consumer<SettingsViewState> settingsChangedAction;
+    private final transient Predicate<SettingsViewState> saveSettings;
     private final JSlider musicSlider;
     private final JSlider soundEffectSlider;
     private final JLabel musicValueLabel;
@@ -36,14 +35,11 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
     SettingsPanel(
         SettingsViewState initialState,
-        Consumer<SettingsViewState> settingsChangedAction,
+        Predicate<SettingsViewState> saveSettings,
         Runnable backAction
     ) {
         Objects.requireNonNull(initialState, "initialState");
-        this.settingsChangedAction = Objects.requireNonNull(
-            settingsChangedAction,
-            "settingsChangedAction"
-        );
+        this.saveSettings = Objects.requireNonNull(saveSettings, "saveSettings");
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new BorderLayout(0, 16));
@@ -63,11 +59,6 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
         applyState(initialState);
         installChangeListeners();
-    }
-
-    void updateView(SettingsViewState state) {
-        applyState(Objects.requireNonNull(state, "state"));
-        statusLabel.setText("อัปเดตระดับเสียงที่แสดงจากระบบแล้ว");
     }
 
     private static JPanel createHeader(Runnable backAction) {
@@ -99,37 +90,12 @@ final class SettingsPanel extends ScreenBackgroundPanel {
             BorderFactory.createEmptyBorder(26, 32, 26, 32)
         ));
 
-        JLabel sectionTitle = new JLabel("เสียง");
-        sectionTitle.setForeground(NAVY);
-        sectionTitle.setFont(UiFonts.create(Font.BOLD, 28));
-        sectionTitle.setAlignmentX(LEFT_ALIGNMENT);
-
-        JTextArea detailArea = createTextArea(
-            "ปรับระดับเสียงเพลงและเสียงเอฟเฟกต์ "
-                + "ค่าที่เปลี่ยนจะถูกส่งให้ระบบเสียงผ่าน callback ภายหลัง",
-            Font.PLAIN,
-            17,
-            2
-        );
-        detailArea.setForeground(new Color(49, 61, 70));
-        detailArea.setAlignmentX(LEFT_ALIGNMENT);
-        detailArea.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
-
-        card.add(sectionTitle);
-        card.add(Box.createVerticalStrut(6));
-        card.add(detailArea);
-        card.add(Box.createVerticalStrut(24));
         card.add(createSliderRow("เพลงประกอบ", musicSlider, musicValueLabel));
         card.add(Box.createVerticalStrut(20));
         card.add(createSliderRow(
             "เสียงเอฟเฟกต์",
             soundEffectSlider,
             soundEffectValueLabel
-        ));
-        card.add(Box.createVerticalStrut(20));
-        card.add(createNoteArea(
-            "หน้าจอนี้ส่งค่าผ่าน callback เท่านั้น "
-                + "จึงยังไม่เปิด ปิด หรือบันทึกเสียงลงเครื่อง"
         ));
 
         JPanel area = new JPanel(new GridBagLayout());
@@ -168,17 +134,6 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         return row;
     }
 
-    private static JTextArea createNoteArea(String text) {
-        JTextArea note = createTextArea(text, Font.BOLD, 14, 2);
-        note.setOpaque(true);
-        note.setBackground(new Color(228, 244, 235));
-        note.setForeground(GREEN);
-        note.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
-        note.setAlignmentX(LEFT_ALIGNMENT);
-        note.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
-        return note;
-    }
-
     private static JSlider createVolumeSlider(String accessibleName) {
         JSlider slider = new JSlider(0, 100);
         slider.setOpaque(false);
@@ -198,7 +153,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
     private static JLabel createStatusLabel() {
         JLabel label = new JLabel(
-            "ค่าตัวอย่างยังไม่ถูกบันทึกถาวร",
+            "เลื่อนเป็น 0% เพื่อปิดเสียง",
             SwingConstants.CENTER
         );
         label.setOpaque(true);
@@ -222,19 +177,6 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         return footer;
     }
 
-    private static JTextArea createTextArea(String text, int style, int size, int rows) {
-        JTextArea area = new JTextArea(text);
-        area.setEditable(false);
-        area.setFocusable(false);
-        area.setOpaque(false);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setFont(UiFonts.create(style, size));
-        area.setRows(rows);
-        area.setBorder(null);
-        return area;
-    }
-
     private void installChangeListeners() {
         musicSlider.addChangeListener(event -> handleSettingsChanged());
         soundEffectSlider.addChangeListener(event -> handleSettingsChanged());
@@ -246,15 +188,19 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         }
         SettingsViewState state = readState();
         updateDisplayedValues(state);
-        statusLabel.setText("ส่งระดับเสียงผ่าน callback แล้ว • รอระบบจริงเชื่อมต่อ");
-        settingsChangedAction.accept(state);
+        if (!musicSlider.getValueIsAdjusting() && !soundEffectSlider.getValueIsAdjusting()) {
+            save(state, "บันทึกระดับเสียงแล้ว");
+        }
     }
 
     private void resetSettings() {
         SettingsViewState state = SettingsViewState.standard();
         applyState(state);
-        statusLabel.setText("คืนระดับเสียงเริ่มต้นแล้ว • ส่งค่าผ่าน callback แล้ว");
-        settingsChangedAction.accept(state);
+        save(state, "คืนระดับเสียงเริ่มต้นแล้ว");
+    }
+
+    private void save(SettingsViewState state, String success) {
+        statusLabel.setText(saveSettings.test(state) ? success : "บันทึกไม่ได้ · ใช้ค่าใหม่ในเกมรอบนี้");
     }
 
     private void applyState(SettingsViewState state) {

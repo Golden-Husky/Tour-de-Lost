@@ -2,6 +2,7 @@ package tourdelost.ui;
 
 import java.awt.CardLayout;
 import java.io.Serial;
+import java.util.function.Predicate;
 import javax.swing.JPanel;
 import tourdelost.game.GameSession;
 import tourdelost.game.Level;
@@ -26,12 +27,16 @@ final class GameContent extends JPanel {
     private GameSession session;
 
     GameContent() {
+        this(SettingsViewState.standard(), state -> true);
+    }
+
+    GameContent(SettingsViewState settings, Predicate<SettingsViewState> saveSettings) {
         setLayout(screens);
         titlePanel = new GamePanel(this::handleMenuAction);
         add(titlePanel, ScreenId.TITLE.name());
         add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
         add(new HowToPlayPanel(this::showTitle), ScreenId.HOW_TO_PLAY.name());
-        add(new SettingsPanel(SettingsViewState.standard(), state -> { }, this::showTitle),
+        add(new SettingsPanel(settings, saveSettings, this::showTitle),
             ScreenId.SETTINGS.name());
         showTitle();
     }
