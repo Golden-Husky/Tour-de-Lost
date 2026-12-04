@@ -16,11 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import tourdelost.world.Edge;
 import tourdelost.world.WorldLevelMaps;
 
-/** A low-resolution terrain layer. Landmarks and mission connections stay on the interactive board. */
+/** Pixel terrain with a finer raster than its layout grid, preserving landmark and route positions. */
 final class PixelMapBackdrop {
     private static final int SCALE = 3;
     private static final int WIDTH = 558;
     private static final int HEIGHT = 314;
+    private static final double DETAIL_SCALE = 1.5;
     private static final Map<String, BufferedImage> CACHE = new ConcurrentHashMap<>();
 
     private record Palette(int ground, int shade, int light, int soil, int stone, int water,
@@ -59,8 +60,10 @@ final class PixelMapBackdrop {
     private static BufferedImage render(String id, Map<String, CanalMapArt.Landmark> landmarks) {
         int country = Integer.parseInt(id.substring(1));
         var colors = palette(country);
-        var image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+        var image = new BufferedImage((int) (WIDTH * DETAIL_SCALE), (int) (HEIGHT * DETAIL_SCALE),
+            BufferedImage.TYPE_INT_RGB);
         var scene = image.createGraphics();
+        scene.scale(DETAIL_SCALE,DETAIL_SCALE);
         scene.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
         var random = new Random(2719L * country);
         var clearings = country == 3 ? List.<Rectangle2D.Double>of() : clearings(landmarks);
@@ -68,22 +71,28 @@ final class PixelMapBackdrop {
         try {
             paintGround(scene, colors, random, country);
             paintBorders(scene, country, colors);
-            if (country != 3) {
-                // The fog mission must not expose undiscovered locations or roads through its scenery.
-                scene.setColor(new Color(colors.soil));
-                for (var lot : clearings) {
-                    int x = (int) lot.x + 5;
-                    int y = (int) lot.getMaxY() - 14;
-                    scene.fillRect(x + 3,y,(int) lot.width - 6,16);
-                    scene.fillRect(x,y + 3,(int) lot.width,10);
-                }
-            }
             paintCountryFeature(scene,country,colors,clearings,corridors);
             paintDetails(scene, country, colors, random, clearings, corridors);
         } finally {
             scene.dispose();
         }
+        paintFineTexture(image,colors,country);
         return image;
+    }
+
+    private static void paintFineTexture(BufferedImage image, Palette colors, int country) {
+        var random = new Random(8123L * country);
+        for (int index = 0; index < 14000; index++) {
+            int x = random.nextInt(image.getWidth());
+            int y = random.nextInt(image.getHeight());
+            int ground = image.getRGB(x,y) & 0xffffff;
+            if (ground != colors.ground && ground != colors.shade && ground != colors.light) continue;
+            int delta = index % 2 == 0 ? 7 : -6;
+            int red = Math.clamp(((ground >> 16) & 255) + delta,0,255);
+            int green = Math.clamp(((ground >> 8) & 255) + delta,0,255);
+            int blue = Math.clamp((ground & 255) + delta,0,255);
+            image.setRGB(x,y,(red << 16) | (green << 8) | blue);
+        }
     }
 
     private static void paintGround(Graphics2D scene, Palette colors, Random random, int country) {
