@@ -22,7 +22,7 @@ prompts and the transparency cleanup prompt are saved beside the PNGs in
 and placement.
 
 All 15 boards use `PixelMapBackdrop` for their terrain. It draws a cached,
-837-by-471 pixel scene and scales it with nearest-neighbor interpolation.
+1674-by-942 pixel scene with layered terrain tones, grass tufts and paving and scales it with nearest-neighbor interpolation.
 Country palettes, trees, canals, farmland, docks and alpine features are drawn
 directly in Java; these backgrounds do not require generated image assets.
 The renderer reserves the landmark bounds and connection corridors before
