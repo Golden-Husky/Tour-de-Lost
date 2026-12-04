@@ -38,8 +38,8 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
     private final transient Predicate<SettingsViewState> saveSettings;
     private final transient Consumer<SettingsViewState> applyVolume;
-    private final transient BufferedImage backdrop = load("audio-settings-backdrop.png");
-    private final transient BufferedImage wordmark = load("audio-settings-wordmark.png");
+    private final transient BufferedImage backdrop = load("/images/maps/level-select-backdrop.png");
+    private final transient BufferedImage wordmark = load("/images/settings/audio-settings-wordmark.png");
     private final UiButton back = UiButton.outlinedSecondary("←  กลับเมนู", "ย้อนกลับไปหน้าเริ่มเกม", INK);
     private final JLabel status = label("", SwingConstants.CENTER);
     private final VolumeRow music;
@@ -228,8 +228,7 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         return new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     }
 
-    private static BufferedImage load(String name) {
-        String path = "/images/settings/" + name;
+    private static BufferedImage load(String path) {
         try (InputStream stream = SettingsPanel.class.getResourceAsStream(path)) {
             BufferedImage image = stream == null ? null : ImageIO.read(stream);
             if (image == null) {
