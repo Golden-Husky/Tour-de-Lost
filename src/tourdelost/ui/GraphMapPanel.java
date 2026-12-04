@@ -10,6 +10,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -18,10 +19,12 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.QuadCurve2D;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -290,8 +293,8 @@ final class GraphMapPanel extends JPanel {
     private Optional<String> findNodeAt(Point point) {
         return nodeCenters.entrySet().stream()
             .filter(entry -> entry.getValue().distance(point) <= NODE_HIT_RADIUS)
-            .map(Map.Entry::getKey)
-            .findFirst();
+            .min(Comparator.comparingDouble(entry -> entry.getValue().distanceSq(point)))
+            .map(Map.Entry::getKey);
     }
 
     @Override
@@ -349,7 +352,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private static int mapTopPadding(int height) {
-        return Math.min(165, Math.max(145, height / 3));
+        return Math.min(150, Math.max(64, height / 4));
     }
 
     private static int mapBottomPadding(int height) {
@@ -368,8 +371,7 @@ final class GraphMapPanel extends JPanel {
         graphics.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
             10.0f, new float[] {7.0f, 10.0f}, 0.0f));
         for (Edge road : candidateRoads) {
-            graphics.draw(new Line2D.Double(requireNodeCenter(road.fromNodeId()),
-                requireNodeCenter(road.toNodeId())));
+            graphics.draw(roadShape(requireNodeCenter(road.fromNodeId()), requireNodeCenter(road.toNodeId())));
         }
     }
 
@@ -378,55 +380,63 @@ final class GraphMapPanel extends JPanel {
         for (Edge edge : graph.edges()) {
             Point2D.Double from = requireNodeCenter(edge.fromNodeId());
             Point2D.Double to = requireNodeCenter(edge.toNodeId());
-            if (markedEdgeIds.contains(edge.id())) {
-                graphics.setColor(new Color(255, 151, 64, 185));
-                graphics.setStroke(new BasicStroke(
-                    12.0f,
-                    BasicStroke.CAP_ROUND,
-                    BasicStroke.JOIN_ROUND
-                ));
-                graphics.draw(new Line2D.Double(from, to));
+            boolean besideRoad = edge.type() != Edge.Type.ROAD
+                && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty();
+            if (besideRoad) {
+                paintParallelEdge(graphics, edge, from, to);
+            } else {
+                paintEdge(graphics, edge, from, to, from, to, edgeLabel(edge.cost(), edge.capacity()));
             }
-            EdgeStyle style = EdgeStyle.from(edge.type());
-            if (edge.type() != Edge.Type.ROAD
-                && !graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
-                paintParallelEdge(graphics, edge, from, to, style);
-                continue;
-            }
-            graphics.setColor(style.color());
-            graphics.setStroke(style.stroke());
-            graphics.draw(new Line2D.Double(from, to));
-            if (edge.direction() == Edge.Direction.DIRECTED) {
-                paintArrowHead(graphics, from, to, style.color());
-            }
-            paintEdgeLabel(graphics, edgeLabel(edge.cost(), edge.capacity()), from, to);
         }
     }
 
     /** Offset the mission edge and its label so the walking road stays visible. */
-    private static void paintParallelEdge(Graphics2D graphics, Edge edge, Point2D.Double from,
-                                          Point2D.Double to, EdgeStyle style) {
+    private void paintParallelEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to) {
         double length = from.distance(to);
         if (length == 0) {
             return;
         }
         double normalX = (from.y - to.y) / length;
         double normalY = (to.x - from.x) / length;
-        Graphics2D copy = (Graphics2D) graphics.create();
-        try {
-            copy.translate(15 * normalX, 15 * normalY);
-            copy.setColor(style.color());
-            copy.setStroke(style.stroke());
-            copy.draw(new Line2D.Double(from, to));
-            if (edge.direction() == Edge.Direction.DIRECTED) {
-                paintArrowHead(copy, from, to, style.color());
-            }
-            copy.translate(25 * normalX, 25 * normalY);
-            String label = Integer.toString(edge.capacity().orElse(edge.cost()));
-            paintEdgeLabel(copy, label, from, to);
-        } finally {
-            copy.dispose();
+        paintEdge(graphics, edge, shifted(from, normalX, normalY, 15), shifted(to, normalX, normalY, 15),
+            shifted(from, normalX, normalY, 40), shifted(to, normalX, normalY, 40),
+            Integer.toString(edge.capacity().orElse(edge.cost())));
+    }
+
+    private static Point2D.Double shifted(Point2D.Double point, double nx, double ny, double offset) {
+        return new Point2D.Double(point.x + offset * nx, point.y + offset * ny);
+    }
+
+    private void paintEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to,
+                           Point2D.Double labelFrom, Point2D.Double labelTo, String label) {
+        Shape line = edge.type() == Edge.Type.ROAD ? roadShape(from, to) : new Line2D.Double(from, to);
+        if (markedEdgeIds.contains(edge.id())) {
+            graphics.setColor(new Color(255, 151, 64, 185));
+            graphics.setStroke(new BasicStroke(12.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
         }
+        EdgeStyle style = EdgeStyle.from(edge.type());
+        graphics.setColor(style.color());
+        graphics.setStroke(style.stroke());
+        graphics.draw(line);
+        if (edge.direction() == Edge.Direction.DIRECTED) {
+            paintArrowHead(graphics, from, to, style.color());
+        }
+        if (line instanceof QuadCurve2D curve) {
+            double rise = (curve.getCtrlY() - from.y) / 2.0;
+            labelFrom = shifted(from, 0, 1, rise);
+            labelTo = shifted(to, 0, 1, rise);
+        }
+        paintEdgeLabel(graphics, label, labelFrom, labelTo);
+    }
+
+    private Shape roadShape(Point2D.Double from, Point2D.Double to) {
+        if (from.y == to.y && nodeCenters.values().stream().anyMatch(point -> point.y == from.y
+            && point.x > Math.min(from.x, to.x) && point.x < Math.max(from.x, to.x))) {
+            double rise = from.y < getHeight() / 2.0 ? -84.0 : 84.0;
+            return new QuadCurve2D.Double(from.x, from.y, (from.x + to.x) / 2.0, from.y + rise, to.x, to.y);
+        }
+        return new Line2D.Double(from, to);
     }
 
     private Point2D.Double requireNodeCenter(String nodeId) {
@@ -582,10 +592,11 @@ final class GraphMapPanel extends JPanel {
             Point2D.Double to = projection.project(
                 graph.findNode(motion.toNodeId()).orElseThrow()
             );
-            position = new Point2D.Double(
-                interpolate(from.x, to.x, easedProgress),
-                interpolate(from.y, to.y, easedProgress)
-            );
+            double y = interpolate(from.y, to.y, easedProgress);
+            if (roadShape(from, to) instanceof QuadCurve2D curve) {
+                y += 2.0 * easedProgress * (1.0 - easedProgress) * (curve.getCtrlY() - from.y);
+            }
+            position = new Point2D.Double(interpolate(from.x, to.x, easedProgress), y);
             bounce = Math.sin(progress * Math.PI * 8.0) * 3.0;
             pose = walkingPose(from, to, motion.elapsedNanos(now));
         }
@@ -627,20 +638,23 @@ final class GraphMapPanel extends JPanel {
         double bounce
     ) {
         BufferedImage image = playerSprites.frame(pose.frameIndex());
-        double x = position.x - (CHARACTER_WIDTH / 2.0);
-        double y = position.y - CHARACTER_HEIGHT + 23.0 + bounce;
+        double scale = Math.min(1.0, getHeight() / 400.0);
+        double spriteWidth = CHARACTER_WIDTH * scale;
+        double spriteHeight = CHARACTER_HEIGHT * scale;
+        double x = position.x - (spriteWidth / 2.0);
+        double y = position.y - spriteHeight + 23.0 * scale + bounce;
         AffineTransform transform = new AffineTransform();
         if (pose.flippedHorizontally()) {
-            transform.translate(x + CHARACTER_WIDTH, y);
+            transform.translate(x + spriteWidth, y);
             transform.scale(
-                -CHARACTER_WIDTH / (double) image.getWidth(),
-                CHARACTER_HEIGHT / (double) image.getHeight()
+                -spriteWidth / image.getWidth(),
+                spriteHeight / image.getHeight()
             );
         } else {
             transform.translate(x, y);
             transform.scale(
-                CHARACTER_WIDTH / (double) image.getWidth(),
-                CHARACTER_HEIGHT / (double) image.getHeight()
+                spriteWidth / image.getWidth(),
+                spriteHeight / image.getHeight()
             );
         }
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,

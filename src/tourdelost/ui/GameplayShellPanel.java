@@ -40,6 +40,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JLabel statusLabel;
     private final JTextArea objectiveArea;
     private final JPanel resourceListPanel;
+    private final JPanel resourceSection;
     private final JPanel missionListPanel;
     private final JPanel actionListPanel;
     private final GraphMapPanel graphMapPanel;
@@ -81,6 +82,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         objectiveArea = createObjectiveArea();
         resourceListPanel = createVerticalListPanel();
+        resourceSection = createVerticalListPanel();
+        resourceSection.add(createSectionTitle("ทรัพยากร"));
+        resourceSection.add(Box.createVerticalStrut(8));
+        resourceSection.add(resourceListPanel);
+        resourceSection.add(Box.createVerticalStrut(16));
         missionListPanel = createVerticalListPanel();
         actionListPanel = createVerticalListPanel();
 
@@ -110,6 +116,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
         graphMapPanel.updateMissionMarks(marks);
         lessonButton.setVisible(state.lessonAvailable());
+        resourceSection.setVisible(!state.resources().isEmpty());
         populateResources(state.resources());
         populateMissions(state.missions());
         populateActions(state.actions());
@@ -178,10 +185,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(objectiveArea);
         sidebar.add(Box.createVerticalStrut(18));
-        sidebar.add(createSectionTitle("ทรัพยากร"));
-        sidebar.add(Box.createVerticalStrut(8));
-        sidebar.add(resourceListPanel);
-        sidebar.add(Box.createVerticalStrut(18));
+        sidebar.add(resourceSection);
         sidebar.add(createSectionTitle("กิจกรรม"));
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(actionListPanel);
