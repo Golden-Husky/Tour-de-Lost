@@ -28,7 +28,7 @@ public final class AudioSettingsTest {
             Files.deleteIfExists(file);
             Files.deleteIfExists(folder);
         }
-        System.out.println("PASS audio settings apply, persist on release, reopen, and reset");
+        System.out.println("PASS audio settings apply, persist on release, and reopen");
     }
 
     private static void checkControls(AudioSettingsStore store) {
@@ -49,11 +49,12 @@ public final class AudioSettingsTest {
         settings = openSettings(store, audio);
         require(slider(settings, "ระดับเสียงเพลง").getValue() == 0, "Mute did not survive reopening");
         require(slider(settings, "ระดับเสียงเอฟเฟกต์").getValue() == 45, "Effect volume did not survive reopening");
-        button(settings, "ฟังเสียงเอฟเฟกต์ตัวอย่าง").doClick();
-        require(audio.cue == AudioPlayback.Cue.ACTION, "Preview did not send an effect");
-        button(settings, "คืนค่าระดับเสียงมาตรฐาน").doClick();
-        require(audio.volume.equals(SettingsViewState.standard()), "Reset did not update live volume");
-        require(store.load().equals(SettingsViewState.standard()), "Defaults not saved");
+        require(components(settings).filter(AbstractButton.class::isInstance).count() == 1,
+            "Audio settings should only have the Back button and volume sliders");
+        require(button(settings, "ย้อนกลับไปหน้าเริ่มเกม").isEnabled(), "Back button should be available");
+        slider(settings, "ระดับเสียงเอฟเฟกต์").setValue(100);
+        require(audio.volume.equals(new SettingsViewState(0, 100)), "Effect gain did not update independently");
+        require(store.load().equals(new SettingsViewState(0, 100)), "Maximum effect volume was not saved");
     }
 
     private static void checkSamplesAndMix() throws Exception {
