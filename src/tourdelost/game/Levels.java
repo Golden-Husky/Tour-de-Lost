@@ -7,6 +7,7 @@ import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 import java.util.Optional;
+import tourdelost.game.mission.RecordCycleMission;
 import tourdelost.game.mission.HarborTasksMission;
 import tourdelost.game.mission.ValveCutMission;
 import tourdelost.game.mission.WaterFlowMission;
@@ -38,7 +39,10 @@ public final class Levels {
                     "pipe-ct", 2, "pipe-cd", 2, "pipe-de", 3, "pipe-et", 3))),
         level("L09", "Italy", "เปิดท่าเรือให้ทันวันงาน",
             "เดินไปทำงานให้ครบทุกสถานที่แล้วเปิดประตู G งานที่มีลูกศรเข้าหลายเส้นต้องรองานต้นทางครบ",
-            Map.of("A", "สำนักงานอนุญาต", "B", "จุดตรวจท่าเรือ", "C", "สถานีวิทยุ", "D", "สถานีระบบน้ำ", "E", "ลานขนถ่าย", "F", "ศูนย์ตรวจความปลอดภัย", "G", "ประตูท่าเรือ"), HarborTasksMission::new)
+            Map.of("A", "สำนักงานอนุญาต", "B", "จุดตรวจท่าเรือ", "C", "สถานีวิทยุ", "D", "สถานีระบบน้ำ", "E", "ลานขนถ่าย", "F", "ศูนย์ตรวจความปลอดภัย", "G", "ประตูท่าเรือ"), HarborTasksMission::new),
+        level("L10", "South Korea", "หาวงรอในย่านโรงงาน",
+            "เดินไปเลือกจุดเริ่มบันทึก ตามลูกศรจริงโดยไม่ซ้ำจุดระหว่างทาง ปิดวงที่จุดเดิมแล้วส่งหลักฐาน",
+            Map.of("A", "สำนักงานใบสั่งงาน", "B", "ฝ่ายต้นแบบ", "C", "แผนกบรรจุ", "D", "ห้องตรวจคุณภาพ", "E", "ฝ่ายรับรอง", "F", "คลังสินค้า", "G", "ลานจัดส่ง"), RecordCycleMission::new)
     );
 
     private static Level level(String id, String country, String name, String objective,

@@ -41,6 +41,7 @@ public final class GameFlowTest {
             case "L07" -> checkL07();
             case "L08" -> checkL08();
             case "L09" -> checkL09();
+            case "L10" -> checkL10();
             default -> throw new AssertionError("Missing game flow test for " + id);
         }
     }
@@ -236,6 +237,24 @@ public final class GameFlowTest {
         wins("Topological Sort");
         press("เริ่มใหม่");
         expect("0 / 7", "ตำแหน่ง: A");
+    }
+
+    private void checkL10() {
+        start("L10");
+        press("เริ่มบันทึกวงที่ G");
+        move("F");
+        expect("ต้องเดินตามลูกศร", "ตำแหน่ง: G");
+        press("ส่งหลักฐานวง");
+        expect("ต้องปิดวง");
+        noButton("เปิดบทเรียน");
+        press("ล้างการบันทึก");
+        walk("F", "C", "B");
+        press("เริ่มบันทึกวงที่ B");
+        walk("E", "F", "C", "B");
+        press("ส่งหลักฐานวง");
+        wins("Acyclic Checker");
+        press("เริ่มใหม่");
+        expect("ตำแหน่ง: G", "เลือกจุดเริ่มบันทึกได้เอง");
     }
 
     private void select(String id) {
