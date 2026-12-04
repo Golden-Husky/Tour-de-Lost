@@ -1,9 +1,14 @@
 package tourdelost.ui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GradientPaint;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Graphics;
@@ -11,6 +16,7 @@ import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -18,6 +24,7 @@ import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
@@ -25,11 +32,15 @@ import javax.swing.SwingConstants;
 import javax.swing.plaf.basic.BasicSliderUI;
 
 /** หน้าตั้งค่าระดับเสียงเพลงและเอฟเฟกต์ */
-final class SettingsPanel extends ScreenBackgroundPanel {
+final class SettingsPanel extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final Color NAVY = new Color(11, 40, 67);
     private static final Color GREEN = new Color(28, 102, 78);
+    private static final Color PAPER = new Color(252, 246, 230);
+    private static final Color LINE = new Color(214, 206, 186);
+    private static final Color MUTED = new Color(72, 91, 86);
+    private static final Color GOLD = new Color(241, 193, 108);
 
     private final transient Predicate<SettingsViewState> saveSettings;
     private final transient Consumer<SettingsViewState> applyVolume;
@@ -52,74 +63,78 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         this.applyVolume = Objects.requireNonNull(applyVolume, "applyVolume");
         Objects.requireNonNull(backAction, "backAction");
 
-        setLayout(new BorderLayout(0, 16));
-        setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
-        add(createHeader(backAction), BorderLayout.NORTH);
+        setLayout(new BorderLayout());
+        setPreferredSize(new Dimension(1280, 720));
+        setMinimumSize(new Dimension(960, 540));
+        add(createLandscape(backAction), BorderLayout.CENTER);
 
         musicSlider = createVolumeSlider("ระดับเสียงเพลง");
         soundEffectSlider = createVolumeSlider("ระดับเสียงเอฟเฟกต์");
         musicValueLabel = createValueLabel();
         soundEffectValueLabel = createValueLabel();
-        add(createSettingsArea(), BorderLayout.CENTER);
-
-        UiButton resetButton = UiButton.secondary("คืนค่าเริ่มต้น", "คืนค่าระดับเสียงมาตรฐาน");
+        var resetButton = new SettingsButton("คืนค่าเริ่มต้น", "คืนค่าระดับเสียงมาตรฐาน", ButtonStyle.OUTLINE,
+            ControlIcon.RESET);
         resetButton.addActionListener(event -> resetSettings());
-        UiButton previewButton = UiButton.secondary("ฟังเสียงตัวอย่าง", "ฟังเสียงเอฟเฟกต์ตัวอย่าง");
+        var previewButton = new SettingsButton("ฟังเสียงตัวอย่าง", "ฟังเสียงเอฟเฟกต์ตัวอย่าง", ButtonStyle.PRIMARY,
+            ControlIcon.PLAY);
         previewButton.addActionListener(event -> previewEffect.run());
         statusLabel = createStatusLabel();
-        add(createFooter(previewButton, resetButton, statusLabel), BorderLayout.SOUTH);
+        add(createSettingsArea(previewButton, resetButton), BorderLayout.EAST);
 
         applyState(initialState);
         installChangeListeners();
     }
 
-    private static JPanel createHeader(Runnable backAction) {
-        UiButton backButton = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าเริ่มเกม");
+    private static JPanel createLandscape(Runnable backAction) {
+        var artwork = new LandscapePanel();
+        var backButton = new SettingsButton("ย้อนกลับ", "ย้อนกลับไปหน้าเริ่มเกม", ButtonStyle.BACK,
+            ControlIcon.BACK);
         backButton.addActionListener(event -> backAction.run());
-
-        JLabel titleLabel = new JLabel("ตั้งค่าเสียง", SwingConstants.CENTER);
-        titleLabel.setForeground(NAVY);
-        titleLabel.setFont(UiFonts.create(Font.BOLD, 38));
-
-        JPanel spacer = new JPanel();
-        spacer.setOpaque(false);
-        spacer.setPreferredSize(backButton.getPreferredSize());
-
-        JPanel header = new JPanel(new BorderLayout(18, 0));
-        header.setOpaque(false);
-        header.add(backButton, BorderLayout.WEST);
-        header.add(titleLabel, BorderLayout.CENTER);
-        header.add(spacer, BorderLayout.EAST);
-        return header;
+        JPanel navigation = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        navigation.setOpaque(false);
+        navigation.setBorder(BorderFactory.createEmptyBorder(24, 26, 0, 0));
+        navigation.add(backButton);
+        artwork.add(navigation, BorderLayout.NORTH);
+        return artwork;
     }
 
-    private JPanel createSettingsArea() {
-        JPanel card = new JPanel();
-        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBackground(new Color(255, 250, 237, 242));
-        card.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(NAVY, 3, true),
-            BorderFactory.createEmptyBorder(26, 32, 26, 32)
-        ));
-        card.setPreferredSize(new Dimension(820, 260));
-
-        card.add(createSliderRow("เพลงประกอบ", musicSlider, musicValueLabel));
-        card.add(Box.createVerticalStrut(20));
-        card.add(createSliderRow(
-            "เสียงเอฟเฟกต์",
-            soundEffectSlider,
-            soundEffectValueLabel
-        ));
-
+    private JPanel createSettingsArea(SettingsButton previewButton, SettingsButton resetButton) {
         JPanel area = new JPanel(new GridBagLayout());
-        area.setOpaque(false);
+        area.setBackground(PAPER);
+        area.setPreferredSize(new Dimension(462, 0));
+        area.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, LINE));
+
+        JLabel title = new JLabel("ตั้งค่าเสียง");
+        title.setForeground(NAVY);
+        title.setFont(UiFonts.create(Font.BOLD, 39));
+        title.setAlignmentX(LEFT_ALIGNMENT);
+
+        JPanel controls = new JPanel();
+        controls.setOpaque(false);
+        controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
+        controls.add(title);
+        controls.add(Box.createVerticalStrut(30));
+        controls.add(createSliderRow("เพลงประกอบ", musicSlider, musicValueLabel));
+        controls.add(Box.createVerticalStrut(20));
+        controls.add(createSliderRow("เสียงเอฟเฟกต์", soundEffectSlider, soundEffectValueLabel));
+        controls.add(Box.createVerticalStrut(22));
+        controls.add(statusLabel);
+        controls.add(Box.createVerticalStrut(16));
+
+        JPanel actions = new JPanel();
+        actions.setLayout(new BoxLayout(actions, BoxLayout.X_AXIS));
+        actions.setOpaque(false);
+        actions.setAlignmentX(LEFT_ALIGNMENT);
+        actions.add(previewButton);
+        actions.add(Box.createHorizontalStrut(10));
+        actions.add(resetButton);
+        controls.add(actions);
+
         GridBagConstraints constraints = new GridBagConstraints();
-        constraints.gridx = 0;
-        constraints.gridy = 0;
-        constraints.anchor = GridBagConstraints.CENTER;
-        constraints.fill = GridBagConstraints.NONE;
-        constraints.insets = new Insets(4, 4, 4, 4);
-        area.add(card, constraints);
+        constraints.weightx = 1;
+        constraints.fill = GridBagConstraints.HORIZONTAL;
+        constraints.insets = new Insets(24, 36, 24, 36);
+        area.add(controls, constraints);
         return area;
     }
 
@@ -131,16 +146,18 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         JLabel nameLabel = new JLabel(label);
         nameLabel.setForeground(NAVY);
         nameLabel.setFont(UiFonts.create(Font.BOLD, 19));
+        nameLabel.setLabelFor(slider);
 
         JPanel heading = new JPanel(new BorderLayout(12, 0));
         heading.setOpaque(false);
         heading.add(nameLabel, BorderLayout.WEST);
         heading.add(valueLabel, BorderLayout.EAST);
 
-        JPanel row = new JPanel(new BorderLayout(0, 8));
+        JPanel row = new JPanel(new BorderLayout(0, 3));
         row.setOpaque(false);
         row.setAlignmentX(LEFT_ALIGNMENT);
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 92));
+        row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+        slider.setPreferredSize(new Dimension(280, 41));
         row.add(heading, BorderLayout.NORTH);
         row.add(slider, BorderLayout.CENTER);
         return row;
@@ -165,26 +182,11 @@ final class SettingsPanel extends ScreenBackgroundPanel {
     }
 
     private static JLabel createStatusLabel() {
-        JLabel label = new JLabel(
-            "เลื่อนเป็น 0% เพื่อปิดเสียง",
-            SwingConstants.CENTER
-        );
-        label.setOpaque(true);
-        label.setBackground(new Color(11, 40, 67, 225));
-        label.setForeground(Color.WHITE);
-        label.setFont(UiFonts.create(Font.BOLD, 15));
-        label.setBorder(BorderFactory.createEmptyBorder(9, 14, 9, 14));
+        JLabel label = new JLabel("เลื่อนเป็น 0% เพื่อปิดเสียง");
+        label.setForeground(MUTED);
+        label.setFont(UiFonts.create(Font.PLAIN, 14));
+        label.setAlignmentX(LEFT_ALIGNMENT);
         return label;
-    }
-
-    private static JPanel createFooter(UiButton previewButton, UiButton resetButton, JLabel statusLabel) {
-
-        JPanel footer = new JPanel(new BorderLayout(18, 0));
-        footer.setOpaque(false);
-        footer.add(previewButton, BorderLayout.WEST);
-        footer.add(statusLabel, BorderLayout.CENTER);
-        footer.add(resetButton, BorderLayout.EAST);
-        return footer;
     }
 
     private void installChangeListeners() {
@@ -238,10 +240,138 @@ final class SettingsPanel extends ScreenBackgroundPanel {
         soundEffectValueLabel.setText(state.soundEffectVolume() + "%");
     }
 
+    private static final class LandscapePanel extends JPanel {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        private final transient BufferedImage scene = TitleAssets.lobbyLandscape();
+
+        private LandscapePanel() {
+            super(new BorderLayout());
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            super.paintComponent(graphics);
+            Graphics2D copy = (Graphics2D) graphics.create();
+            try {
+                copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                double scale = Math.max(getWidth() / (double) scene.getWidth(),
+                    getHeight() / (double) scene.getHeight());
+                int width = (int) Math.ceil(scene.getWidth() * scale);
+                int height = (int) Math.ceil(scene.getHeight() * scale);
+                copy.drawImage(scene, (getWidth() - width) / 2, (getHeight() - height) / 2,
+                    width, height, null);
+                copy.setPaint(new GradientPaint(0, 0, new Color(11, 40, 67, 111),
+                    0, 170, new Color(11, 40, 67, 0)));
+                copy.fillRect(0, 0, getWidth(), 170);
+            } finally {
+                copy.dispose();
+            }
+        }
+    }
+
+    private enum ButtonStyle {
+        BACK(new Color(15, 41, 57, 218), new Color(32, 62, 76), new Color(255, 246, 224), GOLD),
+        PRIMARY(GREEN, new Color(35, 121, 94), Color.WHITE, GREEN),
+        OUTLINE(PAPER, new Color(235, 228, 208), NAVY, new Color(151, 160, 140));
+
+        private final Color fill;
+        private final Color hover;
+        private final Color text;
+        private final Color border;
+
+        ButtonStyle(Color fill, Color hover, Color text, Color border) {
+            this.fill = fill;
+            this.hover = hover;
+            this.text = text;
+            this.border = border;
+        }
+    }
+
+    private static final class SettingsButton extends GameButton {
+        @Serial
+        private static final long serialVersionUID = 1L;
+        private final ButtonStyle style;
+
+        private SettingsButton(String text, String name, ButtonStyle style, ControlIcon icon) {
+            super(text);
+            this.style = style;
+            getAccessibleContext().setAccessibleName(name);
+            setIcon(icon);
+            setIconTextGap(8);
+            setFont(UiFonts.create(Font.BOLD, 16));
+            setForeground(style.text);
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setRolloverEnabled(true);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setBorder(BorderFactory.createEmptyBorder(11, 15, 11, 15));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D copy = (Graphics2D) graphics.create();
+            try {
+                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color fill = getModel().isPressed() ? style.hover.darker()
+                    : getModel().isRollover() ? style.hover : style.fill;
+                copy.setColor(fill);
+                copy.fillRoundRect(2, 2, getWidth() - 4, getHeight() - 4, 14, 14);
+                copy.setColor(style.border);
+                copy.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 14, 14);
+                if (isFocusOwner()) {
+                    copy.setColor(style == ButtonStyle.BACK ? PAPER : GREEN);
+                    copy.setStroke(new BasicStroke(1.5f));
+                    copy.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 17, 17);
+                }
+            } finally {
+                copy.dispose();
+            }
+            super.paintComponent(graphics);
+        }
+    }
+
+    private enum ControlIcon implements Icon {
+        BACK, PLAY, RESET;
+
+        @Override
+        public int getIconWidth() {
+            return 16;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 16;
+        }
+
+        @Override
+        public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            Graphics2D copy = (Graphics2D) graphics.create(x, y, 16, 16);
+            try {
+                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                copy.setColor(component.getForeground());
+                copy.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                switch (this) {
+                    case BACK -> {
+                        copy.drawPolyline(new int[] {8, 3, 8}, new int[] {4, 8, 12}, 3);
+                        copy.drawLine(3, 8, 13, 8);
+                    }
+                    case PLAY -> copy.fillPolygon(new int[] {5, 5, 13}, new int[] {3, 13, 8}, 3);
+                    case RESET -> {
+                        copy.drawArc(3, 3, 10, 10, 145, 290);
+                        copy.drawPolyline(new int[] {2, 2, 6}, new int[] {3, 7, 7}, 3);
+                    }
+                }
+            } finally {
+                copy.dispose();
+            }
+        }
+    }
+
     private static final class VolumeSliderUi extends BasicSliderUI {
-        private static final Color TRACK = new Color(191, 201, 195);
-        private static final Color ACTIVE_TRACK = new Color(28, 102, 78);
-        private static final Color THUMB = new Color(255, 207, 52);
+        private static final Color TRACK = new Color(213, 218, 201);
 
         private VolumeSliderUi(JSlider slider) {
             super(slider);
@@ -255,14 +385,15 @@ final class SettingsPanel extends ScreenBackgroundPanel {
                     RenderingHints.VALUE_ANTIALIAS_ON);
                 int centerY = trackRect.y + (trackRect.height / 2);
                 int startX = trackRect.x;
-                int endX = trackRect.x + trackRect.width;
+                int endX = trackRect.x + trackRect.width - 1;
                 int valueX = xPositionForValue(slider.getValue());
-                copy.setStroke(new java.awt.BasicStroke(8.0f,
-                    java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+                copy.setStroke(new BasicStroke(6.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 copy.setColor(TRACK);
                 copy.drawLine(startX, centerY, endX, centerY);
-                copy.setColor(ACTIVE_TRACK);
-                copy.drawLine(startX, centerY, valueX, centerY);
+                if (valueX > startX) {
+                    copy.setColor(GREEN);
+                    copy.drawLine(startX, centerY, valueX, centerY);
+                }
             } finally {
                 copy.dispose();
             }
@@ -275,12 +406,14 @@ final class SettingsPanel extends ScreenBackgroundPanel {
                 copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
                 Rectangle thumb = thumbRect;
-                copy.setColor(new Color(17, 31, 45, 65));
-                copy.fillOval(thumb.x + 2, thumb.y + 3, thumb.width - 2, thumb.height - 2);
-                copy.setColor(THUMB);
-                copy.fillOval(thumb.x, thumb.y, thumb.width - 2, thumb.height - 2);
-                copy.setColor(NAVY);
-                copy.drawOval(thumb.x, thumb.y, thumb.width - 2, thumb.height - 2);
+                if (slider.isFocusOwner() || isDragging()) {
+                    copy.setColor(new Color(28, 102, 78, 48));
+                    copy.fillOval(thumb.x, thumb.y, thumb.width, thumb.height);
+                }
+                copy.setColor(isDragging() ? GOLD : GREEN);
+                copy.fillOval(thumb.x + 3, thumb.y + 3, thumb.width - 6, thumb.height - 6);
+                copy.setColor(PAPER);
+                copy.fillOval(thumb.x + 9, thumb.y + 9, thumb.width - 18, thumb.height - 18);
             } finally {
                 copy.dispose();
             }
@@ -288,7 +421,12 @@ final class SettingsPanel extends ScreenBackgroundPanel {
 
         @Override
         protected Dimension getThumbSize() {
-            return new Dimension(22, 22);
+            return new Dimension(23, 23);
+        }
+
+        @Override
+        public void paintFocus(Graphics graphics) {
+            // The thumb carries the focus ring.
         }
     }
 }
