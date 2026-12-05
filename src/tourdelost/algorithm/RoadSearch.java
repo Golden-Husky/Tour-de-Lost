@@ -22,10 +22,10 @@ public final class RoadSearch {
         List<Step> steps = new ArrayList<>();
         int toStop = shortest(graph, start, stop, steps);
         int toGoal = shortest(graph, stop, goal, steps);
-        steps.add(new Step("รวมต้นทุนสองช่วง", "เส้นทางที่ส่งยาได้ต้องผ่านศูนย์ตรวจยาก่อนโรงพยาบาล",
+        steps.add(new Step("รวมต้นทุนสองช่วง", "บวกค่าจากคลังยาไปศูนย์ตรวจ กับค่าจากศูนย์ตรวจไปโรงพยาบาล จึงได้พลังงานต่ำสุดสำหรับเส้นทางที่ส่งยาได้",
             toStop + " + " + toGoal + " = " + (toStop + toGoal) + " หน่วย", Set.of(start, stop, goal), Set.of()));
-        return new Lesson(graph, "Dijkstra", "เลือกจุดที่มีต้นทุนสะสมน้อยที่สุด แล้วทดสอบทางอ้อมไปเพื่อนบ้าน "
-            + "คำนวณแยกเป็นช่วงถึงศูนย์ตรวจยาและช่วงจากศูนย์ตรวจยาไปโรงพยาบาล", steps);
+        return new Lesson(graph, "Dijkstra", "ต้นทุนคือพลังงานรวมจากจุดเริ่ม เลือกจุดที่มียอดน้อยสุดในบรรดาจุดที่ยังไม่ยืนยัน "
+            + "แล้วลองต่อถนนทีละเส้น ถ้าได้ยอดถูกลงให้จำค่าใหม่ วิธีนี้ใช้ได้เพราะทุกถนนมีต้นทุนไม่ติดลบ", steps);
     }
 
     private static int shortest(Graph graph, String start, String goal, List<Step> steps) {
@@ -41,7 +41,7 @@ public final class RoadSearch {
             }
             Edge incoming = previous.get(visit.node());
             steps.add(new Step("ยืนยันต้นทุนถึง " + visit.node(),
-                "ช่วง " + start + " → " + goal + " เลือกจุดที่มีต้นทุนสะสมน้อยที่สุดในคิว",
+                "ช่วง " + start + " → " + goal + " ยืนยันจุดที่มียอดต่ำสุด เส้นที่ไฮไลต์คือถนนเส้นสุดท้ายที่พามาถึงจุดนี้",
                 start + " → " + visit.node() + " = " + visit.distance(), Set.of(visit.node()),
                 incoming == null ? Set.of() : Set.of(incoming.id())));
             if (visit.node().equals(goal)) {
