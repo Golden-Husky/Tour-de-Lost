@@ -152,7 +152,8 @@ final class LessonExpectations {
                     Set.of("pipe-ac", "pipe-dc", "pipe-et")));
             case "L08" -> List.of(
                 flow(graph, "น้ำถึง T = 5", "ST", "sa sb ac bd ct de et cd"),
-                flow(graph, "S→B +2, B→D +2, C→D −2, C→T +2 · รวม 7", "SBDCT", "sb bd cd ct"),
+                new ExpectedStep(graph, "S→B +2, B→D +2, C→D −2, C→T +2 · รวม 7",
+                    Set.of("S", "B", "D", "C", "T"), Set.of("pipe-sb", "pipe-bd", "pipe-ct"), Set.of("pipe-cd")),
                 step(graph, "ปริมาณสูงสุด = 7 หน่วยต่อรอบ", "ST"));
             default -> throw new IllegalArgumentException(id);
         };

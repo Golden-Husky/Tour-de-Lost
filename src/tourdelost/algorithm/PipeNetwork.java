@@ -73,19 +73,25 @@ public final class PipeNetwork {
             }
             var nodes = new LinkedHashSet<String>();
             var edges = new LinkedHashSet<String>();
+            var reducedPipes = new LinkedHashSet<String>();
             var edits = new ArrayList<String>();
             nodes.add(source);
             for (Residual via : path.reversed()) {
                 flow.merge(via.pipe().id(), via.forward() ? change : -change, Integer::sum);
                 nodes.add(via.to());
-                edges.add(via.pipe().id());
+                (via.forward() ? edges : reducedPipes).add(via.pipe().id());
                 edits.add(via.pipe().fromNodeId() + "→" + via.pipe().toNodeId()
                     + (via.forward() ? " +" : " −") + change);
             }
             total += change;
-            steps.add(new Step("เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes),
+            Optional<RouteComparison> reduction = reducedPipes.isEmpty() ? Optional.empty()
+                : Optional.of(new RouteComparison("เส้นเหลืองประ · ลดน้ำบนท่อเดิม " + change + " หน่วย",
+                    reducedPipes));
+            String title = reduction.isPresent() ? "เพิ่มทางใหม่ ลดน้ำเดิม"
+                : "เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes);
+            steps.add(new Step(title,
                 "ปรับทุกช่วงได้เท่าช่วงที่ปรับได้น้อยที่สุด เครื่องหมาย + คือเพิ่มน้ำ ส่วน − คือลดยอดเดิม ท่อจริงยังไหลตามลูกศรเดิม",
-                String.join(", ", edits) + " · รวม " + total, nodes, edges));
+                String.join(", ", edits) + " · รวม " + total, nodes, edges, Optional.empty(), reduction));
         }
     }
 
