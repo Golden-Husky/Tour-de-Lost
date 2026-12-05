@@ -205,6 +205,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         briefing.dismiss();
         summary.setVisible(false);
         graphMapPanel.cancelCharacterAnimation();
+        graphMapPanel.stopConnectionFeedback();
     }
 
     void warn(String message) {

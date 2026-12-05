@@ -64,22 +64,22 @@ final class CanalMapArt {
     private final Consumer<Graphics2D> backdrop;
     private final boolean showWalkingTrail;
 
+    private final String levelId;
+
     CanalMapArt() {
-        this(THAILAND_LANDMARKS, scene -> PixelMapBackdrop.paint(scene, "L01", THAILAND_LANDMARKS));
+        this("L01", THAILAND_LANDMARKS, scene -> PixelMapBackdrop.paint(scene, "L01", THAILAND_LANDMARKS), true);
     }
 
-    CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop) {
-        this(landmarks, backdrop, true);
-    }
-
-    CanalMapArt(Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop, boolean showWalkingTrail) {
+    private CanalMapArt(String levelId, Map<String, Landmark> landmarks, Consumer<Graphics2D> backdrop,
+                        boolean showWalkingTrail) {
+        this.levelId = levelId;
         this.landmarks = Map.copyOf(landmarks);
         this.backdrop = backdrop;
         this.showWalkingTrail = showWalkingTrail;
     }
 
     static CanalMapArt country(String levelId, Map<String, Landmark> landmarks, boolean showWalkingTrail) {
-        return new CanalMapArt(landmarks, scene -> PixelMapBackdrop.paint(scene, levelId, landmarks), showWalkingTrail);
+        return new CanalMapArt(levelId, landmarks, scene -> PixelMapBackdrop.paint(scene, levelId, landmarks), showWalkingTrail);
     }
 
     static CanalMapArt forLevel(String levelId) {
@@ -142,14 +142,25 @@ final class CanalMapArt {
             paintBuildingFoundation(graphics, landmarks.get(node.id()));
         }
         paintCandidates(graphics, candidates);
-        paintRoutes(graphics, graph, latestByRoad, markedEdges);
+        paintRoutes(graphics, graph, latestByRoad, markedEdges, markedNodes);
         paintMissionConnections(graphics, graph, markedEdges, notes);
         graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        boolean powerGrid = graph.edges().stream().anyMatch(edge -> edge.type() == Edge.Type.POWER_LINE);
         for (Node node : graph.nodes()) {
             Landmark place = landmarks.get(node.id());
             AffineTransform transform = AffineTransform.getTranslateInstance(place.iconLeft(), place.iconTop());
             transform.scale(place.scale(), place.scale());
             graphics.drawImage(place.icon(), transform, null);
+            if (markedNodes.contains(node.id())) {
+                String icon = switch (levelId) {
+                    case "L09", "L10" -> "checklist";
+                    case "L12" -> "checkpoint";
+                    case "L14", "L15" -> "connection";
+                    default -> null;
+                };
+                if (icon != null) paintEquipment(graphics,icon,place.right()-12,place.y()-34);
+            }
+            if (powerGrid) paintLamp(graphics, place.right()-12, place.y()-22, markedNodes.contains(node.id()));
         }
         paintDestinations(graphics, graph, places, current, hovered, visited);
     }
@@ -190,7 +201,7 @@ final class CanalMapArt {
     }
 
     private void paintRoutes(Graphics2D graphics, Graph graph, Map<String, MoveRecord> latestByRoad,
-                             Set<String> markedEdges) {
+                             Set<String> markedEdges, Set<String> poweredNodes) {
         graphics.setFont(COST_FONT);
         for (Edge edge : graph.edges()) {
             if (edge.type() != Edge.Type.ROAD) {
@@ -206,6 +217,10 @@ final class CanalMapArt {
             graphics.setColor(traveled != null || markedEdges.contains(edge.id()) ? TRAIL : ROAD);
             graphics.setStroke(new BasicStroke(13, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.draw(walkway(road, 1));
+            if (levelId.equals("L13") && markedEdges.contains(edge.id())) {
+                var verge = walkwayPoint(road,.3);
+                paintEquipment(graphics,"toolbox",verge.x,verge.y-12);
+            }
             if (traveled != null) {
                 paintTravelDirection(graphics,
                     roadSegment(landmarks.get(traveled.fromNodeId()), landmarks.get(traveled.toNodeId())));
@@ -217,12 +232,13 @@ final class CanalMapArt {
             }
             Line2D.Double road = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
             if (edge.type() == Edge.Type.POWER_LINE) {
-                road = paintPowerLine(graphics, road, markedEdges.contains(edge.id()));
+                road = besideRoad(road,15);
+                boolean powered = poweredNodes.contains(edge.fromNodeId()) && poweredNodes.contains(edge.toNodeId());
+                paintPowerLine(graphics, road, markedEdges.contains(edge.id()), powered);
             } else if (edge.cost() == 0) {
                 continue;
             }
-            var middle = edge.type() == Edge.Type.ROAD ? walkwayPoint(road,.5)
-                : between(road.x1,road.y1,road.x2,road.y2,.5);
+            var middle = walkwayPoint(road,.5);
             int x = (int)Math.round(middle.x);
             int y = (int)Math.round(middle.y);
             paintCard(graphics, x - 20, y - 17, 40, 34, PAPER);
@@ -247,13 +263,7 @@ final class CanalMapArt {
             if (edge.type() == Edge.Type.ROAD || edge.type() == Edge.Type.POWER_LINE) {
                 continue;
             }
-            Line2D.Double line = roadSegment(landmarks.get(edge.fromNodeId()), landmarks.get(edge.toNodeId()));
-            if (!graph.roadEdgesBetween(edge.fromNodeId(), edge.toNodeId()).isEmpty()) {
-                double length = Math.max(1, Math.hypot(line.x2 - line.x1, line.y2 - line.y1));
-                double nx = -(line.y2 - line.y1) / length * 22;
-                double ny = (line.x2 - line.x1) / length * 22;
-                line = new Line2D.Double(line.x1 + nx, line.y1 + ny, line.x2 + nx, line.y2 + ny);
-            }
+            Line2D.Double line = missionLine(graph,edge);
             EdgeNote note = notes.get(edge.id());
             boolean inactive = note != null && note.inactive();
             Color color = inactive ? new Color(0x8a9094) : marked.contains(edge.id()) ? new Color(0xe39b36)
@@ -262,22 +272,40 @@ final class CanalMapArt {
                     case DEPENDENCY -> new Color(0xc87954);
                     default -> new Color(0x8a67a5);
                 };
-            graphics.setColor(new Color(255, 255, 255, 170));
-            graphics.setStroke(new BasicStroke(10, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(line);
+            if (edge.type() == Edge.Type.PIPE) {
+                paintPipe(graphics,line,note,color);
+            } else {
+                graphics.setColor(new Color(255, 255, 255, 170));
+                graphics.setStroke(new BasicStroke(10, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                graphics.draw(walkway(line,1));
+                graphics.setColor(color);
+                graphics.setStroke(inactive
+                    ? new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] {6, 7}, 0)
+                    : new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                graphics.draw(walkway(line,1));
+                if (levelId.equals("L11") && marked.contains(edge.id())) {
+                    var socket = walkwayPoint(line,.45);
+                    paintEquipment(graphics,"fuse",socket.x,socket.y);
+                }
+                if (edge.type() == Edge.Type.DATA_LINK) {
+                    var jack = walkwayPoint(line,.25);
+                    graphics.setColor(INK);
+                    graphics.fillRoundRect((int)jack.x-6,(int)jack.y-5,12,10,3,3);
+                    graphics.setColor(color.brighter());
+                    graphics.fillRect((int)jack.x-3,(int)jack.y-2,6,3);
+                }
+            }
             graphics.setColor(color);
-            graphics.setStroke(inactive
-                ? new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] {6, 7}, 0)
-                : new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            graphics.draw(line);
             if (edge.direction() == Edge.Direction.DIRECTED && !inactive) {
-                double dx = line.x2 - line.x1;
-                double dy = line.y2 - line.y1;
+                var tip = walkwayPoint(line,.91);
+                var behind = walkwayPoint(line,.87);
+                double dx = tip.x - behind.x;
+                double dy = tip.y - behind.y;
                 double length = Math.max(1, Math.hypot(dx, dy));
                 double ux = dx / length;
                 double uy = dy / length;
-                double x = line.x1 + dx * .96;
-                double y = line.y1 + dy * .96;
+                double x = tip.x;
+                double y = tip.y;
                 Path2D arrow = new Path2D.Double();
                 arrow.moveTo(x, y);
                 arrow.lineTo(x - ux * 12 - uy * 7, y - uy * 12 + ux * 7);
@@ -287,8 +315,9 @@ final class CanalMapArt {
             }
             String label = note == null ? edge.capacity().isPresent() ? Integer.toString(edge.capacity().getAsInt()) : "" : note.label();
             if (!label.isEmpty()) {
-                int x = (int) ((line.x1 + line.x2) / 2);
-                int y = (int) ((line.y1 + line.y2) / 2);
+                var middle = walkwayPoint(line,.5);
+                int x = (int) middle.x;
+                int y = (int) middle.y;
                 int width = graphics.getFontMetrics().stringWidth(label) + 18;
                 paintCard(graphics, x - width / 2, y - 18, width, 36, inactive ? new Color(0xe2e2db) : PAPER);
                 paintCentered(graphics, label, x, y);
@@ -296,19 +325,164 @@ final class CanalMapArt {
         }
     }
 
-    private static Line2D.Double paintPowerLine(Graphics2D graphics, Line2D.Double road, boolean live) {
-        double dx = road.x2 - road.x1;
-        double dy = road.y2 - road.y1;
-        double length = Math.max(1, Math.hypot(dx, dy));
-        double offsetX = -dy / length * 15;
-        double offsetY = dx / length * 15;
-        var cable = new Line2D.Double(road.x1 + offsetX, road.y1 + offsetY, road.x2 + offsetX, road.y2 + offsetY);
-        graphics.setColor(live ? LIVE_POWER : POWER);
-        graphics.setStroke(live
-            ? new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-            : new BasicStroke(4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, new float[] {9, 7}, 0));
-        graphics.draw(cable);
-        return cable;
+    private Line2D.Double missionLine(Graph graph, Edge edge) {
+        var road = roadSegment(landmarks.get(edge.fromNodeId()),landmarks.get(edge.toNodeId()));
+        if (edge.type() == Edge.Type.POWER_LINE) return besideRoad(road,15);
+        return graph.roadEdgesBetween(edge.fromNodeId(),edge.toNodeId()).isEmpty() ? road : besideRoad(road,22);
+    }
+
+    private static Line2D.Double besideRoad(Line2D.Double road,double distance) {
+        double dx = road.x2-road.x1, dy = road.y2-road.y1;
+        double scale = distance / Math.max(1,Math.hypot(dx,dy));
+        return new Line2D.Double(road.x1-dy*scale,road.y1+dx*scale,road.x2-dy*scale,road.y2+dx*scale);
+    }
+
+    void paintConnectionFeedback(Graphics2D g, Graph graph, List<Edge> changed, Map<String,EdgeNote> notes,
+                                 double progress) {
+        for (var edge : changed) {
+            boolean power = edge.type() == Edge.Type.POWER_LINE;
+            var line = missionLine(graph,edge);
+            var point = walkwayPoint(line,power ? .09 + .82*progress : .26);
+            double y = point.y - (power ? 29 - 9*Math.sin(Math.PI*progress) : 5);
+            Color color = power ? new Color(0xffdf68) : notes.containsKey(edge.id()) && notes.get(edge.id()).inactive()
+                ? new Color(0xff825d) : new Color(0x7eeaff);
+            int radius = power ? 7 : (int)(12+15*progress);
+            int x = (int)Math.round(point.x), cy = (int)Math.round(y);
+            g.setComposite(java.awt.AlphaComposite.SrcOver.derive((float)Math.min(1,3*(1-progress))));
+            g.setStroke(new BasicStroke(5));
+            g.setColor(INK);
+            g.drawOval(x-radius,cy-radius,2*radius,2*radius);
+            g.setStroke(new BasicStroke(3));
+            g.setColor(color);
+            g.drawOval(x-radius,cy-radius,2*radius,2*radius);
+            if (power) {
+                g.setColor(Color.WHITE);
+                g.fillRect(x-3,cy-3,7,7);
+            }
+        }
+    }
+
+    private static void paintPowerLine(Graphics2D graphics, Line2D.Double cable, boolean installed, boolean powered) {
+        boolean energized = installed && powered;
+        int lift = 29;
+        for (int strand : new int[]{-7,7}) {
+            var wire = new Path2D.Double();
+            for (int i = 0; i <= 24; i++) {
+                double progress = i / 24.0;
+                var point = walkwayPoint(cable,.09 + .82 * progress);
+                double x = point.x + strand;
+                double y = point.y - lift + 9 * Math.sin(Math.PI * progress);
+                if (i == 0) wire.moveTo(x,y);
+                else wire.lineTo(x,y);
+            }
+            if (energized) {
+                graphics.setColor(new Color(255,192,42,90));
+                graphics.setStroke(new BasicStroke(12,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                graphics.draw(wire);
+            }
+            graphics.setColor(installed ? INK : POWER);
+            graphics.setStroke(installed ? new BasicStroke(6) :
+                new BasicStroke(3,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,10,new float[]{5,7},0));
+            graphics.draw(wire);
+            if (installed) {
+                graphics.setColor(energized ? new Color(0xffe575) : new Color(0xa6d5d1));
+                graphics.setStroke(new BasicStroke(3));
+                graphics.draw(wire);
+            }
+        }
+        for (double t : new double[]{.09,.91}) {
+            var foot = walkwayPoint(cable,t);
+            int x = (int)foot.x, y = (int)foot.y;
+            graphics.setColor(new Color(38,36,30,90));
+            graphics.fillOval(x-5,y-3,20,7);
+            graphics.setColor(INK);
+            graphics.fillRect(x-4,y-lift,9,lift+1);
+            graphics.fillRect(x-12,y-lift-1,25,6);
+            graphics.setColor(new Color(0xc89050));
+            graphics.fillRect(x-2,y-lift+5,4,lift-6);
+            graphics.fillRect(x-10,y-lift+1,21,2);
+            for (int strand : new int[]{-7,7}) {
+                graphics.setColor(INK);
+                graphics.fillRect(x+strand-3,y-lift-6,7,7);
+                graphics.setColor(energized ? new Color(0xffef89) : new Color(0xb8ede4));
+                graphics.fillRect(x+strand-2,y-lift-5,5,3);
+            }
+        }
+
+    }
+
+    private static final Map<String,BufferedImage> EQUIPMENT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void paintEquipment(Graphics2D g,String name,double x,double y) {
+        var icon = EQUIPMENT.computeIfAbsent(name,key -> {
+            try {
+                return ImageIO.read(CanalMapArt.class.getResource("/images/hud/" + key + ".png"));
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        });
+        g.drawImage(icon,(int)x-13,(int)y-13,26,26,null);
+    }
+
+    private static void paintLamp(Graphics2D g,int x,int y,boolean lit) {
+        g.setColor(INK);
+        g.fillRect(x-2,y-19,4,19);
+        if (lit) {
+            g.setColor(new Color(255,211,96,95));
+            g.fillOval(x-13,y-34,26,26);
+        }
+        g.setColor(INK);
+        g.fillRoundRect(x-6,y-28,12,13,4,4);
+        g.setColor(lit ? new Color(0xffdf78) : new Color(0x86959a));
+        g.fillRect(x-4,y-25,8,7);
+        g.setColor(lit ? Color.WHITE : new Color(0xb0bfbb));
+        g.fillRect(x-3,y-24,3,3);
+    }
+
+    private static void paintPipe(Graphics2D g,Line2D.Double line,EdgeNote note,Color color) {
+        boolean closed = note != null && note.inactive();
+        var body = walkway(line,1);
+        g.translate(2,4);
+        strokePipe(g,body,21,new Color(31,46,49,92));
+        g.translate(-2,-4);
+        strokePipe(g,body,20,new Color(0x253c46));
+        strokePipe(g,body,16,new Color(0x819da5));
+        Color bore = closed || (note != null && note.flow()==0) ? new Color(0x59757e) : color.brighter();
+        strokePipe(g,body,10,bore);
+        g.translate(-1,-2);
+        strokePipe(g,body,2,new Color(0xc9e7df));
+        g.translate(1,2);
+        for (double t : new double[]{.17,.78}) {
+            var collar = walkwayPoint(line,t);
+            var ahead = walkwayPoint(line,t+.02);
+            Graphics2D joint = (Graphics2D)g.create();
+            joint.translate(collar.x,collar.y);
+            joint.rotate(Math.atan2(ahead.y-collar.y,ahead.x-collar.x));
+            joint.setColor(INK);
+            joint.fillRoundRect(-5,-12,10,24,3,3);
+            joint.setColor(new Color(0xacc3c3));
+            joint.fillRect(-3,-10,5,20);
+            joint.setColor(Color.WHITE);
+            joint.fillRect(-2,-8,3,3);
+            joint.dispose();
+        }
+        var valve = walkwayPoint(line,.26);
+        int x=(int)valve.x,y=(int)valve.y-5;
+        g.setColor(INK);
+        g.fillOval(x-12,y-12,24,24);
+        g.setColor(closed ? new Color(0xf56c4e) : new Color(0xffc363));
+        g.setStroke(new BasicStroke(3));
+        g.drawOval(x-9,y-9,18,18);
+        g.drawLine(x-8,y,x+8,y);
+        if (!closed) g.drawLine(x,y-8,x,y+8);
+        g.setColor(Color.WHITE);
+        g.fillRect(x-2,y-2,4,4);
+    }
+
+    private static void strokePipe(Graphics2D g,Path2D path,int width,Color color) {
+        g.setColor(color);
+        g.setStroke(new BasicStroke(width,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(path);
     }
 
     private static Line2D.Double roadSegment(Landmark from, Landmark to) {

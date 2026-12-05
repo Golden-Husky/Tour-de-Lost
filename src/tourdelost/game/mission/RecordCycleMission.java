@@ -18,6 +18,11 @@ public final class RecordCycleMission extends Mission {
     }
 
     @Override
+    public MapMarks mapMarks() {
+        return new MapMarks(Set.copyOf(trace), Set.of(), List.of());
+    }
+
+    @Override
     public List<String> progress() {
         return List.of(trace.isEmpty() ? "เลือกจุดเริ่มบันทึกได้เอง" : String.join(" → ", trace));
     }

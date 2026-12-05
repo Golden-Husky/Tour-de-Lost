@@ -73,7 +73,11 @@ public abstract class Mission {
         }
     }
 
-    public record EdgeNote(String label, boolean inactive) { }
+    public record EdgeNote(String label, boolean inactive, int flow) {
+        public EdgeNote(String label, boolean inactive) {
+            this(label, inactive, -1);
+        }
+    }
 
     public record Resource(String label, String value) { }
 

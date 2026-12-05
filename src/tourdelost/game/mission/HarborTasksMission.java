@@ -16,6 +16,11 @@ public final class HarborTasksMission extends Mission {
     }
 
     @Override
+    public MapMarks mapMarks() {
+        return new MapMarks(completed, Set.of(), List.of());
+    }
+
+    @Override
     public List<String> progress() {
         return List.of("งานเสร็จ " + completed.size() + " / " + map.graph().nodes().size(),
             completed.isEmpty() ? "เริ่มที่สำนักงาน A" : String.join(" → ", completed));

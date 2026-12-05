@@ -34,7 +34,11 @@ public final class DistrictPowerMission extends Mission {
 
     @Override
     public MapMarks mapMarks() {
-        return new MapMarks(Set.of(), installed, List.of());
+        Set<String> energized = new LinkedHashSet<>();
+        for (var node : map.graph().nodes()) {
+            if (groups.connected(map.startNodeId(), node.id())) energized.add(node.id());
+        }
+        return new MapMarks(energized, installed, List.of());
     }
 
     @Override

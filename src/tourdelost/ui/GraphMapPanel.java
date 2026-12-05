@@ -72,6 +72,10 @@ final class GraphMapPanel extends JPanel {
     private final transient Map<String, Point2D.Double> nodeCenters = new LinkedHashMap<>();
     private final transient PlayerSpriteSet playerSprites;
     private final transient Timer characterTimer;
+    private final transient Timer feedbackTimer;
+    private transient List<Edge> changedConnections = List.of();
+    private long feedbackStart;
+    private static final long FEEDBACK_DURATION = 1_100_000_000L;
     private String currentNodeId;
     private String characterNodeId;
     private String hoveredNodeId;
@@ -120,6 +124,10 @@ final class GraphMapPanel extends JPanel {
         playerSprites = PlayerSpriteSet.load();
         characterTimer = new Timer(16, this::advanceCharacterAnimation);
         characterTimer.setCoalesce(true);
+        feedbackTimer = new Timer(32, event -> {
+            if (System.nanoTime() - feedbackStart >= FEEDBACK_DURATION) stopConnectionFeedback();
+            repaint();
+        });
         setOpaque(false);
         setPreferredSize(new Dimension(900, 500));
         setFocusable(true);
@@ -197,11 +205,29 @@ final class GraphMapPanel extends JPanel {
     }
 
     void updateMissionMarks(MapMarks marks) {
+        if (isShowing() && canalArt != null) {
+            var changed = graph.edges().stream().filter(edge -> switch (edge.type()) {
+                case POWER_LINE -> marks.edges().contains(edge.id()) && !markedEdgeIds.contains(edge.id());
+                case PIPE -> edgeNotes.containsKey(edge.id()) && marks.edgeNotes().containsKey(edge.id())
+                    && !edgeNotes.get(edge.id()).equals(marks.edgeNotes().get(edge.id()));
+                default -> false;
+            }).toList();
+            if (!changed.isEmpty()) {
+                changedConnections = changed;
+                feedbackStart = System.nanoTime();
+                feedbackTimer.restart();
+            }
+        }
         markedNodeIds = marks.nodes();
         markedEdgeIds = marks.edges();
         candidateRoads = marks.candidates();
         edgeNotes = marks.edgeNotes();
         repaint();
+    }
+
+    void stopConnectionFeedback() {
+        feedbackTimer.stop();
+        changedConnections = List.of();
     }
 
     void resetView(String nodeId) {
@@ -251,6 +277,7 @@ final class GraphMapPanel extends JPanel {
     @Override
     public void removeNotify() {
         cancelCharacterAnimation();
+        stopConnectionFeedback();
         super.removeNotify();
     }
 
@@ -398,6 +425,10 @@ final class GraphMapPanel extends JPanel {
             artwork.scale(getWidth() / (double) CanalMapArt.MAP_WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
             canalArt.paintBoard(artwork, graph, places, currentNodeId, hoveredNodeId, travelHistory,
                 markedNodeIds, markedEdgeIds, candidateRoads, edgeNotes);
+            if (!changedConnections.isEmpty()) {
+                double progress = Math.min(1, (System.nanoTime() - feedbackStart) / (double) FEEDBACK_DURATION);
+                canalArt.paintConnectionFeedback(artwork,graph,changedConnections,edgeNotes,progress);
+            }
         } finally {
             artwork.dispose();
         }

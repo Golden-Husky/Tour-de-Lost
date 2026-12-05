@@ -28,7 +28,7 @@ public final class WaterFlowMission extends Mission {
     public MapMarks mapMarks() {
         Map<String, EdgeNote> notes = new LinkedHashMap<>();
         pipes.forEach(pipe -> notes.put(pipe.id(), new EdgeNote(
-            flow.get(pipe.id()) + "/" + pipe.capacity().orElseThrow(), false)));
+            flow.get(pipe.id()) + "/" + pipe.capacity().orElseThrow(), false, flow.get(pipe.id()))));
         return new MapMarks(Set.of(), Set.of(), List.of(), notes);
     }
 
