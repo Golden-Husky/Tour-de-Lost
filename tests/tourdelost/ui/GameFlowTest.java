@@ -90,30 +90,30 @@ public final class GameFlowTest {
 
     private void checkReturnToPrevious() {
         start("L01");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled before a completed step");
         move("A");
-        expectHearts(8);
+        expectResourceCount(8);
         GraphMapPanel map = clickMap("H");
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled while moving");
         map.finishCharacterAnimation();
         press("ตรวจอุณหภูมิยา");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: H", "3 / 11");
-        expectHearts(3);
+        expectResourceCount(3);
         require(button("ตรวจอุณหภูมิยา").isEnabled(), "Undo must restore inspection activity");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: A", "8 / 11");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: S", "11 / 11");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo history should be empty");
         move("B"); move("C");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: B", "9 / 11", "เดินแล้ว S → B");
         press("ส่งคำสั่งเริ่มด่านใหม่");
         expect("11 / 11");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Restart must clear undo history");
         move("A"); move("H"); press("ตรวจอุณหภูมิยา"); move("T"); press("ส่งยา");
         press("ย้อนขั้นก่อนหน้า");
@@ -129,15 +129,15 @@ public final class GameFlowTest {
         System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
     }
 
-    private void expectHearts(int remaining) {
-        expectHearts(remaining, 11);
+    private void expectResourceCount(int remaining) {
+        expectResourceCount(remaining, 11);
     }
 
-    private void expectHearts(int remaining, int capacity) {
-        PixelHearts hearts = components(current()).filter(PixelHearts.class::isInstance)
-            .map(PixelHearts.class::cast).findFirst().orElseThrow();
-        require(hearts.isVisible() && hearts.remaining() == remaining && hearts.capacity() == capacity,
-            "Heart gauge does not match remaining resource");
+    private void expectResourceCount(int remaining, int capacity) {
+        ResourceHud resource = components(current()).filter(ResourceHud.class::isInstance)
+            .map(ResourceHud.class::cast).findFirst().orElseThrow();
+        require(resource.isVisible() && resource.remaining() == remaining && resource.capacity() == capacity,
+            "Resource counter does not match remaining budget");
     }
 
     private static void checkRealAnimation() throws Exception {
@@ -282,7 +282,7 @@ public final class GameFlowTest {
 
     private void checkL02() {
         start("L02");
-        expectHearts(3, 3);
+        expectResourceCount(3, 3);
         walk("A", "S", "C");
         expect("0 / 3", "ไม่สำเร็จ");
         noButton("เปิดบทเรียน");
@@ -895,8 +895,10 @@ public final class GameFlowTest {
             && label.getHeight() >= label.getIcon().getIconHeight()), "Missing or clipped result icon");
         var detail = components(modal).filter(JTextPane.class::isInstance).map(JTextPane.class::cast)
             .findFirst().orElseThrow();
-        require(!detail.getText().isBlank() && detail.getWidth() > 0 && detail.getHeight() >= 48,
+        require(!detail.getText().isBlank() && detail.getWidth() > 0
+                && detail.getVisibleRect().equals(new Rectangle(detail.getSize())),
             "Missing or clipped result details");
+        GameplayLayoutTest.checkLastLine(detail, "mission result");
         require(SwingUtilities.isDescendingFrom(button("เริ่มใหม่"), modal), "Retry must be inside the result modal");
         if (success) {
             require(SwingUtilities.isDescendingFrom(button("เปิดบทเรียน"), modal),

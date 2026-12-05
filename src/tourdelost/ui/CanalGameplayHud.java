@@ -1,9 +1,7 @@
 package tourdelost.ui;
 
 import java.awt.BorderLayout;
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -18,7 +16,6 @@ import java.util.Map;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
-import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
@@ -29,7 +26,6 @@ import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 import tourdelost.world.MoveRecord;
 
-import static tourdelost.ui.CanalMapArt.GOLD;
 import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
@@ -48,14 +44,12 @@ final class CanalGameplayHud extends JPanel {
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
     private final CountryWordmark countryLogo;
-    private final Card energyCard = new Card(PAPER);
+    private final ResourceHud resourceHud;
     private final Card mission = new Card(PAPER);
     private final MissionChecklist checklist = new MissionChecklist();
     private final MissionScrollPane checklistScroll = new MissionScrollPane(checklist);
     private final JPanel footer = new JPanel(new GridBagLayout());
     private final Card routeChip = new Card(TEAL);
-    private final JLabel energy = centered("", 19);
-    private final PixelHearts resourceHearts = new PixelHearts();
     private final JLabel missionTitle = label("", 25);
     private final JLabel objectiveHeading = label("เป้าหมาย", 15);
     private final JLabel position = label("", 15);
@@ -102,10 +96,7 @@ final class CanalGameplayHud extends JPanel {
 
         String country = tourdelost.game.Levels.find(levelId).orElseThrow().country();
         countryLogo = new CountryWordmark(country, CityTheme.forLevel(levelId));
-        fillCard(energyCard, energy);
-        resourceHearts.setBorder(BorderFactory.createEmptyBorder(2, 12, 10, 12));
-        energyCard.add(resourceHearts, BorderLayout.SOUTH);
-        energy.setIcon(levelId.equals("L03") ? HudIcon.SURVEY : HudIcon.ENERGY);
+        resourceHud = new ResourceHud(levelId);
         if (levelId.equals("L02")) {
             deliver.setText("ส่งอาหาร");
             deliver.getAccessibleContext().setAccessibleName("ส่งอาหาร");
@@ -139,7 +130,7 @@ final class CanalGameplayHud extends JPanel {
         footer.add(spentEnergy, footerCell);
         add(back);
         add(countryLogo);
-        add(energyCard);
+        add(resourceHud);
         add(mission);
         add(footer);
         add(warning);
@@ -172,12 +163,7 @@ final class CanalGameplayHud extends JPanel {
             MissionCopy.of(instructions, placeNames.values()).append(objective, 0, instructions.length());
             mission.revalidate();
         }
-        energy.setText(state.resources().stream().findFirst()
-            .map(resource -> resource.label() + " " + resource.displayValue())
-            .orElseGet(() -> state.progress().stream().findFirst().orElse("")));
-        var resource = state.resources().stream().findFirst();
-        resourceHearts.setResource(resource.map(GameplayViewState.ResourceItem::label).orElse(""),
-            resource.map(GameplayViewState.ResourceItem::displayValue).orElse(""));
+        resourceHud.update(state);
         position.setText("ตำแหน่ง: " + state.currentNodeId() + " · "
             + placeNames.getOrDefault(state.currentNodeId(), ""));
         position.setToolTipText(position.getText());
@@ -250,21 +236,11 @@ final class CanalGameplayHud extends JPanel {
         int mapWidth = (int) Math.round(width * (double) CanalMapArt.MAP_WIDTH / CanalMapArt.WIDTH);
         int right = width - pad;
         int backWidth = 132;
-        int energyWidth = Math.max(198, width / 6);
-        resourceHearts.setAvailableWidth(energyWidth);
-        int heartHeight = resourceHearts.isVisible() ? resourceHearts.getPreferredSize().height : 0;
-        int headerHeight = Math.max(Math.max(58, height / 9), heartHeight + 26);
+        int headerHeight = Math.max(58, height / 9);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
         int logoLeft = back.getX() + back.getWidth() + pad;
         countryLogo.setBounds(logoLeft, pad - 3, Math.max(0, mapWidth - logoLeft - pad), headerHeight + 8);
-        energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
-        int resourceFontSize = headerHeight - heartHeight < 30 ? 17 : 19;
-        Font resourceFont = UiFonts.create(Font.BOLD, resourceFontSize);
-        int resourceTextWidth = energy.getFontMetrics(resourceFont).stringWidth(energy.getText());
-        int resourceSpace = energyWidth - 24 - energy.getIcon().getIconWidth() - energy.getIconTextGap();
-        energy.setFont(resourceFont.deriveFont(Math.min(resourceFontSize,
-            (float) resourceFontSize * resourceSpace / Math.max(1, resourceTextWidth))));
-        energy.setToolTipText(energy.getText());
+        resourceHud.setBounds(mapWidth, pad, right - mapWidth, headerHeight);
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
         int footerTop = height - footerHeight;
@@ -385,50 +361,6 @@ final class CanalGameplayHud extends JPanel {
         JLabel label = label(text, size);
         label.setHorizontalAlignment(SwingConstants.CENTER);
         return label;
-    }
-
-    private enum HudIcon implements Icon {
-        ENERGY, SURVEY;
-
-        @Override
-        public int getIconWidth() {
-            return 23;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return 24;
-        }
-
-        @Override
-        public void paintIcon(Component component, Graphics graphics, int x, int y) {
-            Graphics2D copy = (Graphics2D) graphics.create();
-            try {
-                copy.translate(x, y);
-                copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                copy.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                switch (this) {
-                    case ENERGY -> paintBolt(copy);
-                    case SURVEY -> {
-                        copy.setColor(INK);
-                        copy.drawRoundRect(3, 3, 16, 17, 5, 5);
-                        copy.drawPolyline(new int[] {6, 10, 16}, new int[] {12, 16, 8}, 3);
-                    }
-                }
-            } finally {
-                copy.dispose();
-            }
-        }
-
-        private static void paintBolt(Graphics2D graphics) {
-            int[] xs = {13, 4, 11, 8, 20, 13};
-            int[] ys = {2, 14, 14, 22, 9, 9};
-            graphics.setColor(GOLD);
-            graphics.fillPolygon(xs, ys, xs.length);
-            graphics.setColor(INK);
-            graphics.drawPolygon(xs, ys, xs.length);
-        }
-
     }
 
     private static final class Card extends JPanel {

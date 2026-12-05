@@ -270,6 +270,7 @@ public final class GameplayLayoutTest {
         }
         var card = visibleCard(game);
         var map = mapOf(card);
+        checkResourceHud(map, id);
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
         var logo = descendants(map.getParent()).filter(CountryWordmark.class::isInstance)
@@ -295,6 +296,32 @@ public final class GameplayLayoutTest {
         checkLastLine(objective, id);
         require(objective instanceof JTextPane, "The pinned objective should support bold place names");
         checkPlaceNames((JTextPane) objective, level);
+    }
+
+    private static void checkResourceHud(GraphMapPanel map, String id) {
+        var resources = descendants(map.getParent()).filter(ResourceHud.class::isInstance)
+            .map(ResourceHud.class::cast).findFirst().orElseThrow();
+        String expected = switch (id) {
+            case "L01", "L04", "L05" -> "bolt";
+            case "L02" -> "road";
+            case "L03", "L09" -> "checklist";
+            case "L06", "L08" -> "water";
+            case "L07" -> "valve";
+            case "L11" -> "fuse";
+            case "L12" -> "checkpoint";
+            case "L13" -> "toolbox";
+            case "L14" -> "connection";
+            default -> "";
+        };
+        require(resources.assetName().equals(expected) && resources.isVisible() == !expected.isEmpty(),
+            "Wrong resource icon or visibility in " + id);
+        if (resources.isVisible()) {
+            require(!resources.isOpaque() && resources.getBorder() == null
+                    && resources.getX() >= map.getWidth()
+                    && resources.getVisibleRect().equals(new Rectangle(resources.getSize()))
+                    && !resources.getText().isBlank() && resources.getText().equals(resources.getToolTipText()),
+                "The floating resource icon or its caption is clipped or missing in " + id);
+        }
     }
 
     private static void checkPlaceNames(JTextPane pane, tourdelost.game.Level level) {
@@ -337,7 +364,7 @@ public final class GameplayLayoutTest {
             .map(javax.swing.JLabel.class::cast).anyMatch(label -> title.equals(label.getText()));
     }
 
-    private static void checkLastLine(JTextComponent area, String id) {
+    static void checkLastLine(JTextComponent area, String id) {
         try {
             var lastCaret = area.modelToView2D(area.getDocument().getLength());
             // Swing can round the fractional caret and the text view height differently.
