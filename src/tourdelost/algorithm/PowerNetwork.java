@@ -24,13 +24,13 @@ public final class PowerNetwork {
             .sorted(Comparator.comparingInt(Edge::cost).thenComparing(Edge::id)).toList()) {
             String link = edge.fromNodeId() + "–" + edge.toNodeId();
             if (groups.connected(edge.fromNodeId(), edge.toNodeId())) {
-                steps.add(new Step("ข้ามสาย " + link, "ปลายทั้งสองอยู่ในกลุ่มเดียวกันแล้ว",
+                steps.add(new Step("ข้ามสาย " + link, "ปลายทั้งสองเดินถึงกันตามสายที่ต่อแล้ว ถ้าเพิ่มสายนี้จะเกิดวงและเสียเงินเพิ่ม ยอดจึงเท่าเดิม",
                     "งบที่ใช้ " + spent, Set.of(edge.fromNodeId(), edge.toNodeId()), Set.of(edge.id())));
             } else {
                 groups.join(edge.fromNodeId(), edge.toNodeId());
                 installed.add(edge.id());
                 spent += edge.cost();
-                steps.add(new Step("ต่อสาย " + link, "สายที่เลือกมีต้นทุนต่ำและรวมกลุ่มที่ยังแยกกัน",
+                steps.add(new Step("ต่อสาย " + link, "ปลายสายยังอยู่คนละกลุ่ม ต่อเส้นนี้แล้วสองกลุ่มรวมเป็นหนึ่ง ยอดเพิ่มเท่ากับราคาสาย",
                     "งบที่ใช้ " + spent + " · เหลือ " + groups.count() + " กลุ่ม",
                     Set.of(edge.fromNodeId(), edge.toNodeId()), installed));
             }
@@ -38,8 +38,8 @@ public final class PowerNetwork {
                 break;
             }
         }
-        return new Lesson(graph, "Kruskal", "เรียงสายตามราคาและรวมกลุ่มคนละกลุ่ม "
-            + "ตัวอย่างนี้สองเส้นราคาต่ำสุดอยู่ภายในคนละเขตพอดี", steps);
+        return new Lesson(graph, "Kruskal", "Kruskal เรียงสายจากถูกไปแพง ต่อเฉพาะเส้นที่เชื่อมสองกลุ่มที่ยังไม่ถึงกัน "
+            + "ในตัวอย่างนี้เลือก D–H แล้ว A–B จึงเริ่มครบสองเขตตามกติกาด่าน", steps);
     }
 
     public static final class Components {
