@@ -5,7 +5,6 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
-import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.Locale;
@@ -34,11 +33,11 @@ public final class GameplayLayoutTest {
         GameContent game = create.get();
         var title = (GamePanel) visibleCard(game);
         var normal = title.getPreferredSize();
-        SwingUtilities.invokeAndWait(() -> {
-            game.setSize(MINIMUM);
-            title.getActionMap().get("skipIntro").actionPerformed(new ActionEvent(title, 0, "skipIntro"));
-        });
-        waitForMenu(game);
+        SwingUtilities.invokeAndWait(() -> game.setSize(MINIMUM));
+        clickToSkipOpening(game);
+        if (Arrays.asList(args).contains("--title-only")) {
+            return;
+        }
         for (Dimension size : new Dimension[] {MINIMUM, normal}) {
             SwingUtilities.invokeAndWait(() -> game.setSize(size));
             checkGuideSlides(game);
@@ -120,8 +119,26 @@ public final class GameplayLayoutTest {
         }
     }
 
-    static void waitForMenu(GameContent game) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+    static void clickToSkipOpening(GameContent game) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            layout(game);
+            var title = visibleCard(game);
+            int x = game.getWidth() / 2;
+            int y = game.getHeight() / 2;
+            require(title instanceof GamePanel && !button(game, "เริ่มเกม").isVisible(),
+                "The opening animation must still be playing before the click");
+            require(SwingUtilities.getDeepestComponentAt(game, x, y) == title,
+                "The center of the opening should receive the mouse");
+            var point = SwingUtilities.convertPoint(game, x, y, title);
+            title.dispatchEvent(new MouseEvent(title, MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(),
+                0, point.x, point.y, x, y, 1, false, MouseEvent.BUTTON1));
+        });
+        waitForMenu(game);
+        System.out.println("PASS left click skips the opening and reveals the title menu");
+    }
+
+    private static void waitForMenu(GameContent game) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline) {
             var ready = new FutureTask<>(() -> {
                 layout(game);
@@ -134,7 +151,7 @@ public final class GameplayLayoutTest {
             }
             Thread.sleep(40);
         }
-        throw new AssertionError("Title menu did not settle");
+        throw new AssertionError("Left click did not reveal the title menu within two seconds");
     }
 
     static void checkIntro(GameContent game, String id) {

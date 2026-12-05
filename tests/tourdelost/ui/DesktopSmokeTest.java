@@ -5,7 +5,6 @@ import java.awt.GraphicsEnvironment;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -25,12 +24,12 @@ import static tourdelost.ui.GameplayLayoutTest.checkIntro;
 import static tourdelost.ui.GameplayLayoutTest.checkPlayingObjective;
 import static tourdelost.ui.GameplayLayoutTest.click;
 import static tourdelost.ui.GameplayLayoutTest.clickMapCard;
+import static tourdelost.ui.GameplayLayoutTest.clickToSkipOpening;
 import static tourdelost.ui.GameplayLayoutTest.descendants;
 import static tourdelost.ui.GameplayLayoutTest.layout;
 import static tourdelost.ui.GameplayLayoutTest.require;
 import static tourdelost.ui.GameplayLayoutTest.revealMapCard;
 import static tourdelost.ui.GameplayLayoutTest.visibleCard;
-import static tourdelost.ui.GameplayLayoutTest.waitForMenu;
 
 /** Exercises the actual JFrame and Swing hit-testing without moving the system pointer. */
 public final class DesktopSmokeTest {
@@ -44,12 +43,9 @@ public final class DesktopSmokeTest {
         GameWindow window = create.get(10, TimeUnit.SECONDS);
         try {
             GameContent game = (GameContent) window.getContentPane();
-            SwingUtilities.invokeAndWait(() -> {
-                require(window.isDisplayable(), "Game window has no desktop peer");
-                GamePanel title = (GamePanel) visibleCard(game);
-                title.getActionMap().get("skipIntro").actionPerformed(new ActionEvent(title, 0, "skipIntro"));
-            });
-            waitForMenu(game);
+            SwingUtilities.invokeAndWait(() ->
+                require(window.isDisplayable(), "Game window has no desktop peer"));
+            clickToSkipOpening(game);
             var resize = new FutureTask<>(() -> {
                 var normal = window.getSize();
                 window.setSize(window.getMinimumSize());

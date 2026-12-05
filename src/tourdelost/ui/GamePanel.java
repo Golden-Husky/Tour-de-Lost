@@ -7,6 +7,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
@@ -59,7 +61,7 @@ public final class GamePanel extends JPanel {
             add(button);
         }
 
-        installKeyBindings();
+        installIntroSkip();
         animationStartedNanos = System.nanoTime();
         animationTimer = new Timer(0, this::advanceAnimation);
         animationTimer.setCoalesce(true);
@@ -142,7 +144,7 @@ public final class GamePanel extends JPanel {
         return button;
     }
 
-    private void installKeyBindings() {
+    private void installIntroSkip() {
         getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
             KeyStroke.getKeyStroke("SPACE"),
             "skipIntro"
@@ -151,6 +153,14 @@ public final class GamePanel extends JPanel {
             @Override
             public void actionPerformed(ActionEvent event) {
                 skipIntro();
+            }
+        });
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event)) {
+                    skipIntro();
+                }
             }
         });
     }
