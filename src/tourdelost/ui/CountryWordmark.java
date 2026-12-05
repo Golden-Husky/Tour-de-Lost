@@ -63,9 +63,17 @@ final class CountryWordmark extends JLabel {
         sticker = silhouette;
     }
 
+    int artworkRight() {
+        return getX() + (int) Math.ceil((getWidth() + artWidth * artworkScale()) / 2);
+    }
+
+    private double artworkScale() {
+        return Math.min(getWidth() / artWidth, getHeight() / (double) ART_HEIGHT);
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
-        double scale = Math.min(getWidth() / artWidth, getHeight() / (double) ART_HEIGHT);
+        double scale = artworkScale();
         if (scale <= 0) return;
 
         Graphics2D copy = (Graphics2D) graphics.create();

@@ -1051,6 +1051,7 @@ public final class GameFlowTest {
         return components(current()).map(component -> switch (component) {
             case JLabel label -> label.getText();
             case JTextArea area -> area.getText();
+            case ResourceHud hud -> hud.getAccessibleContext().getAccessibleDescription();
             default -> "";
         }).toList();
     }

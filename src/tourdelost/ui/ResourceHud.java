@@ -1,30 +1,24 @@
 package tourdelost.ui;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.font.TextLayout;
-import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.Serial;
 import java.util.regex.Pattern;
 import javax.imageio.ImageIO;
-import javax.swing.JLabel;
+import javax.swing.JPanel;
 
 /** Floating mission resource or progress counter above the sidebar. */
-final class ResourceHud extends JLabel {
+final class ResourceHud extends JPanel {
     @Serial
     private static final long serialVersionUID = 1L;
-    private static final Color TEXT_OUTLINE = new Color(0xFFF8E6);
-    private static final int ICON_GAP = 7;
-    private static final int PIP_PITCH = 17;
-    private static final int PIP_SIZE = 15;
-    private static final Pattern FRACTION = Pattern.compile("\\s*(\\d+)\\s*/\\s*(\\d+)\\s*");
+    private static final int ICON_SIZE = 44;
+    private static final int GAP = 4;
+    static final int MAX_HEIGHT = 2 * ICON_SIZE + GAP;
+    private static final Pattern FRACTION = Pattern.compile("(-?\\d+)\\s*/\\s*(\\d+)\\s*$");
     private final Asset asset;
     private int remaining;
     private int capacity;
@@ -53,15 +47,12 @@ final class ResourceHud extends JLabel {
         var resource = state.resources().stream().findFirst();
         String caption = asset.progress ? state.progress().stream().findFirst().orElse("")
             : resource.map(item -> item.label() + " " + item.displayValue()).orElse("");
-        String value = asset.progress ? "" : resource.map(GameplayViewState.ResourceItem::displayValue).orElse("");
-        var counts = FRACTION.matcher(value);
-        boolean numeric = counts.matches();
+        var counts = FRACTION.matcher(caption);
+        boolean numeric = counts.find();
         remaining = numeric ? Integer.parseInt(counts.group(1)) : 0;
         capacity = numeric ? Integer.parseInt(counts.group(2)) : 0;
-        setText(caption);
-        setToolTipText(caption);
         getAccessibleContext().setAccessibleDescription(caption);
-        setVisible(!caption.isBlank());
+        setVisible(iconCount() > 0);
         repaint();
     }
 
@@ -69,57 +60,59 @@ final class ResourceHud extends JLabel {
     int capacity() { return capacity; }
     String assetName() { return asset == null ? "" : asset.fileName; }
 
+    int preferredWidth(int availableHeight) {
+        int columns = Math.ceilDiv(iconCount(), 2);
+        int size = Math.min(ICON_SIZE, (availableHeight - GAP) / 2);
+        return columns > 0 ? span(columns, size) : 0;
+    }
+
+    IconGrid gridFor(int width, int height) {
+        int count = iconCount();
+        if (count == 0) return new IconGrid(0, 0, 0);
+        int rows = count == 1 || span(count, ICON_SIZE) <= width ? 1 : 2;
+        int columns = Math.ceilDiv(count, rows);
+        int size = Math.min(ICON_SIZE, Math.min((width - GAP * (columns - 1)) / columns,
+            (height - GAP * (rows - 1)) / rows));
+        return new IconGrid(columns, rows, Math.max(0, size));
+    }
+
+    private int iconCount() {
+        return Math.max(capacity, remaining);
+    }
+
+    private static int span(int count, int size) {
+        return count * size + (count - 1) * GAP;
+    }
+
+    record IconGrid(int columns, int rows, int size) {
+        int height() {
+            return rows > 0 ? span(rows, size) : 0;
+        }
+    }
+
     @Override
     protected void paintComponent(Graphics graphics) {
-        if (asset == null || getText().isBlank() || getWidth() <= 0 || getHeight() <= 0) return;
+        var grid = gridFor(getWidth(), getHeight());
+        if (grid.size() == 0) return;
 
-        int maxColumns = Math.max(1, (getWidth() - 12) / PIP_PITCH);
-        int rows = capacity > 1 ? Math.ceilDiv(capacity, maxColumns) : 0;
-        int captionHeight = getHeight() - rows * PIP_PITCH;
-        int iconSize = Math.clamp(captionHeight - 4, 18, 44);
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
-            copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            copy.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             copy.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            paintCaption(copy, captionHeight, iconSize);
-            if (rows > 0) paintPips(copy, captionHeight, Math.ceilDiv(capacity, rows));
+            int pitch = grid.size() + GAP;
+            int top = (getHeight() - grid.height()) / 2;
+            var filled = copy.getComposite();
+            var empty = AlphaComposite.SrcOver.derive(.32f);
+            for (int index = 0; index < iconCount(); index++) {
+                int column = index % grid.columns();
+                int row = index / grid.columns();
+                int rowCount = Math.min(grid.columns(), iconCount() - row * grid.columns());
+                int left = (getWidth() - span(rowCount, grid.size())) / 2;
+                copy.setComposite(index < remaining ? filled : empty);
+                copy.drawImage(asset.image, left + column * pitch, top + row * pitch,
+                    grid.size(), grid.size(), null);
+            }
         } finally {
             copy.dispose();
-        }
-    }
-
-    private void paintCaption(Graphics2D graphics, int height, int iconSize) {
-        int fontSize = height < 37 ? 16 : 19;
-        Font font = UiFonts.create(Font.BOLD, fontSize);
-        var context = graphics.getFontRenderContext();
-        var label = new TextLayout(getText(), font, context);
-        int available = Math.max(1, getWidth() - iconSize - ICON_GAP - 12);
-        if (label.getAdvance() > available) {
-            label = new TextLayout(getText(), font.deriveFont(fontSize * available / label.getAdvance()), context);
-        }
-        int left = (int) Math.round((getWidth() - iconSize - ICON_GAP - label.getAdvance()) / 2.0);
-        double baseline = (height + label.getAscent() - label.getDescent()) / 2;
-        graphics.drawImage(asset.image, left, (height - iconSize) / 2, iconSize, iconSize, null);
-        var outline = label.getOutline(AffineTransform.getTranslateInstance(left + iconSize + ICON_GAP, baseline));
-        graphics.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        graphics.setColor(TEXT_OUTLINE);
-        graphics.draw(outline);
-        graphics.setColor(CanalMapArt.INK);
-        graphics.fill(outline);
-    }
-
-    private void paintPips(Graphics2D graphics, int top, int columns) {
-        var filled = graphics.getComposite();
-        var spent = AlphaComposite.SrcOver.derive(.32f);
-        for (int index = 0; index < capacity; index++) {
-            int column = index % columns;
-            int row = index / columns;
-            int rowCount = Math.min(columns, capacity - row * columns);
-            int left = (getWidth() - ((rowCount - 1) * PIP_PITCH + PIP_SIZE)) / 2;
-            graphics.setComposite(index < remaining ? filled : spent);
-            graphics.drawImage(asset.image, left + column * PIP_PITCH, top + row * PIP_PITCH,
-                PIP_SIZE, PIP_SIZE, null);
         }
     }
 

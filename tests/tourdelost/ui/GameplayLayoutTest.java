@@ -270,7 +270,6 @@ public final class GameplayLayoutTest {
         }
         var card = visibleCard(game);
         var map = mapOf(card);
-        checkResourceHud(map, id);
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
         var logo = descendants(map.getParent()).filter(CountryWordmark.class::isInstance)
@@ -280,6 +279,7 @@ public final class GameplayLayoutTest {
                 && logo.getVisibleRect().equals(new Rectangle(logo.getSize()))
                 && logo.getX() + logo.getWidth() <= map.getWidth(),
             "Country logo is missing or clipped above the map in " + id);
+        checkResourceHud(logo, id);
         var title = objective.getParent().getComponent(0);
         require(title instanceof JLabel label && level.name().equals(label.getText())
                 && label.getVisibleRect().equals(new Rectangle(label.getSize()))
@@ -298,8 +298,8 @@ public final class GameplayLayoutTest {
         checkPlaceNames((JTextPane) objective, level);
     }
 
-    private static void checkResourceHud(GraphMapPanel map, String id) {
-        var resources = descendants(map.getParent()).filter(ResourceHud.class::isInstance)
+    private static void checkResourceHud(CountryWordmark countryLogo, String id) {
+        var resources = descendants(countryLogo.getParent()).filter(ResourceHud.class::isInstance)
             .map(ResourceHud.class::cast).findFirst().orElseThrow();
         String expected = switch (id) {
             case "L01", "L04", "L05" -> "bolt";
@@ -316,11 +316,22 @@ public final class GameplayLayoutTest {
         require(resources.assetName().equals(expected) && resources.isVisible() == !expected.isEmpty(),
             "Wrong resource icon or visibility in " + id);
         if (resources.isVisible()) {
+            var grid = resources.gridFor(resources.getWidth(), resources.getHeight());
             require(!resources.isOpaque() && resources.getBorder() == null
-                    && resources.getX() >= map.getWidth()
+                    && resources.getX() > countryLogo.artworkRight()
                     && resources.getVisibleRect().equals(new Rectangle(resources.getSize()))
-                    && !resources.getText().isBlank() && resources.getText().equals(resources.getToolTipText()),
-                "The floating resource icon or its caption is clipped or missing in " + id);
+                    && resources.getToolTipText() == null && resources.getComponentCount() == 0
+                    && !resources.getAccessibleContext().getAccessibleDescription().isBlank(),
+                "The icon-only counter is missing, clipped, or overlaps the country logo in " + id);
+            require(resources.capacity() > 0 && grid.size() >= 28
+                    && grid.height() <= resources.getHeight() && grid.rows() <= 2,
+                "The resource icons are too small or use more than two rows in " + id);
+            if (resources.capacity() <= 4) {
+                require(grid.rows() == 1 && grid.size() == 44, "A small budget should use full-size icons in " + id);
+            }
+            if (id.equals("L05")) {
+                require(grid.rows() == 2, "The 22-unit power budget should use two rows");
+            }
         }
     }
 
