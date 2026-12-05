@@ -181,7 +181,7 @@ public final class DesktopSmokeTest {
                             require(button.getVisibleRect().equals(new Rectangle(button.getSize())),
                                 "L04 starting action is clipped: " + action);
                         }
-                        checkMissionScroll(game);
+                        checkMissionScroll(game, snapshots);
                         click(game, "ต่อสายไป B (3)");
                     }
                     checkPlayingObjective(game, id);
@@ -251,7 +251,7 @@ public final class DesktopSmokeTest {
             "A mission checklist row is clipped");
     }
 
-    private static void checkMissionScroll(GameContent game) {
+    private static void checkMissionScroll(GameContent game, Path snapshots) {
         var scroll = descendants(visibleCard(game)).filter(MissionScrollPane.class::isInstance)
             .map(MissionScrollPane.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
         var bar = scroll.getVerticalScrollBar();
@@ -264,6 +264,14 @@ public final class DesktopSmokeTest {
             0, 12, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
         require(bar.getValue() > start, "Mouse wheel did not scroll mission content");
         checkPlayingObjective(game, "L04");
+        var guide = descendants(scroll).filter(javax.swing.JTextArea.class::isInstance)
+            .map(javax.swing.JTextArea.class::cast)
+            .filter(text -> "คำอธิบายแผนที่".equals(text.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        guide.scrollRectToVisible(new Rectangle(guide.getSize()));
+        require(guide.getVisibleRect().equals(new Rectangle(guide.getSize())),
+            "The map guide is clipped when scrolled into view");
+        snapshot(game, snapshots, "L04-map-guide");
         bar.setValue(start);
         layout(game);
     }

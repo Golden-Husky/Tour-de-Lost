@@ -296,6 +296,17 @@ public final class GameplayLayoutTest {
         checkLastLine(objective, id);
         require(objective instanceof JTextPane, "The pinned objective should support bold place names");
         checkPlaceNames((JTextPane) objective, level);
+        var guide = descendants(card).filter(JTextComponent.class::isInstance).map(JTextComponent.class::cast)
+            .filter(text -> "คำอธิบายแผนที่".equals(text.getAccessibleContext().getAccessibleName())).findFirst();
+        if (id.equals("L01") || id.equals("L02") || id.equals("L12")) {
+            require(guide.isEmpty(), "Redundant map guide in " + id);
+        } else {
+            var text = guide.orElseThrow(() -> new AssertionError("Missing sidebar map guide in " + id));
+            var guideBounds = SwingUtilities.convertRectangle(text.getParent(), text.getBounds(), card);
+            require(!text.getText().isBlank() && guideBounds.x >= mapBounds.x + mapBounds.width
+                    && SwingUtilities.getAncestorOfClass(MissionScrollPane.class, text) != null,
+                "Map guide must be in the right sidebar in " + id);
+        }
     }
 
     private static void checkResourceHud(CountryWordmark countryLogo, String id) {

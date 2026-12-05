@@ -142,7 +142,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
         content.add(createMapColumn(), BorderLayout.CENTER);
-        hudSidebar = createHudSidebar();
+        hudSidebar = createHudSidebar(levelId);
         content.add(createHudColumn(), BorderLayout.EAST);
         if (illustratedDetails) {
             canalHud.showMissionDetails(hudSidebar);
@@ -283,7 +283,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return column;
     }
 
-    private JScrollPane createHudSidebar() {
+    private JScrollPane createHudSidebar(String levelId) {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(CREAM);
@@ -294,11 +294,34 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(checklist);
         sidebar.add(actionSection);
         sidebar.add(Box.createVerticalStrut(14));
+        String mapGuide = mapGuide(levelId);
+        if (!mapGuide.isEmpty()) {
+            sidebar.add(createSectionTitle("อ่านแผนที่"));
+            sidebar.add(Box.createVerticalStrut(4));
+            JTextArea guide = createTextArea("คำอธิบายแผนที่");
+            guide.setFont(UiFonts.create(Font.PLAIN, 14));
+            guide.setText(mapGuide);
+            sidebar.add(guide);
+            sidebar.add(Box.createVerticalStrut(12));
+        }
         sidebar.add(createSectionTitle("ความคืบหน้า"));
         sidebar.add(Box.createVerticalStrut(4));
         sidebar.add(missionListPanel);
 
         return new MissionScrollPane(sidebar);
+    }
+
+    private static String mapGuide(String levelId) {
+        return switch (levelId) {
+            case "L03" -> "หมอกจะบังอาคารที่ยังไม่ได้สำรวจ";
+            case "L04", "L05" -> "เดินฟรีตามถนน เส้นประสีน้ำตาลคือสายไฟ ตัวเลขคือค่าติดตั้ง";
+            case "L06", "L08" -> "ลูกศรสีน้ำเงินบอกทางน้ำ ตัวเลขคือปริมาณน้ำที่ตั้งไว้ / ความจุท่อ";
+            case "L07" -> "ลูกศรสีน้ำเงินบอกว่าน้ำไหลไปทางไหน";
+            case "L09", "L10", "L11" -> "เดินตามถนน ลูกศรสีส้มแสดงว่างานไหนต้องทำก่อน";
+            case "L13" -> "สร้างถนนได้ตามแนวเส้นประสีม่วง";
+            case "L14", "L15" -> "เส้นสีม่วงคือสายที่ใช้ส่งข้อมูล";
+            default -> "";
+        };
     }
 
     private static JTextArea createTextArea(String accessibleName) {
