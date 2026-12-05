@@ -79,7 +79,7 @@ final class GraphMapPanel extends JPanel {
     private transient Set<String> markedNodeIds = Set.of();
     private transient Set<String> markedEdgeIds = Set.of();
     private transient Set<String> comparisonEdgeIds = Set.of();
-    private boolean routeLessonStyle;
+    private String lessonMapCaption;
     private transient List<Edge> candidateRoads = List.of();
     private transient Map<String, EdgeNote> edgeNotes = Map.of();
     private transient CanalMapArt canalArt;
@@ -165,8 +165,8 @@ final class GraphMapPanel extends JPanel {
         updateLessonDiagram(diagram, nodeIds, edgeIds, Set.of());
     }
 
-    void useRouteLessonStyle() {
-        routeLessonStyle = true;
+    void useRouteLessonStyle(String levelId) {
+        lessonMapCaption = "แผนที่ด่าน " + Integer.parseInt(levelId.substring(1));
     }
 
     void updateLessonDiagram(Graph diagram, Set<String> nodeIds, Set<String> edgeIds,
@@ -367,8 +367,8 @@ final class GraphMapPanel extends JPanel {
                 getWidth(),
                 getHeight(),
                 MAP_HORIZONTAL_PADDING,
-                routeLessonStyle ? 84 : mapTopPadding(getHeight()),
-                routeLessonStyle ? 42 : mapBottomPadding(getHeight())
+                lessonMapCaption != null ? 84 : mapTopPadding(getHeight()),
+                lessonMapCaption != null ? 42 : mapBottomPadding(getHeight())
             );
             updateNodeCenters(projection);
             paintCandidateRoads(copy);
@@ -407,7 +407,7 @@ final class GraphMapPanel extends JPanel {
     private void paintMapBackground(Graphics2D graphics) {
         graphics.setColor(theme.map());
         graphics.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 34, 34);
-        if (routeLessonStyle) {
+        if (lessonMapCaption != null) {
             Graphics2D grid = (Graphics2D) graphics.create();
             try {
                 grid.clip(new RoundRectangle2D.Double(1, 1, getWidth() - 2, getHeight() - 2, 34, 34));
@@ -432,7 +432,7 @@ final class GraphMapPanel extends JPanel {
     }
 
     private void paintLessonMapHeading(Graphics2D graphics) {
-        String caption = "แผนที่ด่าน 1";
+        String caption = lessonMapCaption;
         int center = getWidth() / 2;
         graphics.setFont(UiFonts.create(Font.BOLD, 18));
         FontMetrics metrics = graphics.getFontMetrics();
@@ -526,7 +526,7 @@ final class GraphMapPanel extends JPanel {
     private void paintEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to,
                            Point2D.Double labelFrom, Point2D.Double labelTo, String label) {
         Shape line = edge.type() == Edge.Type.ROAD ? roadShape(from, to) : new Line2D.Double(from, to);
-        if (!routeLessonStyle && markedEdgeIds.contains(edge.id())) {
+        if (lessonMapCaption == null && markedEdgeIds.contains(edge.id())) {
             graphics.setColor(new Color(255, 151, 64, 185));
             graphics.setStroke(new BasicStroke(12.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.draw(line);
@@ -538,11 +538,13 @@ final class GraphMapPanel extends JPanel {
         graphics.setColor(color);
         graphics.setStroke(style.stroke());
         graphics.draw(line);
-        if (routeLessonStyle) {
+        if (lessonMapCaption != null) {
             paintLessonRoute(graphics, edge.id(), line);
         }
         if (edge.direction() == Edge.Direction.DIRECTED && !inactive) {
-            paintArrowHead(graphics, from, to, color);
+            Color arrowColor = lessonMapCaption != null && markedEdgeIds.contains(edge.id())
+                ? LESSON_ROUTE : comparisonEdgeIds.contains(edge.id()) ? LESSON_ALTERNATIVE : color;
+            paintArrowHead(graphics, from, to, arrowColor);
         }
         if (line instanceof QuadCurve2D curve) {
             double rise = (curve.getCtrlY() - from.y) / 2.0;
@@ -679,7 +681,7 @@ final class GraphMapPanel extends JPanel {
             circle.getWidth(),
             circle.getHeight()
         ));
-        graphics.setColor(routeLessonStyle
+        graphics.setColor(lessonMapCaption != null
             ? (lessonHighlighted ? LESSON_MINT : new Color(255, 250, 237))
             : nodeFillColor(current, selected, lessonHighlighted));
         graphics.fill(circle);

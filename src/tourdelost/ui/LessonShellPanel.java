@@ -21,6 +21,7 @@ import java.io.InputStream;
 import java.io.Serial;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import javax.swing.BorderFactory;
@@ -50,6 +51,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private static final Color PAPER = new Color(255, 250, 237);
     private static final Locale THAI = Locale.forLanguageTag("th-TH");
     private final boolean routeLesson;
+    private final transient Optional<LessonStudyNotes> studyNotes;
     private final transient BufferedImage backdrop;
     private final transient BufferedImage wordmark;
 
@@ -58,6 +60,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private final transient Runnable finishAction;
     private final JLabel levelTitleLabel;
     private final JLabel routeStepTitle = createLabel("", Font.BOLD, 25, SwingConstants.CENTER);
+    private final JLabel routeBadge = new LessonBadge("", 18);
     private final JTextArea algorithmArea;
     private final JLabel stepCounterLabel;
     private final JTextArea stepTitleArea;
@@ -67,6 +70,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private final JTextArea explanationArea;
     private final JTextArea calculationArea;
     private final JTextArea comparisonArea;
+    private final JTextArea takeawayArea;
     private final JScrollPane lessonScroll;
     private final GraphMapPanel graphMapPanel;
     private final transient Graph defaultGraph;
@@ -87,7 +91,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         super(theme);
         defaultGraph = Objects.requireNonNull(graph, "graph");
         lesson = Objects.requireNonNull(initialLesson, "initialLesson");
-        routeLesson = "L01".equals(initialLesson.levelId());
+        studyNotes = LessonStudyNotes.find(initialLesson.levelId());
+        routeLesson = "L01".equals(initialLesson.levelId()) || studyNotes.isPresent();
         backdrop = routeLesson ? load("/images/maps/level-select-backdrop.png") : null;
         wordmark = routeLesson ? load("/images/lesson/lesson-wordmark.png") : null;
         this.stepChangedAction = Objects.requireNonNull(
@@ -108,7 +113,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         graphMapPanel = GraphMapPanel.createLessonMap(graph);
         graphMapPanel.useTheme(theme);
         if (routeLesson) {
-            graphMapPanel.useRouteLessonStyle();
+            graphMapPanel.useRouteLessonStyle(initialLesson.levelId());
         }
         algorithmArea = createTextArea("ชื่ออัลกอริทึม", Font.BOLD, 28, GREEN);
         overviewArea = createTextArea("ภาพรวมบทเรียน", Font.PLAIN, 16, NAVY);
@@ -119,6 +124,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             : createCalculationArea();
         comparisonArea = createRouteArea("ทางที่นำมาเทียบ", GraphMapPanel.LESSON_GOLD,
             GraphMapPanel.LESSON_ALTERNATIVE);
+        takeawayArea = createRouteArea("สรุปบทเรียน", PAPER, NAVY);
         lessonScroll = createLessonScroll();
 
         JPanel content = new JPanel(new GridLayout(1, 2, 16, 0));
@@ -152,7 +158,13 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         currentStepIndex = 0;
         levelTitleLabel.setText(updatedLesson.levelTitle());
         algorithmArea.setText(updatedLesson.algorithmName());
-        overviewArea.setText(updatedLesson.overview());
+        overviewArea.setText(studyNotes.map(LessonStudyNotes::introduction).orElse(updatedLesson.overview()));
+        String badgeText = "ด่าน " + Integer.parseInt(updatedLesson.levelId().substring(1))
+            + " · " + updatedLesson.algorithmName();
+        routeBadge.setText(badgeText);
+        int badgeWidth = routeBadge.getFontMetrics(routeBadge.getFont()).stringWidth(badgeText) + 32;
+        routeBadge.setPreferredSize(new Dimension(Math.max(224, badgeWidth), 42));
+        takeawayArea.setText(studyNotes.map(note -> "จำไว้ · " + note.takeaway()).orElse(""));
         overviewArea.setCaretPosition(0);
         showCurrentStep();
     }
@@ -207,9 +219,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         row.gridx = 0;
         row.gridy = 0;
         row.weightx = 1;
-        JLabel badge = new LessonBadge("ด่าน 1 · Dijkstra", 18);
-        badge.setPreferredSize(new Dimension(224, 42));
-        card.add(badge, row);
+        card.add(routeBadge, row);
 
         row.fill = GridBagConstraints.HORIZONTAL;
         row.insets = new Insets(9, 0, 0, 0);
@@ -223,6 +233,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         card.add(calculationArea, row);
         row.gridy++;
         card.add(comparisonArea, row);
+        row.gridy++;
+        card.add(takeawayArea, row);
     }
 
     private void addStandardContent(JPanel card) {
@@ -372,6 +384,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         overviewGap.setVisible(firstStep);
         stepTitleArea.setText(displayNumber + ". " + step.title());
         routeStepTitle.setText(step.title());
+        fitRouteTitle();
         explanationArea.setText(step.explanation());
         explanationArea.setCaretPosition(0);
         calculationArea.setText(step.calculation());
@@ -388,6 +401,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         );
         previousButton.setEnabled(!firstStep);
         boolean lastStep = isLastStep();
+        takeawayArea.setVisible(lastStep && studyNotes.isPresent());
         nextButton.setText(lastStep ? finishLabel : "ขั้นถัดไป");
         nextButton.getAccessibleContext().setAccessibleName(lastStep ? finishLabel : "แสดงขั้นตอนบทเรียนถัดไป");
         statusLabel.setText(lastStep ? "ขั้นสุดท้ายของบทเรียน" : "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น");
@@ -395,6 +409,25 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
 
     private boolean isLastStep() {
         return currentStepIndex == lesson.steps().size() - 1;
+    }
+
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        fitRouteTitle();
+    }
+
+    private void fitRouteTitle() {
+        if (!routeLesson || lessonScroll.getWidth() == 0) {
+            return;
+        }
+        Font headline = UiFonts.create(Font.BOLD, 25);
+        int fullWidth = routeStepTitle.getFontMetrics(headline).stringWidth(routeStepTitle.getText());
+        int room = Math.max(1, lessonScroll.getWidth() - 80);
+        int size = fullWidth <= room ? 25 : Math.max(16, 25 * room / fullWidth);
+        if (routeStepTitle.getFont().getSize() != size) {
+            routeStepTitle.setFont(UiFonts.create(Font.BOLD, size));
+        }
     }
 
     @Override

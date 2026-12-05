@@ -44,7 +44,8 @@ final class LessonExpectations {
             step(graph, "ระยะ 0 ช่วง · S", "S", "road-sa", "road-sc"),
             step(graph, "ระยะ 1 ช่วง · A, C", "AC", "road-ab", "road-ad"),
             step(graph, "ระยะ 2 ช่วง · B, D", "BD", "road-bt", "road-de"),
-            step(graph, "ระยะ 3 ช่วง · E, T", "ET"));
+            new ExpectedStep(graph, "3 ช่วง · S → A → B → T", Set.of("T"),
+                Set.of("road-sa", "road-ab", "road-bt"), Set.of("road-sc", "road-cd", "road-dt")));
     }
 
     static List<ExpectedStep> fogSurvey() {
