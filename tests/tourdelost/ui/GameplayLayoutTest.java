@@ -177,6 +177,8 @@ public final class GameplayLayoutTest {
         require(button(game, "ต่อไป") == advance, "Next should reuse the Skip button: " + id);
         require(briefingText(briefing).equals(level.story()) && briefingHasTitle(modal, "เรื่องราว"),
             "Skipping the story should show it in full before advancing: " + id);
+        layout(game);
+        checkBriefingFits(briefing, id + " story at " + game.getSize());
         click(game, "ต่อไป");
         require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && button(game, "ข้ามแอนิเมชัน") == advance,
             "The shared button should offer Skip while the objective is typing: " + id);
@@ -185,6 +187,7 @@ public final class GameplayLayoutTest {
         require(briefingText(briefing).equals(level.objective()) && briefingHasTitle(modal, "เป้าหมายภารกิจ")
                 && !briefingHasTitle(modal, "เรื่องราว"),
             "Skipping did not replace the story with only the objective: " + id);
+        checkBriefingFits(briefing, id + " objective at " + game.getSize());
         var start = button(game, "เริ่มเกม");
         require(start == advance && advanceBounds.equals(start.getBounds()),
             "The shared button moved before Start: " + id);
@@ -230,6 +233,18 @@ public final class GameplayLayoutTest {
                 && SwingUtilities.getAncestorOfClass(JViewport.class, objective) == null,
             "Objective must stay visible beside the map at " + game.getSize() + " in " + id);
         checkLastLine(objective, id);
+    }
+
+    private static void checkBriefingFits(JTextPane briefing, String context) {
+        var viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, briefing);
+        try {
+            var last = briefing.modelToView2D(briefing.getDocument().getLength());
+            require(viewport.getViewPosition().y == 0 && last != null
+                    && last.getMaxY() <= viewport.getViewRect().getMaxY() + 1,
+                "The mission briefing should show its last line without scrolling: " + context);
+        } catch (BadLocationException failure) {
+            throw new AssertionError("Cannot measure the mission briefing: " + context, failure);
+        }
     }
 
     private static String briefingText(JTextPane briefing) {
