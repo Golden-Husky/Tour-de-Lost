@@ -34,7 +34,7 @@ public final class GameSession {
     public GameSession(Level level) {
         this.level = level;
         resetAttempt();
-        result = MissionResult.active("อ่านโจทย์และดูแผนที่ แล้วกดเริ่มภารกิจ");
+        result = MissionResult.active(WALK_HINT);
     }
 
     public void restart() {
@@ -163,6 +163,17 @@ public final class GameSession {
             return List.of(new Action(START_ACTION_ID, "เริ่มภารกิจ", this::startAttempt));
         }
         return mission.actions(node());
+    }
+
+    /** แสดงปุ่มของตำแหน่งเริ่มต้นหลังหน้าต่างเรื่องราว โดยยังใช้กติกาเดิมเมื่อกดคำสั่ง */
+    public List<Action> actionsForDisplay() {
+        List<Action> commands = actions();
+        if (started || commands.isEmpty()) {
+            return commands;
+        }
+        List<Action> preview = new ArrayList<>(commands);
+        preview.addAll(mission.actions(node()));
+        return List.copyOf(preview);
     }
 
     public List<Resource> resources() {
