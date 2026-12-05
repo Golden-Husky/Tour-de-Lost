@@ -82,6 +82,14 @@ public final class GameplayLayoutTest {
         var help = button(game, "คำใบ้");
         require(help.isEnabled() && help.getVisibleRect().equals(new Rectangle(help.getSize())),
             "Mission hint button is clipped or unavailable in " + id);
+        var objective = descendants(help.getParent()).filter(JTextPane.class::isInstance)
+            .map(JTextPane.class::cast)
+            .filter(area -> "เป้าหมาย".equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        require(help.getIcon() == HintBulb.INSTANCE && help.getText().isEmpty()
+                && help.getX() + help.getWidth() == objective.getX() + objective.getWidth()
+                && help.getY() + help.getHeight() <= objective.getY(),
+            "The hint bulb must sit above the mission objective at the right edge in " + id);
         click(game, "คำใบ้");
         layout(game);
         var screen = visibleCard(game);

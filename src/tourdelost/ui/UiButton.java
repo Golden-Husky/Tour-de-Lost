@@ -11,6 +11,7 @@ import java.awt.RenderingHints;
 import java.awt.font.TextLayout;
 import java.io.Serial;
 import java.util.Objects;
+import javax.swing.Icon;
 
 /** ปุ่มข้อความที่ใช้ร่วมกันในหน้าจอเมนูรอง */
 final class UiButton extends GameButton {
@@ -77,6 +78,15 @@ final class UiButton extends GameButton {
         ));
     }
 
+    static UiButton iconOnly(Icon icon, String accessibleName) {
+        Color transparent = new Color(0, 0, 0, 0);
+        Color ink = new Color(11, 40, 67);
+        UiButton button = new UiButton("", accessibleName,
+            new ButtonPalette(transparent, transparent, transparent, ink, ink, 0.0f));
+        button.setIcon(Objects.requireNonNull(icon, "icon"));
+        return button;
+    }
+
     static UiButton outlinedSecondary(String text, String accessibleName, Color outline) {
         return creamButton(text, accessibleName, outline, 3.0f);
     }
@@ -141,7 +151,13 @@ final class UiButton extends GameButton {
                 copy.drawRoundRect(4, 4 + pressOffset, getWidth() - 9, getHeight() - 13,
                     ARC_SIZE - 6, ARC_SIZE - 6);
             }
-            paintText(copy, pressOffset);
+            var icon = getIcon();
+            if (icon != null && Objects.toString(getText(), "").isEmpty()) {
+                icon.paintIcon(this, copy, (getWidth() - icon.getIconWidth()) / 2,
+                    (getHeight() - icon.getIconHeight()) / 2 - 2 + pressOffset);
+            } else {
+                paintText(copy, pressOffset);
+            }
         } finally {
             copy.dispose();
         }

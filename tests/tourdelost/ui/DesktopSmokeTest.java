@@ -342,10 +342,11 @@ public final class DesktopSmokeTest {
             .filter(Component::isVisible)
             .forEach(button -> {
                 String text = button.getText();
-                require(text != null && !text.isBlank(),
-                    "Visible button has no text on " + screenName + ": "
-                        + button.getAccessibleContext().getAccessibleName());
-                require(!text.toLowerCase(Locale.ROOT).contains("<html>"),
+                String accessibleName = button.getAccessibleContext().getAccessibleName();
+                require((text != null && !text.isBlank()) || (button.getIcon() != null
+                        && accessibleName != null && !accessibleName.isBlank()),
+                    "Visible button has no label on " + screenName + ": " + accessibleName);
+                require(text == null || !text.toLowerCase(Locale.ROOT).contains("<html>"),
                     "Visible button exposes HTML markup on " + screenName + ": " + text);
             });
     }

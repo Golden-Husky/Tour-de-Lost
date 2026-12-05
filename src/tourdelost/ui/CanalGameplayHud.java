@@ -40,7 +40,7 @@ final class CanalGameplayHud extends JPanel {
     private final Color ribbonColor;
     private final Map<String, String> placeNames;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
-    private final UiButton help = UiButton.outlinedSecondary("คำใบ้", "คำใบ้", INK);
+    private final UiButton help = UiButton.iconOnly(HintBulb.INSTANCE, "คำใบ้");
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
@@ -123,6 +123,7 @@ final class CanalGameplayHud extends JPanel {
         }
 
         mission.add(missionTitle);
+        mission.add(help);
         mission.add(objectiveHeading);
         mission.add(objective);
         mission.add(position);
@@ -149,7 +150,6 @@ final class CanalGameplayHud extends JPanel {
         footerCell.gridx = 2;
         footer.add(spentEnergy, footerCell);
         add(back);
-        add(help);
         add(countryLogo);
         add(resourceHud);
         add(mission);
@@ -159,7 +159,6 @@ final class CanalGameplayHud extends JPanel {
         add(map);
 
         back.addActionListener(event -> backAction.run());
-        help.setFocusPainted(true);
         help.addActionListener(event -> hintAction.run());
         restart.addActionListener(event -> restartAction.run());
         undoStep.addActionListener(event -> action.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
@@ -272,10 +271,7 @@ final class CanalGameplayHud extends JPanel {
         int headerHeight = Math.max(58, height / 9);
         int cardTop = pad + headerHeight + 8;
         back.setBounds(pad, (cardTop - headerHeight) / 2, backWidth, headerHeight);
-        int helpX = 2 * pad + backWidth;
-        int helpWidth = 106;
-        help.setBounds(helpX, back.getY(), helpWidth, headerHeight);
-        int logoInset = Math.max(width - mapWidth, helpX + helpWidth + pad);
+        int logoInset = Math.max(width - mapWidth, back.getX() + backWidth + pad);
         countryLogo.setBounds(logoInset, (cardTop - headerHeight - 8) / 2,
             Math.max(0, width - 2 * logoInset), headerHeight + 8);
         int resourceTop = 4;
@@ -293,6 +289,9 @@ final class CanalGameplayHud extends JPanel {
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
         boolean compact = cardHeight < 415;
+        int helpSize = compact ? 36 : 42;
+        int titleWidth = Math.max(0, contentWidth - helpSize - 8);
+        help.setBounds(cardWidth - inset - helpSize, compact ? 7 : 8, helpSize, helpSize);
         objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 17 : 14));
         status.setFont(UiFonts.create(Font.PLAIN, compact ? 13 : 14));
         position.setFont(UiFonts.create(Font.BOLD, compact ? 14 : 15));
@@ -305,11 +304,11 @@ final class CanalGameplayHud extends JPanel {
         }
         int titleSize = compact ? 20 : 25;
         missionTitle.setFont(UiFonts.create(Font.BOLD, titleSize));
-        while (titleSize > 1 && missionTitle.getPreferredSize().width > contentWidth) {
+        while (titleSize > 1 && missionTitle.getPreferredSize().width > titleWidth) {
             missionTitle.setFont(UiFonts.create(Font.BOLD, --titleSize));
         }
-        missionTitle.setBounds(inset, compact ? 6 : 10, contentWidth, 32);
-        objectiveHeading.setBounds(inset, compact ? 36 : 43, contentWidth, 22);
+        missionTitle.setBounds(inset, compact ? 6 : 10, titleWidth, 32);
+        objectiveHeading.setBounds(inset, compact ? 36 : 43, titleWidth, 22);
         int objectiveY = compact ? 56 : 71;
         var objectiveView = objective.getUI().getRootView(objective);
         var textInsets = objective.getInsets();
