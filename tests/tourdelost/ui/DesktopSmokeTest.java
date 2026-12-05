@@ -150,7 +150,7 @@ public final class DesktopSmokeTest {
                 click(game, "เริ่มเกม");
                 checkPlayingObjective(game, id);
                 if (id.equals("L05")) {
-                    var action = button(game, "ต่อสาย A–B (2)");
+                    var action = button(game, "ต่อสาย (2) สถานีจ่ายไฟ – ศาลากลาง");
                     require(action.getVisibleRect().equals(new Rectangle(action.getSize())),
                         "Germany's longer objective clips the first power action");
                 }

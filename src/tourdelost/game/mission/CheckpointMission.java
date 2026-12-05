@@ -45,8 +45,10 @@ public final class CheckpointMission extends Mission {
 
     @Override
     public List<Action> actions(String node) {
-        return List.of(new Action("checkpoint", (checkpoints.contains(node) ? "ถอน" : "ตั้ง") + "จุดตรวจที่ " + node,
-                () -> toggle(node)),
+        String verb = checkpoints.contains(node) ? "ถอน" : "ตั้ง";
+        var group = new ControlGroup(node, "", "จุดตรวจที่ ", List.of("ตั้ง", "ถอน"));
+        return List.of(new Action("checkpoint", verb + "จุดตรวจที่ " + node,
+                true, () -> toggle(node), new Control(group, verb)),
             new Action("submit", "ส่งแผนจุดตรวจ", () -> coveredEdges().size() == map.graph().edges().size()
                 ? MissionResult.won("สำเร็จ · ถนนทุกเส้นอยู่ในความดูแล ใช้ " + checkpoints.size() + " จุด")
                 : MissionResult.rejected("ยังมีถนนที่ไม่มีจุดตรวจที่ปลายทั้งสองด้าน")));

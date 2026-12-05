@@ -14,6 +14,8 @@ import java.awt.RenderingHints;
 import java.awt.event.FocusEvent;
 import java.awt.font.TextLayout;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -30,6 +32,8 @@ final class MapCard extends GameButton {
     static final Color INK = new Color(13, 35, 53);
     private static final Color CREAM = new Color(255, 246, 224);
     private static final Color GOLD = new Color(255, 211, 88);
+    private static final Color COMPLETE_GREEN = new Color(27, 112, 83);
+    private static final Color PENDING_BADGE = new Color(13, 35, 53, 220);
     static final int CAPTION_HEIGHT = 54;
     private static final Color CLEAR_INK = new Color(13, 35, 53, 0);
     private static final Color LABEL_SHADE = new Color(13, 35, 53, 94);
@@ -40,6 +44,7 @@ final class MapCard extends GameButton {
     private final String levelLabel;
     private final Timer popTimer = new Timer(16, event -> animatePop());
     private boolean popped;
+    private boolean completed;
     private double popAmount;
     private double popStart;
     private long popStartedAt;
@@ -49,7 +54,7 @@ final class MapCard extends GameButton {
         levelLabel = "Level " + number;
         artwork = country.isEmpty() ? null : loadArt(id);
         getAccessibleContext().setAccessibleName("เลือกด่าน " + id);
-        getAccessibleContext().setAccessibleDescription(country + ", " + levelLabel);
+        setCompleted(false);
         setOpaque(false);
         setContentAreaFilled(false);
         setBorderPainted(false);
@@ -57,6 +62,14 @@ final class MapCard extends GameButton {
         setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         getModel().addChangeListener(event -> updatePop());
+    }
+
+    void setCompleted(boolean completed) {
+        this.completed = completed;
+        String status = completed ? "ผ่านแล้ว" : "ยังไม่ผ่าน";
+        setToolTipText(status);
+        getAccessibleContext().setAccessibleDescription(getText() + ", " + levelLabel + ", " + status);
+        repaint();
     }
 
     private Rectangle artworkBounds() {
@@ -132,6 +145,7 @@ final class MapCard extends GameButton {
             copy.translate(bounds.x - grow, bounds.y - grow - 13.0 * popAmount + pressOffset);
             copy.scale(scale, scale);
             paintArtwork(copy, size, popped);
+            paintCompletion(copy, size);
             if (!getText().isEmpty()) {
                 drawLabel(copy, getText(), size * .5f, size * .51f,
                     size * .165f, size * .88f, 3.6f);
@@ -140,6 +154,27 @@ final class MapCard extends GameButton {
                 Math.clamp(size * .105f, 23f, 34f), size, 3.2f);
         } finally {
             copy.dispose();
+        }
+    }
+
+    private void paintCompletion(Graphics2D graphics, int size) {
+        double diameter = Math.min(42.0, size * .15);
+        double inset = size * .047;
+        double x = size - inset - diameter;
+        double y = inset;
+        var badge = new Ellipse2D.Double(x, y, diameter, diameter);
+        graphics.setColor(completed ? COMPLETE_GREEN : PENDING_BADGE);
+        graphics.fill(badge);
+        graphics.setColor(CREAM);
+        graphics.setStroke(new BasicStroke(2f));
+        graphics.draw(badge);
+        if (completed) {
+            var check = new Path2D.Double();
+            check.moveTo(x + diameter * .27, y + diameter * .51);
+            check.lineTo(x + diameter * .43, y + diameter * .67);
+            check.lineTo(x + diameter * .74, y + diameter * .33);
+            graphics.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(check);
         }
     }
 

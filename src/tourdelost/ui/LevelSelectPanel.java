@@ -14,8 +14,11 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Serial;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
 import javax.swing.JComponent;
@@ -37,6 +40,7 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
 
     private final JViewport viewport = new JViewport();
     private final MapRow row = new MapRow();
+    private final Map<String, MapCard> cards = new HashMap<>();
     private final transient BufferedImage backdrop = loadImage("level-select-backdrop.png");
     private final transient BufferedImage wordmark = loadImage("maps-wordmark.png");
     private transient BufferedImage scenery;
@@ -72,6 +76,7 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
                 }
             });
             row.add(card);
+            cards.put(id, card);
         }
         viewport.setOpaque(false);
         viewport.setView(row);
@@ -84,14 +89,18 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
 
         previous.setFont(previous.getFont().deriveFont(34f));
         next.setFont(next.getFont().deriveFont(34f));
-        previous.addActionListener(event -> move(-1));
-        next.addActionListener(event -> move(1));
+        previous.addActionListener(event -> move(-VISIBLE_CARDS));
+        next.addActionListener(event -> move(VISIBLE_CARDS));
         add(previous);
         add(next);
         add(viewport);
         bindArrow("LEFT", -1);
         bindArrow("RIGHT", 1);
         updateArrows();
+    }
+
+    void updateCompletion(Predicate<String> isComplete) {
+        cards.forEach((id, card) -> card.setCompleted(isComplete.test(id)));
     }
 
     @Override
@@ -167,7 +176,7 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         getActionMap().put(key, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
-                move(direction);
+                move(direction * VISIBLE_CARDS);
             }
         });
     }

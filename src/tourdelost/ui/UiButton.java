@@ -71,6 +71,10 @@ final class UiButton extends GameButton {
         return creamButton(text, accessibleName, new Color(219, 205, 179), 1.0f);
     }
 
+    static UiButton groupedAction(String text, String accessibleName) {
+        return creamButton(text, accessibleName, new Color(219, 205, 179), 1.0f, new Color(118, 115, 107));
+    }
+
     static UiButton quiet(String text, String accessibleName) {
         Color transparent = new Color(0, 0, 0, 0);
         return new UiButton(text, accessibleName, new ButtonPalette(
@@ -92,6 +96,11 @@ final class UiButton extends GameButton {
     }
 
     private static UiButton creamButton(String text, String accessibleName, Color outline, float borderWidth) {
+        return creamButton(text, accessibleName, outline, borderWidth, new Color(11, 40, 67));
+    }
+
+    private static UiButton creamButton(String text, String accessibleName, Color outline, float borderWidth,
+                                        Color disabledText) {
         return new UiButton(
             text,
             accessibleName,
@@ -100,7 +109,7 @@ final class UiButton extends GameButton {
                 Color.WHITE,
                 outline,
                 new Color(11, 40, 67),
-                new Color(11, 40, 67),
+                disabledText,
                 borderWidth
             )
         );

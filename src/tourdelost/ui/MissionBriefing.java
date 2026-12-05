@@ -10,6 +10,7 @@ import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.io.Serial;
 import java.text.BreakIterator;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -35,6 +36,15 @@ final class MissionBriefing extends JPanel {
     private static final Locale THAI = Locale.forLanguageTag("th-TH");
     private static final int TYPING_INTERVAL_MS = 36;
     private static final String SKIP_LABEL = "ข้ามแอนิเมชัน";
+    private static final List<Page> NETHERLANDS_DETAILS = List.of(
+        new Page("รายละเอียดเพิ่มเติม", """
+            ที่จุดส่งต่อน้ำ ปริมาณน้ำที่ส่งออกต้องเท่ากับปริมาณน้ำที่รับเข้า
+
+            ตัวอย่าง เมื่อโรงผลิตน้ำส่งน้ำไปปั๊มเหนือ 4 หน่วย ปั๊มเหนือก็ต้องส่งน้ำต่อให้ครบ 4 หน่วย"""),
+        new Page("รายละเอียดเพิ่มเติม", """
+            แบ่งน้ำไปหลายทางได้ตามความจุของแต่ละท่อ โดยยอดส่งออกรวมต้องเท่ากับยอดรับเข้า
+
+            ตัวอย่าง สถานีแยกน้ำรับมา 4 หน่วย ส่งไปสถานีกรองเหนือ 2 หน่วย และส่งไปบ่อพักใต้ 2 หน่วย"""));
 
     private final JLabel mapTitle = label(Font.BOLD, 15, TEAL);
     private final JLabel missionTitle = label(Font.BOLD, 28, NAVY);
@@ -44,14 +54,16 @@ final class MissionBriefing extends JPanel {
     private final transient BreakIterator characters = BreakIterator.getCharacterInstance(THAI);
     private final transient Timer typing = new Timer(TYPING_INTERVAL_MS, event -> typeNext());
     private final transient Collection<String> placeNames;
-    private transient MissionCopy objective = MissionCopy.of("", List.of());
-    private transient MissionCopy pageCopy = objective;
-    private boolean showingObjective;
+    private final transient List<Page> additionalPages;
+    private transient List<Page> pages = List.of();
+    private transient MissionCopy pageCopy = MissionCopy.of("", List.of());
+    private int pageIndex;
     private int shown;
 
-    MissionBriefing(Runnable startMission, Runnable back, Collection<String> placeNames) {
+    MissionBriefing(String levelId, Runnable startMission, Runnable back, Collection<String> placeNames) {
         super(new GridBagLayout());
         this.placeNames = List.copyOf(placeNames);
+        additionalPages = "L06".equals(levelId) ? NETHERLANDS_DETAILS : List.of();
         setOpaque(false);
         setVisible(false);
         setFocusCycleRoot(true);
@@ -101,11 +113,11 @@ final class MissionBriefing extends JPanel {
             if (typing.isRunning()) {
                 append(pageCopy.text().length());
                 finishTyping();
-            } else if (showingObjective) {
+            } else if (onLastPage()) {
                 startMission.run();
             } else {
-                showingObjective = true;
-                showPage("เป้าหมายภารกิจ", objective);
+                pageIndex++;
+                showPage();
             }
         });
         JPanel footer = new JPanel(new BorderLayout());
@@ -118,12 +130,16 @@ final class MissionBriefing extends JPanel {
 
     void open(GameplayViewState state) {
         String[] task = state.objective().split("\\R", 2);
-        objective = MissionCopy.of(state.objectiveInstructions(), placeNames);
+        var briefingPages = new ArrayList<>(List.of(
+            new Page("เรื่องราว", state.story()),
+            new Page("เป้าหมายภารกิจ", state.objectiveInstructions())));
+        briefingPages.addAll(additionalPages);
+        pages = List.copyOf(briefingPages);
         mapTitle.setText(state.levelTitle());
         missionTitle.setText(task[0]);
-        showingObjective = false;
+        pageIndex = 0;
         setVisible(true);
-        showPage("เรื่องราว", MissionCopy.of(state.story(), placeNames));
+        showPage();
         SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 advance.requestFocusInWindow();
@@ -160,10 +176,11 @@ final class MissionBriefing extends JPanel {
         }
     }
 
-    private void showPage(String title, MissionCopy copyPage) {
+    private void showPage() {
+        Page page = pages.get(pageIndex);
         setAdvanceLabel(SKIP_LABEL);
-        pageTitle.setText(title);
-        pageCopy = copyPage;
+        pageTitle.setText(page.title());
+        pageCopy = MissionCopy.of(page.text(), placeNames);
         copy.setText("");
         SimpleAttributeSet alignment = new SimpleAttributeSet();
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
@@ -181,7 +198,11 @@ final class MissionBriefing extends JPanel {
     private void finishTyping() {
         typing.stop();
         copy.setCaretPosition(0);
-        setAdvanceLabel(showingObjective ? "เริ่มเกม" : "ต่อไป");
+        setAdvanceLabel(onLastPage() ? "เริ่มเกม" : "ต่อไป");
+    }
+
+    private boolean onLastPage() {
+        return pageIndex == pages.size() - 1;
     }
 
     private void setAdvanceLabel(String label) {
@@ -195,4 +216,6 @@ final class MissionBriefing extends JPanel {
         label.setForeground(color);
         return label;
     }
+
+    private record Page(String title, String text) {}
 }

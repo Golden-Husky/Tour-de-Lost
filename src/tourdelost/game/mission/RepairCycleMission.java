@@ -47,8 +47,12 @@ public final class RepairCycleMission extends Mission {
         actions.add(new Action("submit", "ส่งแผนซ่อม", this::submit));
         map.graph().edges().stream().filter(edge -> FUSES.contains(edge.id()))
             .filter(edge -> edge.fromNodeId().equals(node) || edge.toNodeId().equals(node))
-            .forEach(edge -> actions.add(new Action(edge.id(),
-                (edge.id().equals(disabled) ? "กู้คืน " : "ปลด ") + label(edge), () -> toggle(edge))));
+            .forEach(edge -> {
+                boolean isDisabled = edge.id().equals(disabled);
+                var group = new ControlGroup(edge, List.of("ปลดฟิวส์", "กู้คืน"));
+                actions.add(new Action(edge.id(), (isDisabled ? "กู้คืน " : "ปลด ") + label(edge),
+                    true, () -> toggle(edge), new Control(group, isDisabled ? "กู้คืน" : "ปลดฟิวส์")));
+            });
         return actions;
     }
 
