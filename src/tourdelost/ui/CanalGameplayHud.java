@@ -40,6 +40,7 @@ final class CanalGameplayHud extends JPanel {
     private final Color ribbonColor;
     private final Map<String, String> placeNames;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
+    private final UiButton help = UiButton.outlinedSecondary("คำใบ้", "คำใบ้", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
@@ -65,7 +66,7 @@ final class CanalGameplayHud extends JPanel {
     private final javax.swing.Timer sceneryTimer;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable backAction, String levelId, Map<String, String> placeNames) {
+                     Runnable backAction, Runnable hintAction, String levelId, Map<String, String> placeNames) {
         super(null);
         this.map = map;
         this.levelId = levelId;
@@ -148,6 +149,7 @@ final class CanalGameplayHud extends JPanel {
         footerCell.gridx = 2;
         footer.add(spentEnergy, footerCell);
         add(back);
+        add(help);
         add(countryLogo);
         add(resourceHud);
         add(mission);
@@ -157,6 +159,8 @@ final class CanalGameplayHud extends JPanel {
         add(map);
 
         back.addActionListener(event -> backAction.run());
+        help.setFocusPainted(true);
+        help.addActionListener(event -> hintAction.run());
         restart.addActionListener(event -> restartAction.run());
         undoStep.addActionListener(event -> action.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         inspect.addActionListener(event -> action.accept("inspect"));
@@ -218,10 +222,20 @@ final class CanalGameplayHud extends JPanel {
     }
 
     void beginWalk(String node) {
+        help.setEnabled(false);
         undoStep.setEnabled(false);
         inspect.setVisible(false);
         deliver.setVisible(false);
         showStatus("กำลังเดินไป " + node);
+    }
+
+    void showHintButton(boolean available) {
+        help.setVisible(available);
+        help.setEnabled(available);
+    }
+
+    void focusHintButton() {
+        help.requestFocusInWindow();
     }
 
     private void showStatus(String message) {
@@ -258,7 +272,10 @@ final class CanalGameplayHud extends JPanel {
         int headerHeight = Math.max(58, height / 9);
         int cardTop = pad + headerHeight + 8;
         back.setBounds(pad, (cardTop - headerHeight) / 2, backWidth, headerHeight);
-        int logoInset = Math.max(width - mapWidth, pad + backWidth + pad);
+        int helpX = 2 * pad + backWidth;
+        int helpWidth = 106;
+        help.setBounds(helpX, back.getY(), helpWidth, headerHeight);
+        int logoInset = Math.max(width - mapWidth, helpX + helpWidth + pad);
         countryLogo.setBounds(logoInset, (cardTop - headerHeight - 8) / 2,
             Math.max(0, width - 2 * logoInset), headerHeight + 8);
         int resourceTop = 4;
