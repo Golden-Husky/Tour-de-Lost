@@ -20,9 +20,10 @@ public final class Dependencies {
     public static Lesson topologicalLesson(Graph graph) {
         List<Step> steps = new ArrayList<>();
         var order = topologicalOrder(graph, Set.of(), steps);
-        steps.add(new Step("ลำดับที่ทำงานได้", "ทุกงานปรากฏหลังงานที่ต้องเสร็จก่อน",
+        steps.add(new Step("ลำดับที่ทำงานได้", "ลองอ่านลำดับจากซ้ายไปขวา ทุกงานมาหลังงานที่ต้องทำก่อนเสมอ ถ้ามีหลายงานพร้อมกัน อาจสลับลำดับได้",
             String.join(" → ", order), Set.copyOf(order), Set.of()));
-        return new Lesson(graph, "Topological Sort", "นำงานที่ไม่มีเงื่อนไขค้างออกทีละงานแล้วลดยอดเงื่อนไขของงานถัดไป",
+        return new Lesson(graph, "Topological Sort", "Topological Sort คือการเรียงงานให้ทุกลูกศรชี้จากงานที่ทำก่อนสู่งานที่ทำทีหลัง เริ่มจากงานที่ไม่มีงานค้างให้รอ "
+            + "ทำเสร็จแล้วจึงตรวจว่างานปลายลูกศรพร้อมหรือยัง",
             steps);
     }
 
@@ -47,7 +48,7 @@ public final class Dependencies {
                     ready.add(edge.toNodeId());
                 }
             }
-            steps.add(new Step("ทำงานที่ " + next, "งานนี้ไม่มีเงื่อนไขค้าง จึงปลดลูกศรที่ออกจากงานนี้",
+            steps.add(new Step("ทำงานที่ " + next, "งานนี้ไม่ต้องรอใครแล้ว เมื่อทำเสร็จ ลูกศรที่ไฮไลต์จะหมดเงื่อนไขไปหนึ่งข้อ งานพร้อมต่อเมื่อหมดทุกข้อ",
                 "งานพร้อมทำต่อ · " + (ready.isEmpty() ? "ไม่มี" : String.join(", ", ready)), Set.of(next),
                 Set.copyOf(removed.stream().map(Edge::id).toList())));
         }
