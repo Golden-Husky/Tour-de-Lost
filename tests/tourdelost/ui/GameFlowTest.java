@@ -173,13 +173,14 @@ public final class GameFlowTest {
         press("ตรวจอุณหภูมิยา");
         walk("T");
         press("ส่งยา");
-        advanceTo("L02");
+        finishLesson("ไปยังด่านถัดไป", LessonExpectations.delivery().size());
+        expectIntro("L02");
         expect("ตำแหน่ง: S", "3 / 3");
         press("ย้อนกลับจากคำแนะนำภารกิจ");
         require(current() instanceof GamePanel, "Continuing from quick start should still return to the title");
         require(music.equals(List.of(MusicTrack.MENU, MusicTrack.L01, MusicTrack.L02, MusicTrack.MENU)),
             "Continuing to L02 did not switch music once");
-        System.out.println("PASS quick start continues to L02 with a fresh briefing");
+        System.out.println("PASS quick start continues from the lesson to a fresh L02 briefing");
     }
 
     private void check(String id) {
@@ -628,7 +629,7 @@ public final class GameFlowTest {
         walk("G", "F", "E");
         press("มอบ E ให้ B");
         press("ส่งแผนมอบหมาย");
-        wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"));
+        wins("Endomorphism Animator", LessonExpectations.service("B", "C", "D", "C"), "กลับไปเลือกด่าน");
         noButton("ด่านถัดไป");
         press("เริ่มใหม่");
         expect("E → รอมอบหมาย", "ตำแหน่ง: A");
@@ -641,7 +642,11 @@ public final class GameFlowTest {
         walk("H");
         press("มอบ H ให้ C");
         press("ส่งแผนมอบหมาย");
-        wins("Endomorphism Animator", LessonExpectations.service("B", "A", "B", "C"));
+        var steps = LessonExpectations.service("B", "A", "B", "C");
+        wins("Endomorphism Animator", steps, "กลับไปเลือกด่าน");
+        finishLesson("กลับไปเลือกด่าน", steps.size());
+        require(current() instanceof LevelSelectPanel, "The final lesson should return to the level selector");
+        require(music.getLast() == MusicTrack.MENU, "Finishing L15 did not restore menu music");
     }
 
     private void select(String id) {
@@ -761,6 +766,10 @@ public final class GameFlowTest {
     }
 
     private void wins(String algorithm, List<ExpectedStep> expectedSteps) {
+        wins(algorithm, expectedSteps, "ไปยังด่านถัดไป");
+    }
+
+    private void wins(String algorithm, List<ExpectedStep> expectedSteps, String finishLabel) {
         expect("สำเร็จ");
         checkResult(true);
         int musicRequests = music.size();
@@ -776,22 +785,53 @@ public final class GameFlowTest {
             if (index == 0 && algorithm.equals("BFS")) {
                 checkLessonScroll();
             }
-            boolean hasNext = step < total;
-            require(button("ขั้นถัดไป").isEnabled() == hasNext, algorithm + " next button at step " + step);
-            if (hasNext) {
+            if (step < total) {
+                noButton(finishLabel);
                 press("ขั้นถัดไป");
+            } else {
+                noButton("ขั้นถัดไป");
+                checkLessonFinishButton(finishLabel);
             }
         }
         press("ขั้นก่อนหน้า");
         expect("ขั้น " + (total - 1) + " / " + total);
         checkLessonStep(expectedSteps.get(total - 2), paintMap(), total - 1);
+        noButton(finishLabel);
+        require(button("ขั้นถัดไป").isEnabled(), "Going back should restore the next-step action");
+        press("ขั้นถัดไป");
         press("เริ่มสาธิตใหม่");
         expect("ขั้น 1 / " + total);
         checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
+        noButton(finishLabel);
+        require(button("ขั้นถัดไป").isEnabled(), "Replaying should restore the next-step action");
         press("ย้อนกลับ");
         checkResult(true);
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
+    }
+
+    private void checkLessonFinishButton(String finishLabel) {
+        var compact = content.getSize();
+        for (Dimension size : List.of(compact, new Dimension(1280, 720))) {
+            content.setSize(size);
+            layout(content);
+            var finish = button(finishLabel);
+            require(finish.isEnabled() && finishLabel.equals(finish.getAccessibleContext().getAccessibleName()),
+                "The last step must offer an accessible " + finishLabel + " action");
+            require(finish.getVisibleRect().equals(new Rectangle(finish.getSize()))
+                    && finish.getFontMetrics(finish.getFont()).stringWidth(finish.getText()) <= finish.getWidth() - 16,
+                "Clipped lesson finish button at " + size);
+        }
+        content.setSize(compact);
+        layout(content);
+    }
+
+    private void finishLesson(String finishLabel, int steps) {
+        press("เปิดบทเรียน");
+        for (int index = 1; index < steps; index++) {
+            press("ขั้นถัดไป");
+        }
+        press(finishLabel);
     }
 
     private Optional<Component> visibleResult() {

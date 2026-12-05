@@ -37,6 +37,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private static final Locale THAI = Locale.forLanguageTag("th-TH");
 
     private final transient IntConsumer stepChangedAction;
+    private final String finishLabel;
+    private final transient Runnable finishAction;
     private final JLabel levelTitleLabel;
     private final JTextArea algorithmArea;
     private final JLabel stepCounterLabel;
@@ -58,7 +60,9 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         Graph graph,
         LessonViewState initialLesson,
         IntConsumer stepChangedAction,
-        Runnable backAction
+        Runnable backAction,
+        String finishLabel,
+        Runnable finishAction
     ) {
         super(theme);
         defaultGraph = Objects.requireNonNull(graph, "graph");
@@ -68,6 +72,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             "stepChangedAction"
         );
         Objects.requireNonNull(backAction, "backAction");
+        this.finishLabel = Objects.requireNonNull(finishLabel, "finishLabel");
+        this.finishAction = Objects.requireNonNull(finishAction, "finishAction");
 
         setLayout(new BorderLayout(16, 16));
         setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
@@ -244,7 +250,8 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     }
 
     private void showNextStep() {
-        if (currentStepIndex >= lesson.steps().size() - 1) {
+        if (isLastStep()) {
+            finishAction.run();
             return;
         }
         currentStepIndex++;
@@ -277,8 +284,14 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             step.highlightedEdgeIds()
         );
         previousButton.setEnabled(currentStepIndex > 0);
-        nextButton.setEnabled(currentStepIndex < lesson.steps().size() - 1);
+        boolean lastStep = isLastStep();
+        nextButton.setText(lastStep ? finishLabel : "ขั้นถัดไป");
+        nextButton.getAccessibleContext().setAccessibleName(lastStep ? finishLabel : "แสดงขั้นตอนบทเรียนถัดไป");
         statusLabel.setText(lesson.statusMessage());
+    }
+
+    private boolean isLastStep() {
+        return currentStepIndex == lesson.steps().size() - 1;
     }
 
     private static final class LessonCard extends JPanel implements Scrollable {
