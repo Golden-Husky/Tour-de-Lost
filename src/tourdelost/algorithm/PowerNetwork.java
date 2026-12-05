@@ -82,7 +82,7 @@ public final class PowerNetwork {
         Set<String> installed = new LinkedHashSet<>();
         var steps = new ArrayList<Step>();
         reached.add(start);
-        steps.add(new Step("เริ่มจากโรงไฟฟ้า", "ตั้งต้นด้วยโรงไฟฟ้าเพียงแห่งเดียว",
+        steps.add(new Step("เริ่มจากโรงไฟฟ้า", "ตอนนี้มีไฟที่โรงไฟฟ้าเพียงจุดเดียวและยังไม่ได้จ่ายค่าติดตั้ง",
             "งบที่ใช้ 0", reached, installed));
         int cost = 0;
         while (reached.size() < graph.nodes().size()) {
@@ -95,9 +95,10 @@ public final class PowerNetwork {
             installed.add(next.id());
             cost += next.cost();
             steps.add(new Step("ต่อสาย " + next.fromNodeId() + "–" + next.toNodeId(),
-                "เลือกสายที่ถูกที่สุดจากกลุ่มที่มีไฟไปยังอาคารที่ยังไม่มีไฟ",
+                "เทียบเฉพาะสายที่พาไฟออกจากกลุ่มที่มีไฟ เลือกเส้นถูกสุดในกลุ่มนี้ แล้วบวกค่าติดตั้งเข้ายอดเดิม",
                 "เพิ่ม " + next.cost() + " · รวม " + cost + " หน่วย", reached, installed));
         }
-        return new Lesson(graph, "Prim", "ขยายกลุ่มอาคารจากโรงไฟฟ้าทีละเส้นจนทุกแห่งมีไฟ", steps);
+        return new Lesson(graph, "Prim", "Prim ต่อเครือข่ายไฟเป็นกลุ่มเดียวจากโรงไฟฟ้า ทุกครั้งเลือกสายราคาต่ำสุดที่เพิ่มอาคารใหม่หนึ่งแห่ง "
+            + "เมื่อครบทุกอาคารจะได้เครือข่ายที่ใช้ค่าติดตั้งรวมน้อยที่สุด", steps);
     }
 }
