@@ -200,6 +200,10 @@ public final class GameSession {
         return result.status();
     }
 
+    public MissionResult result() {
+        return result;
+    }
+
     public String message() {
         return pending == null ? result.message() : "กำลังเดินไป " + pending.to();
     }

@@ -74,7 +74,7 @@ public final class CountryMapArtTest {
                     java.util.List.of(), session.progress(),
                     session.actions().stream().map(a -> new GameplayViewState.ActionItem(a.id(),a.label(),a.enabled()
                         ? GameplayViewState.ActionAvailability.AVAILABLE : GameplayViewState.ActionAvailability.DISABLED)).toList(),
-                    session.message(), GameplayViewState.MissionOutcome.IN_PROGRESS, false);
+                    session.message(), false, GameplayViewState.MissionOutcome.IN_PROGRESS, false);
                 var panel = new GameplayShellPanel(id, CityTheme.forLevel(id), session.visibleGraph(), state,
                     node -> {}, action -> {}, () -> {}, () -> {}, () -> {}, () -> {});
                 panel.updateView(session.visibleGraph(),state,level.places(),session.mapMarks(),session.travelHistory());

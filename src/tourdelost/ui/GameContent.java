@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import tourdelost.game.GameSession;
 import tourdelost.game.Level;
 import tourdelost.game.Levels;
+import tourdelost.game.mission.MissionResult;
 import tourdelost.game.mission.MissionResult.Status;
 import tourdelost.ui.GameplayViewState.ActionAvailability;
 import tourdelost.ui.GameplayViewState.ActionItem;
@@ -98,21 +99,22 @@ final class GameContent extends JPanel {
         if (session.isMoving()) {
             return;
         }
+        var previous = session.result();
         var move = session.requestMove(node);
         if (move.isEmpty()) {
-            if (session.status() == Status.REJECTED) {
-                audio.play(AudioPlayback.Cue.REJECTED);
-            }
-            refreshGameplay();
+            finishCommand(previous, AudioPlayback.Cue.STEP);
             return;
         }
         var approved = move.get();
         var activeSession = session;
         gameplayPanel.animateMove(approved.from(), approved.to(), () -> {
             if (session == activeSession) {
+                var beforeMove = session.result();
                 session.completeMove(approved);
-                playOutcome(AudioPlayback.Cue.STEP);
-                refreshGameplay();
+                if (finishCommand(beforeMove, AudioPlayback.Cue.STEP)
+                        && session.status() == Status.ACTIVE && deliveryNeedsInspection()) {
+                    gameplayPanel.warn("ยังส่งยาไม่ได้ · ต้องตรวจอุณหภูมิที่ H ก่อน");
+                }
             }
         });
     }
@@ -120,14 +122,36 @@ final class GameContent extends JPanel {
     private void perform(String id) {
         if (id.equals(GameSession.UNDO_ACTION_ID)) {
             if (session.undo()) {
+                gameplayPanel.clearWarning();
                 audio.play(AudioPlayback.Cue.ACTION);
                 refreshGameplay();
             }
             return;
         }
+        var previous = session.result();
         session.perform(id);
-        playOutcome(AudioPlayback.Cue.ACTION);
+        finishCommand(previous, AudioPlayback.Cue.ACTION);
+    }
+
+    private boolean finishCommand(MissionResult previous, AudioPlayback.Cue cue) {
+        boolean changed = session.result() != previous;
+        if (changed) {
+            playOutcome(cue);
+        }
         refreshGameplay();
+        if (changed) {
+            if (session.status() == Status.REJECTED) {
+                gameplayPanel.warn(session.message());
+            } else {
+                gameplayPanel.clearWarning();
+            }
+        }
+        return changed;
+    }
+
+    private boolean deliveryNeedsInspection() {
+        return level.id().equals("L01") && session.node().equals("T")
+            && !session.mapMarks().nodes().contains("H");
     }
 
     private void playOutcome(AudioPlayback.Cue activity) {
@@ -139,6 +163,7 @@ final class GameContent extends JPanel {
     }
 
     private void restart() {
+        gameplayPanel.clearWarning();
         session.restart();
         refreshGameplay();
     }
@@ -167,15 +192,12 @@ final class GameContent extends JPanel {
             case ACTIVE, REJECTED -> MissionOutcome.IN_PROGRESS;
         };
         var checklist = missionChecklist(actions, outcome);
-        String message = session.message();
-        if (level.id().equals("L01") && checklist.get(1).status() == MissionStatus.LOCKED
-                && actions.removeIf(action -> action.id().equals("deliver"))) {
-            if (session.status() == Status.ACTIVE) {
-                message = "ต้องตรวจอุณหภูมิที่ H ก่อนส่งยา";
-            }
+        if (deliveryNeedsInspection()) {
+            actions.removeIf(action -> action.id().equals("deliver"));
         }
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, checklist, session.progress(), actions, message, outcome,
+            session.node(), resources, checklist, session.progress(), actions, session.message(),
+            session.status() == Status.REJECTED, outcome,
             outcome == MissionOutcome.SUCCESS && Levels.nextAfter(level.id()).isPresent());
     }
 

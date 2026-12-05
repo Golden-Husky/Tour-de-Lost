@@ -231,15 +231,18 @@ public final class GameFlowTest {
 
         move("T");
         expect("ไม่มีถนนตรง", "ตำแหน่ง: S", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
+        expectMapWarning("ไม่มีถนนตรง");
         require(visibleResult().isEmpty(), "A rejected move opened the result modal");
         expectChecklist("รอดำเนินการ", "ล็อก");
         walk("B", "C", "T");
         expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
         noButton("ส่งยา");
-        expect("ต้องตรวจอุณหภูมิ");
+        expectMapWarning("ต้องตรวจอุณหภูมิที่ H ก่อน");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
+        require(components(current()).filter(MapWarning.class::isInstance).noneMatch(Component::isVisible),
+            "Restart left the previous warning over the map");
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         checkResult(false);
@@ -377,6 +380,7 @@ public final class GameFlowTest {
         press("ปิด A→C");
         press("ทดสอบวาล์ว");
         expect("น้ำยังไหลถึง T");
+        expectMapWarning("น้ำยังไหลถึง T");
         noButton("เปิดบทเรียน");
         walk("C");
         press("ปิด D→C");
@@ -1047,6 +1051,22 @@ public final class GameFlowTest {
             case JTextArea area -> area.getText();
             default -> "";
         }).toList();
+    }
+
+    private void expectMapWarning(String message) {
+        layout(content);
+        var warning = components(current()).filter(MapWarning.class::isInstance).map(MapWarning.class::cast)
+            .filter(Component::isVisible).findFirst().orElseThrow(() -> new AssertionError("Missing map warning"));
+        var text = components(warning).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .findFirst().orElseThrow();
+        require(text.getText().contains(message) && text.getHeight() >= text.getFontMetrics(text.getFont()).getHeight(),
+            "Missing or clipped warning text: " + message);
+        require(components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> "สถานะภารกิจ".equals(area.getAccessibleContext().getAccessibleName()))
+            .noneMatch(area -> area.getText().contains(message)), "Warning was duplicated in the mission sidebar");
+        var center = SwingUtilities.convertPoint(warning, warning.getWidth() / 2, warning.getHeight() / 2, content);
+        require(SwingUtilities.getDeepestComponentAt(content, center.x, center.y) instanceof GraphMapPanel,
+            "The warning intercepted the map pointer");
     }
 
     private void expect(String... expected) {

@@ -187,8 +187,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         if (canalHud != null) {
             canalHud.update(state, travelHistory);
         }
-        statusLabel.setText(state.statusMessage());
-        statusLabel.setToolTipText(state.statusMessage());
+        statusLabel.setText(state.hudStatusMessage());
+        statusLabel.setToolTipText(state.hudStatusMessage());
         boolean resultWasVisible = summary.isVisible();
         summary.update(state);
         if (resultWasVisible && !summary.isVisible()) {
@@ -200,9 +200,18 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void deactivate() {
+        clearWarning();
         briefing.dismiss();
         summary.setVisible(false);
         graphMapPanel.cancelCharacterAnimation();
+    }
+
+    void warn(String message) {
+        canalHud.warn(message);
+    }
+
+    void clearWarning() {
+        canalHud.clearWarning();
     }
 
     void focusResult() {
@@ -467,6 +476,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void animateMove(String from, String to, Runnable completion) {
+        clearWarning();
         if (canalHud != null) {
             canalHud.beginWalk(to);
             populateActions(List.of());

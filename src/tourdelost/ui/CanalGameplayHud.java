@@ -56,6 +56,7 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel position = label("", 15);
     private final JTextArea objective = readOnlyText("เป้าหมาย");
     private final JTextArea status = readOnlyText("สถานะภารกิจ");
+    private final MapWarning warning = new MapWarning();
     private final JLabel traveledRoute = centered("", 17);
     private final JLabel spentEnergy = centered("", 17);
     private final GraphMapPanel map;
@@ -127,6 +128,7 @@ final class CanalGameplayHud extends JPanel {
         add(energyCard);
         add(mission);
         add(footer);
+        add(warning);
         map.useCanalBoard(art);
         add(map);
 
@@ -175,7 +177,7 @@ final class CanalGameplayHud extends JPanel {
         deliver.setVisible(missionDetails == null
             && state.actions().stream().anyMatch(action -> action.id().equals("deliver")));
         restart.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
-        showStatus(state.statusMessage());
+        showStatus(state.hudStatusMessage());
         showTravelHistory(state.currentNodeId(), travelHistory);
     }
 
@@ -204,8 +206,26 @@ final class CanalGameplayHud extends JPanel {
     }
 
     private void showStatus(String message) {
+        boolean visible = !message.isBlank();
+        if (status.isVisible() != visible) {
+            status.setVisible(visible);
+            revalidate();
+        }
         status.setText(message);
         status.setToolTipText(message);
+    }
+
+    void warn(String message) {
+        warning.showMessage(message);
+    }
+
+    void clearWarning() {
+        warning.clear();
+    }
+
+    @Override
+    public boolean isOptimizedDrawingEnabled() {
+        return false;
     }
 
     @Override
@@ -269,8 +289,10 @@ final class CanalGameplayHud extends JPanel {
         var statusView = status.getUI().getRootView(status);
         statusView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
         boolean actionVisible = inspect.isVisible() || deliver.isVisible();
-        int statusHeight = Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)),
-            19, compactChecklist && actionVisible ? 19 : 36);
+        int statusHeight = status.isVisible()
+            ? Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)),
+                19, compactChecklist && actionVisible ? 19 : 36)
+            : 0;
         status.setBounds(inset, positionY + 24, contentWidth, statusHeight);
         int stepY = positionY + 27 + statusHeight;
         int restartY = cardHeight - (compactChecklist ? 50 : 53);
@@ -294,6 +316,7 @@ final class CanalGameplayHud extends JPanel {
 
         footer.setBounds(0, footerTop, width, footerHeight);
         map.setBounds(0, 0, mapWidth, height);
+        warning.place(mapWidth, cardTop + 10);
     }
 
     @Override

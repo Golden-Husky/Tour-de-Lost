@@ -14,6 +14,7 @@ record GameplayViewState(
     List<String> progress,
     List<ActionItem> actions,
     String statusMessage,
+    boolean actionRejected,
     MissionOutcome outcome,
     boolean nextLevelAvailable
 ) {
@@ -32,6 +33,10 @@ record GameplayViewState(
 
     boolean lessonAvailable() {
         return outcome == MissionOutcome.SUCCESS;
+    }
+
+    String hudStatusMessage() {
+        return actionRejected ? "" : statusMessage;
     }
 
     String objectiveInstructions() {
