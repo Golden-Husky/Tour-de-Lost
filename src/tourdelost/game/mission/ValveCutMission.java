@@ -45,8 +45,12 @@ public final class ValveCutMission extends Mission {
         List<Action> actions = new ArrayList<>();
         actions.add(new Action("submit", "ทดสอบวาล์ว", this::submit));
         pipes.stream().filter(pipe -> pipe.fromNodeId().equals(node) || pipe.toNodeId().equals(node))
-            .forEach(pipe -> actions.add(new Action(pipe.id(),
-                (closed.contains(pipe.id()) ? "เปิด " : "ปิด ") + label(pipe), () -> toggle(pipe))));
+            .forEach(pipe -> {
+                boolean isClosed = closed.contains(pipe.id());
+                var group = new ControlGroup(pipe, List.of("ปิดวาล์ว", "เปิดวาล์ว"));
+                actions.add(new Action(pipe.id(), (isClosed ? "เปิด " : "ปิด ") + label(pipe),
+                    true, () -> toggle(pipe), new Control(group, isClosed ? "เปิดวาล์ว" : "ปิดวาล์ว")));
+            });
         return actions;
     }
 

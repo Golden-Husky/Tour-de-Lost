@@ -2,6 +2,7 @@ package tourdelost.ui;
 
 import java.util.List;
 import java.util.Objects;
+import tourdelost.game.mission.Mission.Control;
 
 /** ข้อมูลอ่านอย่างเดียวที่หน้า Gameplay ใช้แสดงผลโดยไม่เก็บกติกาเกม */
 record GameplayViewState(
@@ -74,7 +75,11 @@ record GameplayViewState(
         }
     }
 
-    record ActionItem(String id, String label, ActionAvailability availability) {
+    record ActionItem(String id, String label, ActionAvailability availability, Control control) {
+        ActionItem(String id, String label, ActionAvailability availability) {
+            this(id, label, availability, null);
+        }
+
         ActionItem {
             id = requireText(id, "action id");
             label = requireText(label, "action label");
