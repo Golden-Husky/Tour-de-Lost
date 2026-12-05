@@ -40,11 +40,11 @@ public final class RoadResilience {
         List<Step> steps = new ArrayList<>();
         appendBlocks(before, "ก่อนสร้าง", steps);
         steps.add(new Step("เพิ่มถนน " + built.fromNodeId() + "–" + built.toNodeId(),
-            "ถนนใหม่เชื่อมสองกลุ่มที่เดิมผ่านทางเชื่อมเส้นเดียว", "ตรวจกลุ่มถนนในผังใหม่",
+            "เส้นที่ไฮไลต์เป็นทางข้ามระหว่างสองย่านอีกเส้น ลองเทียบกลุ่มถนนก่อนสร้างกับหลังสร้าง", "ตรวจกลุ่มถนนในผังใหม่",
             Set.of(built.fromNodeId(), built.toNodeId()), Set.of(built.id())));
         appendBlocks(after, "หลังสร้าง", steps);
-        return new Lesson(after, "Biconnected Components", "ค้นหาเชิงลึกแล้วติดตามลำดับที่ย้อนถึงได้ผ่านทางสำรอง "
-            + "เพื่อแยกกลุ่มถนนที่ไม่ขาดเมื่อเสียจุดเดียว", steps);
+        return new Lesson(after, "Biconnected Components", "จุดตัดคืออาคารที่ปิดแล้วทำให้จุดที่เหลือเดินถึงกันไม่ได้ ค้นไปตามถนนแล้วดูว่ามีทางย้อนออกจากแต่ละกิ่ง "
+            + "โดยไม่ผ่านอาคารเดิมไหม เราใช้ข้อมูลนี้แยกกลุ่มถนนที่เห็นในแต่ละขั้น", steps);
     }
 
     private static void appendBlocks(Graph graph, String label, List<Step> steps) {
@@ -61,7 +61,7 @@ public final class RoadResilience {
                 nodes.add(edge.toNodeId());
             });
             steps.add(new Step(label + " · กลุ่มถนน",
-                "เมื่อกิ่งค้นหาย้อนถึงบรรพบุรุษก่อนหน้าจุดแยกไม่ได้ ให้นำถนนในกิ่งออกมาเป็นหนึ่งกลุ่ม",
+                "สีไฮไลต์แสดงถนนในกลุ่มเดียวกัน ถ้ากลุ่มมีเส้นเดียว เส้นนั้นคือสะพานเชื่อม ซึ่งตัดแล้วจุดสองฝั่งจะเดินถึงกันไม่ได้",
                 String.join(", ", nodes.stream().sorted().toList()), nodes,
                 Set.copyOf(block.stream().map(Edge::id).toList()), Optional.of(graph)));
         }
