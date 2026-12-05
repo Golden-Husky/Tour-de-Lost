@@ -68,8 +68,9 @@ final class MissionHintPanel extends JPanel {
 
         more.setFocusPainted(true);
         close.setFocusPainted(true);
+        String firstHint = "1. " + hints.first();
         more.addActionListener(event -> {
-            copy.setText(hints.first() + "\n\n" + hints.more());
+            copy.setText(firstHint + "\n\n2. " + hints.more());
             more.setVisible(false);
             close.requestFocusInWindow();
         });
@@ -81,7 +82,7 @@ final class MissionHintPanel extends JPanel {
                 returnToGame.run();
             }
         });
-        copy.setText(hints.first());
+        copy.setText(firstHint);
     }
 
     void open() {

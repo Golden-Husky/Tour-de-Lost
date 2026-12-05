@@ -97,14 +97,15 @@ public final class GameplayLayoutTest {
             .map(MissionHintPanel.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
         var copy = displayedText(overlay, "ข้อความคำใบ้");
         var hints = MissionHints.forLevel(id);
-        require(copy.getText().equals(hints.first()), "Wrong opening hint in " + id);
+        require(copy.getText().equals("1. " + hints.first()), "Wrong opening hint in " + id);
         checkLastLine(copy, id + " opening hint");
         var hit = SwingUtilities.getDeepestComponentAt(game, 6, game.getHeight() / 2);
         require(hit == overlay || SwingUtilities.isDescendingFrom(hit, overlay),
             "Hint did not block map clicks in " + id);
         click(game, "ขอคำใบ้เพิ่ม");
         layout(game);
-        require(copy.getText().equals(hints.first() + "\n\n" + hints.more()), "Wrong extra hint in " + id);
+        require(copy.getText().equals("1. " + hints.first() + "\n\n2. " + hints.more()),
+            "Wrong extra hint in " + id);
         checkLastLine(copy, id + " extra hint");
         click(game, "กลับไปเล่น");
         require(!overlay.isVisible() && help.isEnabled(), "Closing the hint did not restore play in " + id);
