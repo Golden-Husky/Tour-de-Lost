@@ -198,7 +198,7 @@ final class GameContent extends JPanel {
             Runnable finishAction = hasNextLevel ? this::openNextLevel : this::leaveGameplay;
             lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
                 new LessonViewState(level.title(),
-                lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),
+                lesson.algorithm(), lesson.overview(), steps),
                 step -> { }, () -> {
                     showScreen(ScreenId.GAMEPLAY);
                     gameplayPanel.focusResult();

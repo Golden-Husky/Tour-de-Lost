@@ -533,7 +533,8 @@ public final class GameFlowTest {
         press("ประมวลผล D");
         expect("เกินช่องที่เหลือ", "2 / 2", "ประมวลผล 0 / 8");
         noButton("เปิดบทเรียน");
-        walk("G");
+        press("เริ่มใหม่");
+        expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
         press("ประมวลผล G");
         walk("D", "E", "F", "H");
         press("ประมวลผล H");
@@ -550,9 +551,13 @@ public final class GameFlowTest {
         press("ประมวลผล B");
         walk("E");
         press("ประมวลผล E");
-        wins("Cholesky (symbolic)", LessonExpectations.forecast());
-        press("เริ่มใหม่");
-        expect("ประมวลผล 0 / 8", "ตำแหน่ง: G", "2 / 2");
+        var steps = LessonExpectations.forecast();
+        wins("Cholesky (symbolic)", steps);
+        finishLesson("ไปยังด่านถัดไป", steps.size());
+        expectIntro("L15");
+        require(music.getLast() == MusicTrack.L15, "Continuing from L14 did not switch to L15 music");
+        press("ย้อนกลับจากคำแนะนำภารกิจ");
+        require(current() instanceof LevelSelectPanel, "Continuing from a lesson must preserve the level selector");
     }
 
     private void checkL03() {
@@ -790,6 +795,7 @@ public final class GameFlowTest {
                 press("ขั้นถัดไป");
             } else {
                 noButton("ขั้นถัดไป");
+                expect("ขั้นสุดท้ายของบทเรียน");
                 checkLessonFinishButton(finishLabel);
             }
         }
@@ -804,7 +810,7 @@ public final class GameFlowTest {
         checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         noButton(finishLabel);
         require(button("ขั้นถัดไป").isEnabled(), "Replaying should restore the next-step action");
-        press("ย้อนกลับ");
+        press("กลับไปดูผล");
         checkResult(true);
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
@@ -821,6 +827,12 @@ public final class GameFlowTest {
             require(finish.getVisibleRect().equals(new Rectangle(finish.getSize()))
                     && finish.getFontMetrics(finish.getFont()).stringWidth(finish.getText()) <= finish.getWidth() - 16,
                 "Clipped lesson finish button at " + size);
+            var status = components(current()).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                .filter(label -> "ขั้นสุดท้ายของบทเรียน".equals(label.getText())).findFirst().orElseThrow();
+            var insets = status.getInsets();
+            require(status.getFontMetrics(status.getFont()).stringWidth(status.getText())
+                    <= status.getWidth() - insets.left - insets.right,
+                "Clipped lesson finish status at " + size);
         }
         content.setSize(compact);
         layout(content);
@@ -864,6 +876,10 @@ public final class GameFlowTest {
         String context = expectedTheme + " lesson step " + step;
         require(lessonScroll().getViewport().getViewPosition().equals(new Point()),
             context + " should start at the top of the lesson");
+        var overview = components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> "ภาพรวมบทเรียน".equals(area.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        require(overview.isVisible() == (step == 1), context + " should show the overview only on the first step");
         checkLessonTextBounds(context);
         boolean calculationMatches = screenText().contains(expected.calculation());
         require(calculationMatches,
@@ -893,7 +909,7 @@ public final class GameFlowTest {
         require(viewport.getView().getWidth() == viewport.getExtentSize().width,
             context + " has text outside the viewport width");
         components(viewport.getView()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
-            .forEach(area -> {
+            .filter(Component::isVisible).forEach(area -> {
                 var last = lastLine(area);
                 require(last != null && last.getMaxY() <= area.getHeight() + 1,
                     context + " clips lesson text at " + content.getSize() + ": " + area.getText()

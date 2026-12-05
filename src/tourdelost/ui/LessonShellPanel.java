@@ -2,6 +2,7 @@ package tourdelost.ui;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -45,6 +46,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private final JTextArea stepTitleArea;
     private final JLabel statusLabel;
     private final JTextArea overviewArea;
+    private final Component overviewGap = Box.createVerticalStrut(16);
     private final JTextArea explanationArea;
     private final JTextArea calculationArea;
     private final JScrollPane lessonScroll;
@@ -121,12 +123,11 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         algorithmArea.setText(updatedLesson.algorithmName());
         overviewArea.setText(updatedLesson.overview());
         overviewArea.setCaretPosition(0);
-        statusLabel.setText(updatedLesson.statusMessage());
         showCurrentStep();
     }
 
     private JPanel createHeader(Runnable backAction) {
-        UiButton backButton = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าเล่นเกม");
+        UiButton backButton = UiButton.secondary("กลับไปดูผล", "กลับไปดูผลภารกิจ");
         backButton.addActionListener(event -> backAction.run());
 
         JPanel header = new JPanel(new BorderLayout(18, 0));
@@ -160,7 +161,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         card.add(algorithmArea);
         card.add(Box.createVerticalStrut(10));
         card.add(overviewArea);
-        card.add(Box.createVerticalStrut(16));
+        card.add(overviewGap);
         card.add(stepTitleArea);
         card.add(Box.createVerticalStrut(8));
         card.add(explanationArea);
@@ -262,7 +263,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     private void restartLesson() {
         currentStepIndex = 0;
         showCurrentStep();
-        statusLabel.setText("เริ่มการสาธิตใหม่จากขั้นแรกแล้ว");
+        statusLabel.setText("กลับไปขั้นแรกแล้ว");
         stepChangedAction.accept(currentStepIndex);
     }
 
@@ -272,6 +273,9 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         stepCounterLabel.setText(
             "ขั้น " + displayNumber + " / " + lesson.steps().size()
         );
+        boolean firstStep = currentStepIndex == 0;
+        overviewArea.setVisible(firstStep);
+        overviewGap.setVisible(firstStep);
         stepTitleArea.setText(displayNumber + ". " + step.title());
         explanationArea.setText(step.explanation());
         explanationArea.setCaretPosition(0);
@@ -283,11 +287,11 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             step.highlightedNodeIds(),
             step.highlightedEdgeIds()
         );
-        previousButton.setEnabled(currentStepIndex > 0);
+        previousButton.setEnabled(!firstStep);
         boolean lastStep = isLastStep();
         nextButton.setText(lastStep ? finishLabel : "ขั้นถัดไป");
         nextButton.getAccessibleContext().setAccessibleName(lastStep ? finishLabel : "แสดงขั้นตอนบทเรียนถัดไป");
-        statusLabel.setText(lesson.statusMessage());
+        statusLabel.setText(lastStep ? "ขั้นสุดท้ายของบทเรียน" : "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น");
     }
 
     private boolean isLastStep() {
