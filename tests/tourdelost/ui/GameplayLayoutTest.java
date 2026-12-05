@@ -3,9 +3,12 @@ package tourdelost.ui;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
+import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -13,9 +16,11 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextPane;
 import javax.swing.JViewport;
+import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
@@ -61,6 +66,7 @@ public final class GameplayLayoutTest {
                 checkPlayingObjective(game, "L01");
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
+                checkMapNavigation(game);
                 for (int number = 1; number <= 15; number++) {
                     String id = String.format(Locale.ROOT, "L%02d", number);
                     clickMapCard(game, id);
@@ -76,6 +82,37 @@ public final class GameplayLayoutTest {
                     + size.width + "×" + size.height);
             });
         }
+    }
+
+    private static void checkMapNavigation(GameContent game) {
+        layout(game);
+        var selector = (LevelSelectPanel) visibleCard(game);
+        var viewport = (JViewport) button(game, "เลือกด่าน L01").getParent().getParent();
+        viewport.setViewPosition(new Point());
+        require(!button(game, "แผนที่ก่อนหน้า").isEnabled(), "Previous arrow should stop at L01");
+        scrollMapRow(game, viewport, 1);
+        scrollMapRow(game, viewport, -1);
+        checkMapScroll(game, viewport, 3, () -> pressMapArrowKey(selector, "RIGHT"));
+        checkMapScroll(game, viewport, -3, () -> pressMapArrowKey(selector, "LEFT"));
+        checkMapScroll(game, viewport, 1, () -> scrollMapWheel(viewport, 1));
+        checkMapScroll(game, viewport, -1, () -> scrollMapWheel(viewport, -1));
+
+        var last = button(game, "เลือกด่าน L15");
+        revealMapCard(game, "L15");
+        require(last.getVisibleRect().equals(new Rectangle(last.getSize()))
+                && !button(game, "แผนที่ถัดไป").isEnabled(), "Next arrow should stop at L15");
+        revealMapCard(game, "L01");
+    }
+
+    private static void pressMapArrowKey(LevelSelectPanel selector, String key) {
+        Object binding = selector.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+            .get(KeyStroke.getKeyStroke(key));
+        selector.getActionMap().get(binding).actionPerformed(new ActionEvent(selector, ActionEvent.ACTION_PERFORMED, key));
+    }
+
+    private static void scrollMapWheel(JViewport viewport, int direction) {
+        viewport.dispatchEvent(new MouseWheelEvent(viewport, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            0, 10, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, direction));
     }
 
     private static void checkMissionHints(GameContent game, String id) {
@@ -515,12 +552,17 @@ public final class GameplayLayoutTest {
     }
 
     private static void scrollMapRow(GameContent game, JViewport viewport, int direction) {
+        checkMapScroll(game, viewport, direction * 3,
+            () -> click(game, direction < 0 ? "แผนที่ก่อนหน้า" : "แผนที่ถัดไป"));
+    }
+
+    private static void checkMapScroll(GameContent game, JViewport viewport, int cards, Runnable navigate) {
         int start = viewport.getViewPosition().x;
         var first = button(game, "เลือกด่าน L01");
         var second = button(game, "เลือกด่าน L02");
         int stride = second.getX() - first.getX();
         int limit = viewport.getViewSize().width - viewport.getExtentSize().width;
-        int target = Math.clamp(start + direction * stride, 0, limit);
+        int target = Math.clamp(start + cards * stride, 0, limit);
         var loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
         boolean[] passedThrough = {false};
         ChangeListener motion = event -> {
@@ -534,12 +576,12 @@ public final class GameplayLayoutTest {
         settle.setRepeats(false);
         viewport.addChangeListener(motion);
         try {
-            click(game, direction < 0 ? "แผนที่ก่อนหน้า" : "แผนที่ถัดไป");
-            require(viewport.getViewPosition().x == start, "Map carousel jumped on click");
+            navigate.run();
+            require(viewport.getViewPosition().x == start, "Map carousel jumped immediately");
             settle.start();
             loop.enter();
             require(passedThrough[0] && viewport.getViewPosition().x == target,
-                "Map carousel did not slide through to its target");
+                "Map carousel did not slide " + cards + " cards to its target");
         } finally {
             settle.stop();
             viewport.removeChangeListener(motion);

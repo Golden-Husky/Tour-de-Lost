@@ -89,8 +89,8 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
 
         previous.setFont(previous.getFont().deriveFont(34f));
         next.setFont(next.getFont().deriveFont(34f));
-        previous.addActionListener(event -> move(-1));
-        next.addActionListener(event -> move(1));
+        previous.addActionListener(event -> move(-VISIBLE_CARDS));
+        next.addActionListener(event -> move(VISIBLE_CARDS));
         add(previous);
         add(next);
         add(viewport);
@@ -176,7 +176,7 @@ final class LevelSelectPanel extends ScreenBackgroundPanel {
         getActionMap().put(key, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
-                move(direction);
+                move(direction * VISIBLE_CARDS);
             }
         });
     }
