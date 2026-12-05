@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import tourdelost.game.mission.Mission;
 import tourdelost.world.WorldLevelMaps;
 import tourdelost.world.WorldLevelMaps.LevelMap;
@@ -111,7 +112,8 @@ public final class Levels {
             .min(Comparator.comparing(Level::id));
     }
 
-    public static Optional<Level> first() {
-        return PLAYABLE.stream().findFirst();
+    public static Optional<Level> firstUnfinished(Predicate<String> isComplete) {
+        return PLAYABLE.stream().filter(level -> !isComplete.test(level.id()))
+            .min(Comparator.comparing(Level::id));
     }
 }

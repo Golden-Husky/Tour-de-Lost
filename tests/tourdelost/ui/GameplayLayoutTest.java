@@ -9,6 +9,7 @@ import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -48,6 +49,7 @@ public final class GameplayLayoutTest {
         if (Arrays.asList(args).contains("--title-only")) {
             return;
         }
+        checkResumeFromSavedProgress();
         for (Dimension size : new Dimension[] {MINIMUM, normal}) {
             SwingUtilities.invokeAndWait(() -> game.setSize(size));
             checkGuideSlides(game);
@@ -82,6 +84,43 @@ public final class GameplayLayoutTest {
                     + size.width + "×" + size.height);
             });
         }
+    }
+
+    private static void checkResumeFromSavedProgress() throws Exception {
+        var directory = Files.createTempDirectory("tour-de-lost-progress-");
+        try {
+            var saved = new LevelProgress(directory);
+            List.of("L01", "L02", "L04").forEach(saved::complete);
+            var create = new FutureTask<>(() -> new GameContent(SettingsViewState.standard(), state -> true,
+                AudioPlayback.SILENT, new LevelProgress(directory)));
+            SwingUtilities.invokeAndWait(create);
+            var reopened = create.get();
+            SwingUtilities.invokeAndWait(() -> reopened.setSize(MINIMUM));
+            clickToSkipOpening(reopened);
+            SwingUtilities.invokeAndWait(() -> {
+                click(reopened, "เริ่มเกม");
+                checkIntro(reopened, "L03");
+                click(reopened, "ย้อนกลับจากคำแนะนำภารกิจ");
+            });
+
+            for (int number = 1; number <= 15; number++) {
+                saved.complete(String.format(Locale.ROOT, "L%02d", number));
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                click(reopened, "เริ่มเกม");
+                require(visibleCard(reopened) instanceof LevelSelectPanel,
+                    "Start should open the selector when every level is complete");
+                clickMapCard(reopened, "L01");
+                checkIntro(reopened, "L01");
+                click(reopened, "ย้อนกลับจากคำแนะนำภารกิจ");
+            });
+        } finally {
+            for (int number = 1; number <= 15; number++) {
+                Files.deleteIfExists(directory.resolve(String.format(Locale.ROOT, "L%02d", number)));
+            }
+            Files.deleteIfExists(directory);
+        }
+        System.out.println("PASS Start resumes from saved progress and completed levels can still be replayed");
     }
 
     private static void checkMapNavigation(GameContent game) {
