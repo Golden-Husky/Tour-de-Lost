@@ -261,6 +261,17 @@ public final class GameplayLayoutTest {
             "Skipping did not replace the story with only the objective: " + id);
         checkBriefingFits(briefing, id + " objective at " + game.getSize());
         checkPlaceNames(briefing, level);
+        if (id.equals("L06")) {
+            for (String example : List.of("ปั๊มเหนือก็ต้องส่งน้ำต่อให้ครบ 4 หน่วย", "บ่อพักใต้ 2 หน่วย")) {
+                click(game, "ต่อไป");
+                require(briefingHasTitle(modal, "รายละเอียดเพิ่มเติม"), "Missing Netherlands detail page");
+                click(game, "ข้ามแอนิเมชัน");
+                layout(game);
+                require(briefingText(briefing).contains(example), "Wrong Netherlands example: " + example);
+                checkBriefingFits(briefing, id + " details at " + game.getSize());
+                checkPlaceNames(briefing, level);
+            }
+        }
         var start = button(game, "เริ่มเกม");
         require(start == advance && advanceBounds.equals(start.getBounds()),
             "The shared button moved before Start: " + id);

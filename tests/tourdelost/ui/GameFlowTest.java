@@ -1063,8 +1063,10 @@ public final class GameFlowTest {
 
     private void startMission() {
         buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
-        press("ต่อไป");
-        buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
+        while (buttons("ต่อไป").findAny().isPresent()) {
+            press("ต่อไป");
+            buttons("ข้ามแอนิเมชัน").findFirst().ifPresent(button -> button.doClick(0));
+        }
         press("เริ่มเกม");
     }
 

@@ -106,7 +106,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             () -> activitySelectedAction.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         add(summary);
         briefing = new MissionBriefing(
-            () -> activitySelectedAction.accept(START_ACTION_ID), backAction, placeNames.values());
+            levelId, () -> activitySelectedAction.accept(START_ACTION_ID), backAction, placeNames.values());
         add(briefing);
         hintPanel = new MissionHintPanel(MissionHints.forLevel(levelId), this::closeHint);
         add(hintPanel);
