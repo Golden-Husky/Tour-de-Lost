@@ -106,11 +106,12 @@ public final class Dependencies {
             edges.add(edge.id());
             boolean closed = trace.getFirst().equals(trace.getLast());
             steps.add(new Step("ตามลูกศรไป " + edge.toNodeId(),
-                closed ? "พบลูกศรกลับเข้าหางานที่ยังอยู่ในเส้นทางค้นหา จึงมีวง"
-                    : "ติดตามลูกศรเงื่อนไขงานในเส้นทางที่กำลังสำรวจ",
+                closed ? "ลูกศรพากลับไปยังงานที่ยังอยู่ในเส้นทางที่กำลังตาม จึงปิดวง งานในวงต่างรอกันและเริ่มตามลำดับนี้ไม่ได้"
+                    : "อ่านลูกศรจากงานที่ต้องทำก่อนสู่งานถัดไป แล้วเก็บรายชื่อบนเส้นทางนี้ไว้เพื่อตรวจว่ากลับมาหาจุดเดิมหรือยัง",
                 String.join(" → ", trace), Set.copyOf(trace), Set.copyOf(edges)));
         }
-        return new Lesson(graph, "Acyclic Checker", "ใช้การค้นหาเชิงลึกตรวจลูกศรย้อนเข้าหางานที่ยังค้นหาไม่เสร็จ", steps);
+        return new Lesson(graph, "Acyclic Checker", "นี่คือตัวอย่างการตรวจวงตามลูกศร อาจเป็นคนละวงกับที่คุณส่ง เมื่อตามลูกศรแล้วเจองานบนเส้นทางที่กำลังสำรวจอีกครั้ง "
+            + "ส่วนตั้งแต่งานที่เจอซ้ำคือวงรอ", steps);
     }
 
     public static Lesson repairLesson(Graph graph, String removed, Set<String> candidates) {
