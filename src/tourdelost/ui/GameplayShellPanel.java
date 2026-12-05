@@ -25,7 +25,6 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 import javax.swing.JTextArea;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import tourdelost.game.Levels;
 import tourdelost.game.mission.Mission.MapMarks;
@@ -135,10 +134,10 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         missionListPanel = createVerticalListPanel();
         actionListPanel = createVerticalListPanel();
         actionSection = createVerticalListPanel();
-        actionSection.add(createSectionTitle("กิจกรรม"));
-        actionSection.add(Box.createVerticalStrut(8));
+        actionSection.getAccessibleContext().setAccessibleName("กิจกรรม");
+        actionSection.add(Box.createVerticalStrut(6));
         actionSection.add(actionListPanel);
-        actionSection.add(Box.createVerticalStrut(12));
+        actionSection.add(Box.createVerticalStrut(9));
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
@@ -292,19 +291,14 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         sidebar.add(storySection);
         sidebar.add(resourceSection);
-        sidebar.add(actionSection);
         sidebar.add(checklist);
-        sidebar.add(Box.createVerticalStrut(10));
+        sidebar.add(actionSection);
+        sidebar.add(Box.createVerticalStrut(14));
         sidebar.add(createSectionTitle("ความคืบหน้า"));
-        sidebar.add(Box.createVerticalStrut(8));
+        sidebar.add(Box.createVerticalStrut(4));
         sidebar.add(missionListPanel);
 
-        JScrollPane scrollPane = new JScrollPane(sidebar);
-        scrollPane.getViewport().setBackground(CREAM);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-        return scrollPane;
+        return new MissionScrollPane(sidebar);
     }
 
     private static JTextArea createTextArea(String accessibleName) {
@@ -325,7 +319,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static JLabel createSectionTitle(String text) {
         JLabel label = new JLabel(text);
         label.setForeground(NAVY);
-        label.setFont(UiFonts.create(Font.BOLD, 19));
+        label.setFont(UiFonts.create(Font.BOLD, 16));
         label.setAlignmentX(LEFT_ALIGNMENT);
         return label;
     }
@@ -351,7 +345,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         missionListPanel.removeAll();
         for (String detail : progress) {
             JTextArea row = new SidebarText("");
-            row.setFont(UiFonts.create(Font.BOLD, 18));
+            row.setFont(UiFonts.create(Font.PLAIN, 15));
             row.setText(wrapThaiText(row, detail));
             row.setForeground(new Color(49, 61, 70));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));

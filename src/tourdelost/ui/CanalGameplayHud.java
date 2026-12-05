@@ -25,6 +25,8 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.SwingConstants;
+import javax.swing.text.SimpleAttributeSet;
+import javax.swing.text.StyleConstants;
 import tourdelost.world.MoveRecord;
 
 import static tourdelost.ui.CanalMapArt.GOLD;
@@ -49,6 +51,7 @@ final class CanalGameplayHud extends JPanel {
     private final Card energyCard = new Card(PAPER);
     private final Card mission = new Card(PAPER);
     private final MissionChecklist checklist = new MissionChecklist();
+    private final MissionScrollPane checklistScroll = new MissionScrollPane(checklist);
     private final JPanel footer = new JPanel(new GridBagLayout());
     private final Card routeChip = new Card(TEAL);
     private final JLabel energy = centered("", 19);
@@ -79,6 +82,9 @@ final class CanalGameplayHud extends JPanel {
         objective.setForeground(INK);
         objective.setBorder(BorderFactory.createEmptyBorder());
         objective.getAccessibleContext().setAccessibleName("เป้าหมาย");
+        objectiveHeading.setForeground(new Color(0x24644F));
+        position.setForeground(new Color(0x334A54));
+        status.setForeground(new Color(0x4D6063));
         art = CanalMapArt.forLevel(levelId);
         sceneryTimer = new javax.swing.Timer(180, event -> {
             sceneryFrame = (sceneryFrame + 1) % 120;
@@ -111,7 +117,7 @@ final class CanalGameplayHud extends JPanel {
         mission.add(position);
         mission.add(status);
         mission.add(undoStep);
-        mission.add(checklist);
+        mission.add(checklistScroll);
         mission.add(inspect);
         mission.add(deliver);
         mission.add(restart);
@@ -149,11 +155,11 @@ final class CanalGameplayHud extends JPanel {
 
     void showMissionDetails(JScrollPane details) {
         missionDetails = details;
-        checklist.setVisible(false);
+        checklistScroll.setVisible(false);
         details.getViewport().setBackground(PAPER);
         if (details.getViewport().getView() instanceof JPanel list) {
             list.setBackground(PAPER);
-            list.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 10));
+            list.setBorder(BorderFactory.createEmptyBorder(0, 0, 4, 5));
         }
         mission.add(details);
     }
@@ -269,8 +275,16 @@ final class CanalGameplayHud extends JPanel {
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
         boolean compact = cardHeight < 415;
-        objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 18 : 14));
-        status.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 16 : 14));
+        objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 17 : 14));
+        status.setFont(UiFonts.create(Font.PLAIN, compact ? 13 : 14));
+        position.setFont(UiFonts.create(Font.BOLD, compact ? 14 : 15));
+        var document = objective.getStyledDocument();
+        float lineSpacing = compact ? .06f : .18f;
+        if (StyleConstants.getLineSpacing(document.getParagraphElement(0).getAttributes()) != lineSpacing) {
+            var spacing = new SimpleAttributeSet();
+            StyleConstants.setLineSpacing(spacing, lineSpacing);
+            document.setParagraphAttributes(0, document.getLength(), spacing, false);
+        }
         int titleSize = compact ? 20 : 25;
         missionTitle.setFont(UiFonts.create(Font.BOLD, titleSize));
         while (titleSize > 1 && missionTitle.getPreferredSize().width > contentWidth) {
@@ -278,7 +292,7 @@ final class CanalGameplayHud extends JPanel {
         }
         missionTitle.setBounds(inset, compact ? 6 : 10, contentWidth, 32);
         objectiveHeading.setBounds(inset, compact ? 36 : 43, contentWidth, 22);
-        int objectiveY = compact ? 56 : 65;
+        int objectiveY = compact ? 56 : 71;
         var objectiveView = objective.getUI().getRootView(objective);
         var textInsets = objective.getInsets();
         objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);
@@ -294,7 +308,7 @@ final class CanalGameplayHud extends JPanel {
         } catch (javax.swing.text.BadLocationException failure) {
             throw new IllegalStateException("Cannot measure mission objective", failure);
         }
-        int positionY = objectiveY + objectiveHeight + (compact ? 4 : 7);
+        int positionY = objectiveY + objectiveHeight + (compact ? 5 : 12);
         position.setBounds(inset, positionY, contentWidth, 23);
         var statusView = status.getUI().getRootView(status);
         statusView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
@@ -302,20 +316,19 @@ final class CanalGameplayHud extends JPanel {
         boolean compactWithLongObjective = compact && missionDetails != null && objectiveHeight > 115;
         int statusHeight = status.isVisible() && !(compactWithLongObjective && WALK_HINT.equals(status.getText()))
             ? Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)),
-                19, compact && actionVisible ? 19 : 36)
+                17, 36)
             : 0;
-        status.setBounds(inset, positionY + 24, contentWidth, statusHeight);
-        int stepY = positionY + 27 + statusHeight;
+        int statusY = positionY + (compact ? 19 : 23);
+        status.setBounds(inset, statusY, contentWidth, statusHeight);
+        int stepY = statusY + statusHeight + (compact ? 5 : 11);
         int restartY = cardHeight - (compact ? 50 : 53);
         int actionHeight = contentWidth < 290 || compact ? 32 : 44;
         int actionY = restartY - actionHeight - 6;
         if (missionDetails != null) {
             missionDetails.setBounds(inset, stepY, contentWidth, Math.max(0, restartY - 8 - stepY));
         } else {
-            checklist.setSize(contentWidth, checklist.getHeight());
-            int checklistHeight = checklist.getPreferredSize().height;
             int checklistBottom = (actionVisible ? actionY : restartY) - 5;
-            checklist.setBounds(inset, stepY, contentWidth, Math.max(0, Math.min(checklistHeight, checklistBottom - stepY)));
+            checklistScroll.setBounds(inset, stepY, contentWidth, Math.max(0, checklistBottom - stepY));
         }
         inspect.setBounds(inset, actionY, contentWidth, actionHeight);
         deliver.setBounds(inset, actionY, contentWidth, actionHeight);

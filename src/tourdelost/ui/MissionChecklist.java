@@ -8,7 +8,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.io.Serial;
 import java.util.List;
 import java.util.Locale;
@@ -19,6 +21,7 @@ import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.Scrollable;
 
 import tourdelost.ui.GameplayViewState.MissionItem;
 import tourdelost.ui.GameplayViewState.MissionStatus;
@@ -27,7 +30,7 @@ import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 
 /** Read-only task rows. Actions live in the gameplay controls. */
-final class MissionChecklist extends JPanel {
+final class MissionChecklist extends JPanel implements Scrollable {
     @Serial
     private static final long serialVersionUID = 1L;
     private List<MissionItem> items = List.of();
@@ -47,12 +50,48 @@ final class MissionChecklist extends JPanel {
         removeAll();
         for (MissionItem task : items) {
             if (getComponentCount() > 0) {
-                add(Box.createVerticalStrut(5));
+                add(Box.createVerticalStrut(6));
             }
             add(new Row(task));
         }
         revalidate();
         repaint();
+    }
+
+    @Override
+    public void setBounds(int x, int y, int width, int height) {
+        boolean widthChanged = width != getWidth();
+        super.setBounds(x, y, width, height);
+        if (widthChanged) {
+            // BoxLayout caches the preferred row heights, which change when text wraps.
+            ((BoxLayout) getLayout()).invalidateLayout(this);
+            revalidate();
+        }
+    }
+
+    @Override
+    public Dimension getPreferredScrollableViewportSize() {
+        return getPreferredSize();
+    }
+
+    @Override
+    public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+        return 16;
+    }
+
+    @Override
+    public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+        return Math.max(16, visible.height - 24);
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportWidth() {
+        return true;
+    }
+
+    @Override
+    public boolean getScrollableTracksViewportHeight() {
+        return false;
     }
 
     private static final class Row extends JPanel {
@@ -105,14 +144,20 @@ final class MissionChecklist extends JPanel {
         }
 
         @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, getPreferredSize().height);
+        }
+
+        @Override
         protected void paintComponent(Graphics graphics) {
             Graphics2D copy = (Graphics2D) graphics.create();
             try {
                 copy.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                var outline = new RoundRectangle2D.Double(.75, .75, getWidth() - 1.5, getHeight() - 1.5, 14, 14);
                 copy.setColor(style.fill);
-                copy.fillRoundRect(0, 0, getWidth(), getHeight(), 15, 15);
+                copy.fill(outline);
                 copy.setColor(style.accent);
-                copy.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 15, 15);
+                copy.draw(outline);
             } finally {
                 copy.dispose();
             }

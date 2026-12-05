@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -180,6 +181,7 @@ public final class DesktopSmokeTest {
                             require(button.getVisibleRect().equals(new Rectangle(button.getSize())),
                                 "L04 starting action is clipped: " + action);
                         }
+                        checkMissionScroll(game);
                         click(game, "ต่อสายไป B (3)");
                     }
                     checkPlayingObjective(game, id);
@@ -247,6 +249,23 @@ public final class DesktopSmokeTest {
             .map(MissionChecklist.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
         require(checklist.getPreferredSize().height <= checklist.getVisibleRect().height,
             "A mission checklist row is clipped");
+    }
+
+    private static void checkMissionScroll(GameContent game) {
+        var scroll = descendants(visibleCard(game)).filter(MissionScrollPane.class::isInstance)
+            .map(MissionScrollPane.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
+        var bar = scroll.getVerticalScrollBar();
+        if (!bar.isVisible()) {
+            return;
+        }
+        require(bar.getWidth() == 12, "The mission scrollbar does not use the slim game track");
+        int start = bar.getValue();
+        scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            0, 12, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
+        require(bar.getValue() > start, "Mouse wheel did not scroll mission content");
+        checkPlayingObjective(game, "L04");
+        bar.setValue(start);
+        layout(game);
     }
 
     private static void walkCanalRoute(GameContent game) {
