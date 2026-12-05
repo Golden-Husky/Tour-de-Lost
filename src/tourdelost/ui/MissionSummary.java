@@ -27,6 +27,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
+import javax.swing.text.View;
 
 import static tourdelost.game.GameSession.UNDO_ACTION_ID;
 import static tourdelost.ui.GameplayViewState.MissionOutcome.IN_PROGRESS;
@@ -96,12 +97,18 @@ final class MissionSummary extends JPanel {
         detail.setFocusable(false);
         detail.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 24));
         detail.getAccessibleContext().setAccessibleName("รายละเอียดผลภารกิจ");
-        contents.add(detail, BorderLayout.CENTER);
-        JPanel resultTasks = new JPanel(new BorderLayout());
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        body.add(detail, BorderLayout.NORTH);
+        JPanel resultTasks = new JPanel(new GridBagLayout());
         resultTasks.setOpaque(false);
         resultTasks.setBorder(BorderFactory.createEmptyBorder(0, BODY_INSET, 0, BODY_INSET));
-        resultTasks.add(checklist);
-        contents.add(resultTasks, BorderLayout.SOUTH);
+        var taskSlot = new GridBagConstraints();
+        taskSlot.weightx = 1;
+        taskSlot.fill = GridBagConstraints.HORIZONTAL;
+        resultTasks.add(checklist, taskSlot);
+        body.add(resultTasks, BorderLayout.CENTER);
+        contents.add(body, BorderLayout.CENTER);
         card.add(contents, BorderLayout.CENTER);
 
         back.addActionListener(event -> leave.run());
@@ -162,6 +169,12 @@ final class MissionSummary extends JPanel {
         var alignment = new SimpleAttributeSet();
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
         detail.setParagraphAttributes(alignment, false);
+        int detailWidth = CARD_WIDTH - 2 * CARD_PADDING;
+        var detailInsets = detail.getInsets();
+        var detailView = detail.getUI().getRootView(detail);
+        detailView.setSize(detailWidth - detailInsets.left - detailInsets.right, Integer.MAX_VALUE);
+        int detailHeight = (int) Math.ceil(detailView.getPreferredSpan(View.Y_AXIS));
+        detail.setPreferredSize(new Dimension(detailWidth, detailHeight + detailInsets.top + detailInsets.bottom + 1));
         boolean hasNext = success && state.nextLevelAvailable();
         lesson.setVisible(hasNext);
         restart.setVisible(success);
@@ -205,7 +218,7 @@ final class MissionSummary extends JPanel {
         private static final long serialVersionUID = 1L;
 
         private ResultCard() {
-            super(new BorderLayout(0, 12));
+            super(new BorderLayout());
             setOpaque(false);
             setBorder(BorderFactory.createEmptyBorder(22, CARD_PADDING, 23, CARD_PADDING));
         }

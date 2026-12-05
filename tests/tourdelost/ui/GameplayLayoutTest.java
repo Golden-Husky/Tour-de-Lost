@@ -7,6 +7,7 @@ import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -22,6 +23,9 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.StyleConstants;
 import tourdelost.game.Levels;
+import tourdelost.ui.GameplayViewState.MissionItem;
+import tourdelost.ui.GameplayViewState.MissionOutcome;
+import tourdelost.ui.GameplayViewState.MissionStatus;
 
 /** Checks the production Swing screen without depending on a desktop window. */
 public final class GameplayLayoutTest {
@@ -43,6 +47,7 @@ public final class GameplayLayoutTest {
             SwingUtilities.invokeAndWait(() -> game.setSize(size));
             checkGuideSlides(game);
             SwingUtilities.invokeAndWait(() -> {
+                checkResultChecklist(size);
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
                 var map = mapOf(visibleCard(game));
@@ -69,6 +74,45 @@ public final class GameplayLayoutTest {
                     + size.width + "×" + size.height);
             });
         }
+    }
+
+    private static void checkResultChecklist(Dimension size) {
+        Runnable idle = () -> { };
+        var result = new MissionSummary(idle, idle, idle, idle, idle);
+        result.setSize(size);
+        checkResultChecklist(result, MissionOutcome.SUCCESS, "ส่งอาหารทันเปิดเทศกาล",
+            List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล", MissionStatus.COMPLETED)));
+        var delivery = List.of(new MissionItem("ตรวจยาที่ศูนย์ตรวจยา", MissionStatus.COMPLETED),
+            new MissionItem("ส่งยาที่โรงพยาบาล", MissionStatus.COMPLETED));
+        checkResultChecklist(result, MissionOutcome.SUCCESS, "ส่งยาที่ผ่านการตรวจแล้ว", delivery);
+        checkResultChecklist(result, MissionOutcome.FAILURE,
+            "พลังงานเดินทางหมด\nให้ย้อนขั้นหรือลองใหม่",
+            List.of(delivery.getFirst(), new MissionItem("ส่งยาที่โรงพยาบาล", MissionStatus.FAILED)));
+    }
+
+    private static void checkResultChecklist(MissionSummary result, MissionOutcome outcome, String message,
+                                             List<MissionItem> tasks) {
+        result.update(new GameplayViewState("ด่านทดสอบ", "", "โจทย์", "T", List.of(), tasks,
+            List.of(), List.of(), message, false, outcome, outcome == MissionOutcome.SUCCESS));
+        layout(result);
+        var detail = displayedText(result, "รายละเอียดผลภารกิจ");
+        var checklist = descendants(result).filter(MissionChecklist.class::isInstance)
+            .map(MissionChecklist.class::cast).findFirst().orElseThrow();
+        var primary = descendants(result).filter(UiButton.class::isInstance).map(UiButton.class::cast)
+            .filter(Component::isVisible)
+            .filter(button -> button.getText().equals(outcome == MissionOutcome.SUCCESS ? "ด่านถัดไป" : "เริ่มใหม่"))
+            .findFirst().orElseThrow();
+        Rectangle detailBounds = SwingUtilities.convertRectangle(detail.getParent(), detail.getBounds(), result);
+        Rectangle taskBounds = SwingUtilities.convertRectangle(checklist.getParent(), checklist.getBounds(), result);
+        Rectangle primaryBounds = SwingUtilities.convertRectangle(primary.getParent(), primary.getBounds(), result);
+        double center = (detailBounds.getMaxY() + primaryBounds.getMinY()) / 2;
+        require(Math.abs(taskBounds.getCenterY() - center) <= 1
+                && Math.abs(taskBounds.getCenterX() - result.getWidth() / 2.0) <= 1
+                && taskBounds.getMinY() >= detailBounds.getMaxY()
+                && taskBounds.getMaxY() <= primaryBounds.getMinY()
+                && checklist.getVisibleRect().height == checklist.getPreferredSize().height,
+            "The " + tasks.size() + " result tasks are not centered or are clipped at " + result.getSize());
+        checkLastLine(detail, outcome.toString());
     }
 
     static void checkGuideSlides(GameContent game) throws Exception {
