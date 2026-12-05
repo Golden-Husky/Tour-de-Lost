@@ -534,9 +534,17 @@ final class GraphMapPanel extends JPanel {
         EdgeStyle style = EdgeStyle.from(edge.type());
         EdgeNote note = edgeNotes.get(edge.id());
         boolean inactive = note != null && note.inactive();
-        Color color = inactive ? new Color(112, 119, 125) : style.color();
+        boolean quietServiceRoad = lessonMapCaption != null && edge.type() == Edge.Type.ROAD && edge.cost() == 0;
+        Color color = style.color();
+        if (quietServiceRoad) {
+            color = new Color(139, 149, 158);
+        } else if (lessonMapCaption != null && edge.type() != Edge.Type.ROAD) {
+            color = new Color(84, 99, 114);
+        } else if (inactive) {
+            color = new Color(112, 119, 125);
+        }
         graphics.setColor(color);
-        graphics.setStroke(style.stroke());
+        graphics.setStroke(quietServiceRoad ? new BasicStroke(2.0f) : style.stroke());
         graphics.draw(line);
         if (lessonMapCaption != null) {
             paintLessonRoute(graphics, edge.id(), line);

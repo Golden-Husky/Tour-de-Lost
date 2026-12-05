@@ -193,7 +193,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         JPanel card = new LessonCard();
         card.setOpaque(!routeLesson);
         card.setBackground(PAPER);
-        card.setBorder(routeLesson ? BorderFactory.createEmptyBorder(15, 22, 14, 22)
+        card.setBorder(routeLesson ? BorderFactory.createEmptyBorder(13, 22, 12, 22)
             : BorderFactory.createEmptyBorder(20, 22, 20, 22));
 
         if (routeLesson) {
@@ -415,6 +415,7 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
     public void doLayout() {
         super.doLayout();
         fitRouteTitle();
+        fitStudyNotes();
     }
 
     private void fitRouteTitle() {
@@ -427,6 +428,24 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
         int size = fullWidth <= room ? 25 : Math.max(16, 25 * room / fullWidth);
         if (routeStepTitle.getFont().getSize() != size) {
             routeStepTitle.setFont(UiFonts.create(Font.BOLD, size));
+        }
+    }
+
+    private void fitStudyNotes() {
+        if (studyNotes.isEmpty()) {
+            return;
+        }
+        boolean compact = getHeight() < 590;
+        resizeText(overviewArea, Font.PLAIN, compact ? 15 : 16);
+        resizeText(explanationArea, Font.PLAIN, compact ? 16 : 17);
+        resizeText(calculationArea, Font.BOLD, compact ? 17 : 19);
+        resizeText(comparisonArea, Font.BOLD, compact ? 17 : 19);
+        resizeText(takeawayArea, Font.BOLD, compact ? 16 : 19);
+    }
+
+    private static void resizeText(JTextArea area, int style, int size) {
+        if (area.getFont().getSize() != size) {
+            area.setFont(UiFonts.create(style, size));
         }
     }
 

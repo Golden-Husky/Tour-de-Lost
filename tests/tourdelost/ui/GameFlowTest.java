@@ -901,6 +901,15 @@ public final class GameFlowTest {
         reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges(), expected.alternateEdges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+        if (!expected.alternateEdges().isEmpty()) {
+            var viewport = lessonScroll().getViewport();
+            var comparison = components(viewport).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+                .filter(area -> "ทางที่นำมาเทียบ".equals(area.getAccessibleContext().getAccessibleName()))
+                .findFirst().orElseThrow();
+            var bounds = SwingUtilities.convertRectangle(comparison.getParent(), comparison.getBounds(), viewport);
+            require(comparison.isVisible() && bounds.y + bounds.height <= viewport.getHeight(),
+                context + " hides part of the amber route explanation");
+        }
 
         var compactSize = content.getSize();
         content.setSize(1280, 720);
