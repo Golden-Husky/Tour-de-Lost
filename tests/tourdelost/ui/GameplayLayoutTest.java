@@ -343,10 +343,10 @@ public final class GameplayLayoutTest {
                 require(grid.rows() == 1 && grid.size() == 44, "A small budget should use full-size icons in " + id);
             }
             if (resources.capacity() > 12) {
-                require(grid.rows() == 2 && grid.size() <= 24,
+                require(grid.rows() == 2 && grid.size() <= 30,
                     "Large budgets need two compact rows in " + id);
             } else if (resources.capacity() > 8) {
-                require(grid.size() <= 30, "Medium budgets need smaller icons in " + id);
+                require(grid.size() <= 34, "Medium budgets need smaller icons in " + id);
             }
         }
     }

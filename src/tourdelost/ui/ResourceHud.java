@@ -63,7 +63,7 @@ final class ResourceHud extends JPanel {
     IconGrid gridFor(int width, int height) {
         int count = iconCount();
         if (count == 0) return new IconGrid(0, 0, 0);
-        int targetSize = count > 12 ? 24 : count > 8 ? 30 : ICON_SIZE;
+        int targetSize = count > 12 ? 30 : count > 8 ? 34 : ICON_SIZE;
         int rows = count == 1 || span(count, targetSize) <= width ? 1 : 2;
         int columns = Math.ceilDiv(count, rows);
         int size = Math.min(targetSize, Math.min((width - GAP * (columns - 1)) / columns,
@@ -87,7 +87,8 @@ final class ResourceHud extends JPanel {
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        var grid = gridFor(getWidth(), getHeight());
+        int padding = Math.min(8, getHeight() / 8);
+        var grid = gridFor(getWidth() - padding * 2, getHeight() - padding * 2);
         if (grid.size() == 0) return;
 
         Graphics2D copy = (Graphics2D) graphics.create();
@@ -103,8 +104,14 @@ final class ResourceHud extends JPanel {
                 int rowCount = Math.min(grid.columns(), iconCount() - row * grid.columns());
                 int left = (getWidth() - span(rowCount, grid.size())) / 2;
                 copy.setComposite(index < remaining ? filled : empty);
-                copy.drawImage(asset.image, left + column * pitch, top + row * pitch,
-                    grid.size(), grid.size(), null);
+                int x = left + column * pitch;
+                int y = top + row * pitch;
+                int size = grid.size();
+                copy.drawImage(asset.outline, x-1, y, size, size, null);
+                copy.drawImage(asset.outline, x+1, y, size, size, null);
+                copy.drawImage(asset.outline, x, y-1, size, size, null);
+                copy.drawImage(asset.outline, x, y+1, size, size, null);
+                copy.drawImage(asset.image, x, y, size, size, null);
             }
         } finally {
             copy.dispose();
@@ -118,6 +125,7 @@ final class ResourceHud extends JPanel {
         private final String fileName;
         private final boolean progress;
         private final BufferedImage image;
+        private final BufferedImage outline;
 
         Asset(String fileName) {
             this(fileName, false);
@@ -130,6 +138,16 @@ final class ResourceHud extends JPanel {
             try (var stream = ResourceHud.class.getResourceAsStream(path)) {
                 image = stream == null ? null : ImageIO.read(stream);
                 if (image == null) throw new IOException("Missing or unreadable sprite");
+                outline = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                var mask = outline.createGraphics();
+                try {
+                    mask.drawImage(image, 0, 0, null);
+                    mask.setComposite(AlphaComposite.SrcIn);
+                    mask.setColor(CanalMapArt.PAPER);
+                    mask.fillRect(0, 0, outline.getWidth(), outline.getHeight());
+                } finally {
+                    mask.dispose();
+                }
             } catch (IOException failure) {
                 throw new IllegalStateException("Cannot load HUD image " + path, failure);
             }

@@ -37,6 +37,7 @@ final class CanalGameplayHud extends JPanel {
     private static final long serialVersionUID = 1L;
     private final transient CanalMapArt art;
     private final String levelId;
+    private final Color ribbonColor;
     private final Map<String, String> placeNames;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
@@ -68,6 +69,24 @@ final class CanalGameplayHud extends JPanel {
         super(null);
         this.map = map;
         this.levelId = levelId;
+        ribbonColor = new Color(switch (levelId) {
+            case "L01" -> 0x205750; // Thai canal jade
+            case "L02" -> 0x683e55; // Sakura plum
+            case "L03" -> 0x344f69; // Fjord blue
+            case "L04" -> 0x454252; // Volcanic slate
+            case "L05" -> 0x284956; // Original travel ribbon
+            case "L06" -> 0x285572; // Delft blue
+            case "L07" -> 0x795032; // Sandstone
+            case "L08" -> 0x67552d; // Desert ochre
+            case "L09" -> 0x733e35; // Harbour terracotta
+            case "L10" -> 0x38435d; // Industrial steel
+            case "L11" -> 0x405c50; // Birch woodland
+            case "L12" -> 0x305d39; // Tropical green
+            case "L13" -> 0x495b36; // Fern olive
+            case "L14" -> 0x563e60; // Alpine dusk
+            case "L15" -> 0x23545d; // Marina teal
+            default -> 0x284956;
+        });
         this.placeNames = placeNames;
         objective.setOpaque(false);
         objective.setEditable(false);
@@ -237,10 +256,11 @@ final class CanalGameplayHud extends JPanel {
         int right = width - pad;
         int backWidth = 132;
         int headerHeight = Math.max(58, height / 9);
-        back.setBounds(pad, pad + 2, backWidth, headerHeight);
-        int logoLeft = back.getX() + back.getWidth() + pad;
-        countryLogo.setBounds(logoLeft, pad - 3, Math.max(0, mapWidth - logoLeft - pad), headerHeight + 8);
         int cardTop = pad + headerHeight + 8;
+        back.setBounds(pad, (cardTop - headerHeight) / 2, backWidth, headerHeight);
+        int logoInset = Math.max(width - mapWidth, pad + backWidth + pad);
+        countryLogo.setBounds(logoInset, (cardTop - headerHeight - 8) / 2,
+            Math.max(0, width - 2 * logoInset), headerHeight + 8);
         int resourceTop = 4;
         int resourceSpace = cardTop - resourceTop - 6;
         int resourceHeight = Math.min(ResourceHud.MAX_HEIGHT, resourceSpace);
@@ -329,10 +349,34 @@ final class CanalGameplayHud extends JPanel {
         Graphics2D copy = (Graphics2D) graphics.create();
         try {
             art.paintBackdrop(copy, getWidth(), getHeight());
+            paintRibbon(copy);
             copy.scale(getWidth() / (double) CanalMapArt.WIDTH, getHeight() / (double) CanalMapArt.HEIGHT);
             PixelMapBackdrop.paintActivity(copy, levelId, sceneryFrame);
         } finally {
             copy.dispose();
+        }
+    }
+
+    private void paintRibbon(Graphics2D graphics) {
+        int width = getWidth();
+        int height = mission.getY();
+        if (width <= 0 || height <= 0) return;
+        Graphics2D band = (Graphics2D) graphics.create(0, 0, width, height);
+        try {
+            band.scale(width / 836.0, height / 68.0);
+            band.setPaint(new java.awt.GradientPaint(0, 0, ribbonColor, 0, 68, ribbonColor.darker()));
+            band.fillRect(0, 0, 836, 68);
+            band.setColor(new Color(255, 255, 255, 15));
+            for (int x = 0; x < 904; x += 8) band.drawLine(x, 0, x - 68, 68);
+            band.setColor(new Color(0xc4ab7a));
+            for (int x = 0; x < 836; x += 8) {
+                band.fillRect(x, 3, 4, 1);
+                band.fillRect(x, 62, 4, 1);
+            }
+            band.setColor(ribbonColor.darker().darker());
+            band.fillRect(0, 65, 836, 3);
+        } finally {
+            band.dispose();
         }
     }
 
