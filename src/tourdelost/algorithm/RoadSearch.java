@@ -88,14 +88,16 @@ public final class RoadSearch {
                 }
             }
             steps.add(new Step("ชั้นที่ " + depth,
-                layer.contains(goal) ? "พบศูนย์เทศกาลที่ระยะน้อยที่สุด" : "ค้นจุดที่ยังไม่เคยเข้าคิวจากชั้นปัจจุบัน",
+                layer.contains(goal) ? "พบศูนย์เทศกาลในชั้นนี้ ชั้นก่อนหน้าไม่มี T จึงไปถึงด้วยจำนวนช่วงน้อยกว่านี้ไม่ได้"
+                    : "จุดที่ไฮไลต์อยู่ชั้นปัจจุบัน เส้นที่ไฮไลต์พาไปจุดที่เพิ่งพบในชั้นถัดไป",
                 "ระยะ " + depth + " ช่วง · " + String.join(", ", layer.stream().sorted().toList()),
                 layer, layer.contains(goal) ? Set.of() : edges));
             if (layer.contains(goal)) {
                 break;
             }
         }
-        return new Lesson(graph, "BFS", "เมื่อทุกถนนนับหนึ่งช่วง ค้นหาจากจุดเริ่มทีละชั้นเพื่อหาระยะสั้นที่สุด", steps);
+        return new Lesson(graph, "BFS", "BFS ย่อจาก Breadth-First Search เริ่มที่ระยะ 0 แล้วไล่จุดที่เดินถึงได้ใน 1, 2, 3 ช่วงตามลำดับ "
+            + "เมื่อถนนทุกเส้นนับเท่ากัน ชั้นแรกที่เจอจุดหมายคือระยะสั้นที่สุด", steps);
     }
 
     public static Lesson depthFirst(Graph graph, String start) {
