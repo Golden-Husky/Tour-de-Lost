@@ -22,6 +22,8 @@ import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.Position;
 import javax.swing.text.View;
 import tourdelost.world.Graph;
 
@@ -342,15 +344,30 @@ final class LessonShellPanel extends ScreenBackgroundPanel {
             }
             var frame = scroll.getInsets();
             var padding = getParent().getInsets();
-            // Measure at a width that still fits if vertical scrolling becomes necessary.
-            int width = scroll.getWidth() - frame.left - frame.right - padding.left - padding.right
-                - scroll.getVerticalScrollBar().getPreferredSize().width;
+            int width = scroll.getWidth() - frame.left - frame.right - padding.left - padding.right;
+            int compactWidth = width - scroll.getVerticalScrollBar().getPreferredSize().width;
+            // Wrapping at either width can change the mix of glyphs and the height of a line.
+            int height = Math.max(textHeight(width), textHeight(compactWidth));
+            return new Dimension(Math.max(1, compactWidth), height);
+        }
+
+        private int textHeight(int width) {
             var insets = getInsets();
             var view = getUI().getRootView(this);
             int textWidth = Math.max(1, width - insets.left - insets.right - CARET_WIDTH);
-            view.setSize(textWidth, Integer.MAX_VALUE);
-            int height = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
-            return new Dimension(Math.max(1, width), height + insets.top + insets.bottom);
+            var textBounds = new Rectangle(0, 0, textWidth, Short.MAX_VALUE);
+            view.setSize(textBounds.width, textBounds.height);
+            double height = view.getPreferredSpan(View.Y_AXIS);
+            try {
+                // Shaped Thai lines can be taller than the text view's preferred row height.
+                var lastLine = view.modelToView(getDocument().getLength(), textBounds, Position.Bias.Forward);
+                if (lastLine != null) {
+                    height = Math.max(height, lastLine.getBounds2D().getMaxY());
+                }
+            } catch (BadLocationException failure) {
+                throw new IllegalStateException("Cannot size lesson text", failure);
+            }
+            return (int) Math.ceil(height) + insets.top + insets.bottom;
         }
 
         @Override

@@ -20,9 +20,10 @@ public final class Dependencies {
     public static Lesson topologicalLesson(Graph graph) {
         List<Step> steps = new ArrayList<>();
         var order = topologicalOrder(graph, Set.of(), steps);
-        steps.add(new Step("ลำดับที่ทำงานได้", "ทุกงานปรากฏหลังงานที่ต้องเสร็จก่อน",
+        steps.add(new Step("ลำดับที่ทำงานได้", "ลองอ่านลำดับจากซ้ายไปขวา ทุกงานมาหลังงานที่ต้องทำก่อนเสมอ ถ้ามีหลายงานพร้อมกัน อาจสลับลำดับได้",
             String.join(" → ", order), Set.copyOf(order), Set.of()));
-        return new Lesson(graph, "Topological Sort", "นำงานที่ไม่มีเงื่อนไขค้างออกทีละงานแล้วลดยอดเงื่อนไขของงานถัดไป",
+        return new Lesson(graph, "Topological Sort", "Topological Sort คือการเรียงงานให้ทุกลูกศรชี้จากงานที่ทำก่อนสู่งานที่ทำทีหลัง เริ่มจากงานที่ไม่มีงานค้างให้รอ "
+            + "ทำเสร็จแล้วจึงตรวจว่างานปลายลูกศรพร้อมหรือยัง",
             steps);
     }
 
@@ -47,7 +48,7 @@ public final class Dependencies {
                     ready.add(edge.toNodeId());
                 }
             }
-            steps.add(new Step("ทำงานที่ " + next, "งานนี้ไม่มีเงื่อนไขค้าง จึงปลดลูกศรที่ออกจากงานนี้",
+            steps.add(new Step("ทำงานที่ " + next, "งานนี้ไม่ต้องรอใครแล้ว เมื่อทำเสร็จ ลูกศรที่ไฮไลต์จะหมดเงื่อนไขไปหนึ่งข้อ งานพร้อมต่อเมื่อหมดทุกข้อ",
                 "งานพร้อมทำต่อ · " + (ready.isEmpty() ? "ไม่มี" : String.join(", ", ready)), Set.of(next),
                 Set.copyOf(removed.stream().map(Edge::id).toList())));
         }
@@ -105,11 +106,12 @@ public final class Dependencies {
             edges.add(edge.id());
             boolean closed = trace.getFirst().equals(trace.getLast());
             steps.add(new Step("ตามลูกศรไป " + edge.toNodeId(),
-                closed ? "พบลูกศรกลับเข้าหางานที่ยังอยู่ในเส้นทางค้นหา จึงมีวง"
-                    : "ติดตามลูกศรเงื่อนไขงานในเส้นทางที่กำลังสำรวจ",
+                closed ? "ลูกศรพากลับไปยังงานที่ยังอยู่ในเส้นทางที่กำลังตาม จึงปิดวง งานในวงต่างรอกันและเริ่มตามลำดับนี้ไม่ได้"
+                    : "อ่านลูกศรจากงานที่ต้องทำก่อนสู่งานถัดไป แล้วเก็บรายชื่อบนเส้นทางนี้ไว้เพื่อตรวจว่ากลับมาหาจุดเดิมหรือยัง",
                 String.join(" → ", trace), Set.copyOf(trace), Set.copyOf(edges)));
         }
-        return new Lesson(graph, "Acyclic Checker", "ใช้การค้นหาเชิงลึกตรวจลูกศรย้อนเข้าหางานที่ยังค้นหาไม่เสร็จ", steps);
+        return new Lesson(graph, "Acyclic Checker", "นี่คือตัวอย่างการตรวจวงตามลูกศร อาจเป็นคนละวงกับที่คุณส่ง เมื่อตามลูกศรแล้วเจองานบนเส้นทางที่กำลังสำรวจอีกครั้ง "
+            + "ส่วนตั้งแต่งานที่เจอซ้ำคือวงรอ", steps);
     }
 
     public static Lesson repairLesson(Graph graph, String removed, Set<String> candidates) {
@@ -119,7 +121,7 @@ public final class Dependencies {
             var cycle = findCycle(diagram, Set.of());
             Edge attempted = graph.findEdge(id).orElseThrow();
             steps.add(new Step("ลองปลด " + attempted.fromNodeId() + " → " + attempted.toNodeId(),
-                "วงที่เหลือยังผ่านเงื่อนไขที่ใช้ร่วมกัน",
+                "ลูกศรที่ปลดหายไปจากผังแล้ว แต่ลองตามลูกศรที่ไฮไลต์จะยังกลับถึงงานเดิมได้ แผนนี้จึงยังมีวง",
                 String.join(" → ", cycle.stream().map(Edge::fromNodeId).toList())
                     + " → " + cycle.getLast().toNodeId(),
                 Set.copyOf(cycle.stream().map(Edge::fromNodeId).toList()),
@@ -129,9 +131,10 @@ public final class Dependencies {
         Graph repaired = withoutDependency(graph, removed);
         var order = topologicalOrder(repaired, Set.of(), new ArrayList<>());
         steps.add(new Step("ปลด " + fixed.fromNodeId() + " → " + fixed.toNodeId(),
-            "งานที่เหลือเรียงได้ครบตามลูกศร จึงไม่มีวงรอ",
+            "เมื่อปลดเส้นนี้แล้ว จัดลำดับงานได้ครบโดยให้งานต้นลูกศรอยู่ก่อนงานปลายลูกศรทุกเส้น จึงไม่มีวงรอเหลือ",
             String.join(" → ", order), Set.of(fixed.fromNodeId(), fixed.toNodeId()), Set.of(), Optional.of(repaired)));
-        return new Lesson(graph, "Acyclic Checker", "ตรวจวงหลังทดลองปลดทีละเส้น แล้วเปรียบเทียบเงื่อนไขที่วงใช้ร่วมกัน", steps);
+        return new Lesson(graph, "Acyclic Checker", "ฟิวส์หนึ่งตัวลบเงื่อนไขหนึ่งเส้น ถ้ามีหลายวง เส้นที่ลบต้องอยู่ในทุกวงจึงจะตัดวงได้หมด "
+            + "ลองเปรียบเทียบผังหลังปลดแต่ละเส้นกับลำดับงานที่ทำได้จริง", steps);
     }
 
     private static Graph withoutDependency(Graph graph, String id) {

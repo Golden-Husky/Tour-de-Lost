@@ -24,13 +24,13 @@ public final class PowerNetwork {
             .sorted(Comparator.comparingInt(Edge::cost).thenComparing(Edge::id)).toList()) {
             String link = edge.fromNodeId() + "–" + edge.toNodeId();
             if (groups.connected(edge.fromNodeId(), edge.toNodeId())) {
-                steps.add(new Step("ข้ามสาย " + link, "ปลายทั้งสองอยู่ในกลุ่มเดียวกันแล้ว",
+                steps.add(new Step("ข้ามสาย " + link, "ปลายทั้งสองเดินถึงกันตามสายที่ต่อแล้ว ถ้าเพิ่มสายนี้จะเกิดวงและเสียเงินเพิ่ม ยอดจึงเท่าเดิม",
                     "งบที่ใช้ " + spent, Set.of(edge.fromNodeId(), edge.toNodeId()), Set.of(edge.id())));
             } else {
                 groups.join(edge.fromNodeId(), edge.toNodeId());
                 installed.add(edge.id());
                 spent += edge.cost();
-                steps.add(new Step("ต่อสาย " + link, "สายที่เลือกมีต้นทุนต่ำและรวมกลุ่มที่ยังแยกกัน",
+                steps.add(new Step("ต่อสาย " + link, "ปลายสายยังอยู่คนละกลุ่ม ต่อเส้นนี้แล้วสองกลุ่มรวมเป็นหนึ่ง ยอดเพิ่มเท่ากับราคาสาย",
                     "งบที่ใช้ " + spent + " · เหลือ " + groups.count() + " กลุ่ม",
                     Set.of(edge.fromNodeId(), edge.toNodeId()), installed));
             }
@@ -38,8 +38,8 @@ public final class PowerNetwork {
                 break;
             }
         }
-        return new Lesson(graph, "Kruskal", "เรียงสายตามราคาและรวมกลุ่มคนละกลุ่ม "
-            + "ตัวอย่างนี้สองเส้นราคาต่ำสุดอยู่ภายในคนละเขตพอดี", steps);
+        return new Lesson(graph, "Kruskal", "Kruskal เรียงสายจากถูกไปแพง ต่อเฉพาะเส้นที่เชื่อมสองกลุ่มที่ยังไม่ถึงกัน "
+            + "ในตัวอย่างนี้เลือก D–H แล้ว A–B จึงเริ่มครบสองเขตตามกติกาด่าน", steps);
     }
 
     public static final class Components {
@@ -82,7 +82,7 @@ public final class PowerNetwork {
         Set<String> installed = new LinkedHashSet<>();
         var steps = new ArrayList<Step>();
         reached.add(start);
-        steps.add(new Step("เริ่มจากโรงไฟฟ้า", "ตั้งต้นด้วยโรงไฟฟ้าเพียงแห่งเดียว",
+        steps.add(new Step("เริ่มจากโรงไฟฟ้า", "ตอนนี้มีไฟที่โรงไฟฟ้าเพียงจุดเดียวและยังไม่ได้จ่ายค่าติดตั้ง",
             "งบที่ใช้ 0", reached, installed));
         int cost = 0;
         while (reached.size() < graph.nodes().size()) {
@@ -95,9 +95,10 @@ public final class PowerNetwork {
             installed.add(next.id());
             cost += next.cost();
             steps.add(new Step("ต่อสาย " + next.fromNodeId() + "–" + next.toNodeId(),
-                "เลือกสายที่ถูกที่สุดจากกลุ่มที่มีไฟไปยังอาคารที่ยังไม่มีไฟ",
+                "เทียบเฉพาะสายที่พาไฟออกจากกลุ่มที่มีไฟ เลือกเส้นถูกสุดในกลุ่มนี้ แล้วบวกค่าติดตั้งเข้ายอดเดิม",
                 "เพิ่ม " + next.cost() + " · รวม " + cost + " หน่วย", reached, installed));
         }
-        return new Lesson(graph, "Prim", "ขยายกลุ่มอาคารจากโรงไฟฟ้าทีละเส้นจนทุกแห่งมีไฟ", steps);
+        return new Lesson(graph, "Prim", "Prim ต่อเครือข่ายไฟเป็นกลุ่มเดียวจากโรงไฟฟ้า ทุกครั้งเลือกสายราคาต่ำสุดที่เพิ่มอาคารใหม่หนึ่งแห่ง "
+            + "เมื่อครบทุกอาคารจะได้เครือข่ายที่ใช้ค่าติดตั้งรวมน้อยที่สุด", steps);
     }
 }

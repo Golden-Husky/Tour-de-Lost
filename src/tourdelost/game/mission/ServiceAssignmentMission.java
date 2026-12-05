@@ -74,7 +74,7 @@ public final class ServiceAssignmentMission extends Mission {
     @Override
     public Lesson lesson() {
         List<Step> steps = new ArrayList<>();
-        steps.add(new Step("ตรึงศูนย์หลัก", "ทุกศูนย์หลักรับหน้าที่เดิม ส่วนสถานีบริการแมปไปที่ศูนย์หลัก",
+        steps.add(new Step("ตรึงศูนย์หลัก", "A–D ดูแลงานของตัวเอง อ่าน E → B ว่าโอนงานของ E ไปให้ B ตัวอักษรหลังลูกศรคือผู้รับงาน",
             String.join(" · ", SERVICES.stream().map(node -> node + " → " + assignment.get(node)).toList()),
             Set.copyOf(CENTERS), Set.of()));
         for (Edge original : links) {
@@ -82,12 +82,13 @@ public final class ServiceAssignmentMission extends Mission {
             String to = assignment.get(original.toNodeId());
             Edge mapped = channel(from, to).orElseThrow();
             steps.add(new Step("ตรวจช่อง " + original.fromNodeId() + "–" + original.toNodeId(),
-                "ปลายเดิมทั้งสองถูกแมปไปยังคู่ที่มีช่องสื่อสารในกราฟเดียวกัน",
+                "ตามหาผู้รับงานของทั้งสองปลาย แล้วดูว่ามีสายจริงระหว่างผู้รับงาน " + from + " กับ " + to + " หรือไม่",
                 original.fromNodeId() + "–" + original.toNodeId() + " → " + from + "–" + to,
                 Set.copyOf(List.of(original.fromNodeId(), original.toNodeId(), from, to)),
                 Set.copyOf(List.of(original.id(), mapped.id()))));
         }
         return new Lesson(map.graph(), "Endomorphism Animator",
-            "แมปกราฟกลับเข้าหาตัวเองโดยรักษาความเป็นเพื่อนบ้านของปลายทุกเส้น", steps);
+            "Endomorphism คือการจับคู่จุดกับจุดในแผนที่เดิมโดยรักษาเส้นเชื่อม ทุกสถานีคู่ที่เคยติดต่อกัน "
+            + "ต้องส่งงานไปยังผู้รับที่ติดต่อกันได้ด้วยสายเดิมที่มีอยู่", steps);
     }
 }

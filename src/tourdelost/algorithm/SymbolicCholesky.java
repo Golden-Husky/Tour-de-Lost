@@ -50,14 +50,14 @@ public final class SymbolicCholesky {
             used += change.fill().size();
             var ids = new LinkedHashSet<>(change.neighbors());
             ids.add(node);
-            steps.add(new Step("ประมวลผล " + node, "เชื่อมเพื่อนบ้านที่ยังเหลือทุกคู่ก่อนนำเครื่องนี้ออก",
+            steps.add(new Step("ประมวลผล " + node, "ดูเครื่องที่ยังต่อกับ " + node + " โดยตรง ถ้าสองเครื่องในกลุ่มนี้ยังไม่มีสายเชื่อม จึงเพิ่มสายก่อนปิด " + node,
                 (change.fill().isEmpty() ? "ไม่เพิ่มคู่ใหม่" : "เพิ่ม " + describe(change.fill())) + " · สะสม " + used,
                 ids, change.fill().stream().map(Link::edgeId).collect(Collectors.toSet()),
                 Optional.of(diagram(graph, links, change.fill()))));
             links = change.remaining();
         }
-        return new Lesson(graph, "Cholesky (symbolic)", "การจำลองเชิงสัญลักษณ์ติดตามคู่ข้อมูลที่เกิดเพิ่ม (fill-in) "
-            + "โดยไม่คำนวณค่าตัวเลขในเมทริกซ์", steps);
+        return new Lesson(graph, "Cholesky (symbolic)", "ก่อนปิดเครื่อง ให้เชื่อมคู่เครื่องที่คุยกับมันโดยตรงถ้ายังไม่มีสาย เส้นที่เกิดเพิ่มเรียกว่า fill-in "
+            + "นี่คือการจำลองเฉพาะตำแหน่งคู่ใหม่ใน Cholesky แบบเชิงสัญลักษณ์ ลำดับที่เลือกเปลี่ยนจำนวนคู่ใหม่ได้", steps);
     }
 
     private static Graph diagram(Graph graph, Set<Link> currentLinks, List<Link> fill) {

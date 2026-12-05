@@ -68,7 +68,8 @@ public final class WaterFlowMission extends Mission {
             .filter(entry -> !entry.getKey().equals("S") && !entry.getKey().equals("T") && entry.getValue() != 0)
             .map(Map.Entry::getKey).toList();
         if (!unbalanced.isEmpty()) {
-            return MissionResult.rejected("น้ำเข้าออกไม่สมดุลที่ " + String.join(", ", unbalanced));
+            return MissionResult.rejected("น้ำเข้าออกไม่สมดุลที่ " + String.join(", ", unbalanced)
+                + " · ปรับให้น้ำเข้ารวมเท่ากับน้ำออกรวม");
         }
         int delivered = balance.get("T");
         return delivered == target ? MissionResult.won("สำเร็จ · น้ำถึงปลายทาง " + delivered + " หน่วยต่อรอบ")
