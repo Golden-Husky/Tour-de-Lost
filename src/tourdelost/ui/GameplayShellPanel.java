@@ -492,11 +492,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
                 actionListPanel.add(Box.createVerticalStrut(4));
                 continue;
             }
-            UiButton button = UiButton.primary(action.label(), action.label());
+            UiButton button = UiButton.primary(action.label(), action.label().replace('\n', ' '));
             button.setAlignmentX(LEFT_ALIGNMENT);
             button.setFont(UiFonts.create(Font.BOLD, 18));
             button.setMargin(new java.awt.Insets(5, 12, 5, 12));
-            int height = illustratedDetails ? 34 : 40;
+            int height = action.label().contains("\n") ? 54 : illustratedDetails ? 34 : 40;
             button.setPreferredSize(new Dimension(button.getPreferredSize().width, height));
             button.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
             button.addFocusListener(new java.awt.event.FocusAdapter() {

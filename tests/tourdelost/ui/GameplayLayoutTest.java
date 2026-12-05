@@ -299,6 +299,20 @@ public final class GameplayLayoutTest {
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
         switch (id) {
+            case "L05" -> {
+                var action = button(game, "ต่อสาย (2) สถานีจ่ายไฟ – ศาลากลาง");
+                require(action.getHeight() > 0 && action.getVisibleRect().equals(new Rectangle(action.getSize())),
+                    "Germany's first named power action is clipped at " + game.getSize());
+                var mission = level.mission().apply(level.map());
+                var metrics = action.getFontMetrics(action.getFont().deriveFont(14f));
+                for (String node : level.places().keySet()) {
+                    for (var option : mission.actions(node)) {
+                        String route = option.label().lines().skip(1).findFirst().orElseThrow();
+                        require(metrics.stringWidth(route) <= action.getWidth() - 16,
+                            "Germany's power action route is too wide at " + game.getSize() + ": " + route);
+                    }
+                }
+            }
             case "L06" -> checkGroupedControls(game, id, "ทดสอบแผนน้ำ", "โรงผลิตน้ำ ไป ปั๊มเหนือ", "เพิ่ม", "ลด");
             case "L07" -> checkGroupedControls(game, id, "ทดสอบวาล์ว", "โรงผลิตน้ำ ไป ปั๊มเหนือ", "ปิดวาล์ว", "เปิดวาล์ว");
             case "L08" -> checkGroupedControls(game, id, "ทดสอบแผนน้ำ", "อ่างเก็บน้ำ ไป ปั๊มเหนือ", "เพิ่ม", "ลด");

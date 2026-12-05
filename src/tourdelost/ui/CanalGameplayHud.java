@@ -310,6 +310,7 @@ final class CanalGameplayHud extends JPanel {
         int contentWidth = cardWidth - 2 * inset;
         boolean compact = cardHeight < 415;
         boolean compactControls = compact && pinnedSubmit.isVisible();
+        boolean compactObjective = compactControls || (compact && levelId.equals("L05"));
         objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 17 : 14));
         status.setFont(UiFonts.create(Font.PLAIN, compact ? 13 : 14));
         position.setFont(UiFonts.create(Font.BOLD, compact ? 14 : 15));
@@ -326,9 +327,9 @@ final class CanalGameplayHud extends JPanel {
             missionTitle.setFont(UiFonts.create(Font.BOLD, --titleSize));
         }
         missionTitle.setBounds(inset, compact ? 6 : 10, contentWidth, 32);
-        objectiveHeading.setVisible(!compactControls);
+        objectiveHeading.setVisible(!compactObjective);
         objectiveHeading.setBounds(inset, compact ? 36 : 43, contentWidth, 22);
-        int objectiveY = compactControls ? 38 : compact ? 56 : 71;
+        int objectiveY = compactObjective ? 38 : compact ? 56 : 71;
         var objectiveView = objective.getUI().getRootView(objective);
         var textInsets = objective.getInsets();
         objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);

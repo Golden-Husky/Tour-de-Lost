@@ -2,6 +2,7 @@ package tourdelost.game.mission;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import tourdelost.algorithm.PowerNetwork;
 import tourdelost.algorithm.PowerNetwork.Components;
@@ -13,13 +14,15 @@ public final class DistrictPowerMission extends Mission {
     private static final int BUDGET = 22;
     private static final Set<String> WEST = Set.of("A", "B", "E", "F");
     private final Components groups;
+    private final Map<String, String> placeNames;
     private final Set<String> installed = new LinkedHashSet<>();
     private final Set<Boolean> startedDistricts = new LinkedHashSet<>();
     private int spent;
 
-    public DistrictPowerMission(LevelMap map) {
+    public DistrictPowerMission(LevelMap map, Map<String, String> placeNames) {
         super(map);
         groups = new Components(map.graph());
+        this.placeNames = Map.copyOf(placeNames);
     }
 
     @Override
@@ -46,7 +49,8 @@ public final class DistrictPowerMission extends Mission {
         return map.graph().outgoingEdges(node).stream().filter(edge -> edge.type() == Edge.Type.POWER_LINE)
             .filter(edge -> !installed.contains(edge.id()))
             .map(edge -> new Action(edge.id(),
-                "ต่อสาย " + edge.fromNodeId() + "–" + edge.toNodeId() + " (" + edge.cost() + ")",
+                "ต่อสาย (" + edge.cost() + ")\n"
+                    + placeNames.get(edge.fromNodeId()) + " – " + placeNames.get(edge.toNodeId()),
                 () -> install(edge))).toList();
     }
 
