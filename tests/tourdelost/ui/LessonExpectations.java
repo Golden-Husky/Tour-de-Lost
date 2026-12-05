@@ -87,8 +87,10 @@ final class LessonExpectations {
             marked(graph, "งบที่ใช้ 8 · เหลือ 4 กลุ่ม", "EF", "power-", "dh ab cd ef"),
             marked(graph, "งบที่ใช้ 11 · เหลือ 3 กลุ่ม", "GH", "power-", "dh ab cd ef gh"),
             marked(graph, "งบที่ใช้ 15 · เหลือ 2 กลุ่ม", "BF", "power-", "dh ab cd ef gh bf"),
-            step(graph, "งบที่ใช้ 15", "CG", "power-cg"),
-            step(graph, "งบที่ใช้ 15", "AE", "power-ae"),
+            new ExpectedStep(graph, "ต่อไว้แล้ว · งบที่ใช้ 15", Set.of("C", "G"),
+                Set.of("power-dh", "power-ab", "power-cd", "power-ef", "power-gh", "power-bf"), Set.of("power-cg")),
+            new ExpectedStep(graph, "ต่อไว้แล้ว · งบที่ใช้ 15", Set.of("A", "E"),
+                Set.of("power-dh", "power-ab", "power-cd", "power-ef", "power-gh", "power-bf"), Set.of("power-ae")),
             marked(graph, "งบที่ใช้ 21 · เหลือ 1 กลุ่ม", "FG", "power-", "dh ab cd ef gh bf fg"));
     }
 

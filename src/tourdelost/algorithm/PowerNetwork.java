@@ -5,8 +5,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
+import tourdelost.lesson.Lesson.RouteComparison;
 import tourdelost.lesson.Lesson.Step;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
@@ -25,7 +27,9 @@ public final class PowerNetwork {
             String link = edge.fromNodeId() + "–" + edge.toNodeId();
             if (groups.connected(edge.fromNodeId(), edge.toNodeId())) {
                 steps.add(new Step("ข้ามสาย " + link, "ปลายทั้งสองเดินถึงกันตามสายที่ต่อแล้ว ถ้าเพิ่มสายนี้จะเกิดวงและเสียเงินเพิ่ม ยอดจึงเท่าเดิม",
-                    "งบที่ใช้ " + spent, Set.of(edge.fromNodeId(), edge.toNodeId()), Set.of(edge.id())));
+                    "ต่อไว้แล้ว · งบที่ใช้ " + spent, Set.of(edge.fromNodeId(), edge.toNodeId()), installed,
+                    Optional.empty(), Optional.of(new RouteComparison("ข้ามสาย " + link + " เพราะจะเกิดวง",
+                        Set.of(edge.id())))));
             } else {
                 groups.join(edge.fromNodeId(), edge.toNodeId());
                 installed.add(edge.id());
