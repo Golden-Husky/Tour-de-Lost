@@ -19,7 +19,7 @@ public final class PipeNetwork {
     public static Lesson maximumFlow(Graph graph, String source, String sink, Map<String, Integer> initial) {
         var flow = augment(graph, source, sink, initial);
         var steps = new ArrayList<>(flow.steps());
-        steps.add(new Step("ได้ปริมาณสูงสุด", "ไม่มีเส้นทางเพิ่มน้ำจากต้นทางไปปลายทางในกราฟส่วนเหลือ",
+        steps.add(new Step("ได้ปริมาณสูงสุด", "ไล่ทางที่ยังเพิ่มหรือลดน้ำได้แล้วไม่ถึงปลายทาง จึงเพิ่มยอดน้ำถึงปลายทางอีกไม่ได้",
             "ปริมาณสูงสุด = " + flow.total() + " หน่วยต่อรอบ", Set.of(source, sink), Set.of()));
         String overview = initial.isEmpty()
             ? "หาเส้นทางเพิ่มน้ำตั้งแต่ต้นทางถึงปลายทาง เพิ่มพร้อมกันทุกช่วงเพื่อให้น้ำเข้าเท่ากับน้ำออกที่สถานีกลาง "
@@ -80,7 +80,7 @@ public final class PipeNetwork {
             }
             total += change;
             steps.add(new Step("เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes),
-                "ปรับได้เท่ากับช่องว่างที่น้อยที่สุดของเส้นทาง การย้อนบนกราฟส่วนเหลือคือลดยอดเดิม",
+                "ปรับทุกช่วงได้เท่าช่วงที่ปรับได้น้อยที่สุด เครื่องหมาย + คือเพิ่มน้ำ ส่วน − คือลดยอดเดิม ท่อจริงยังไหลตามลูกศรเดิม",
                 String.join(", ", edits) + " · รวม " + total, nodes, edges));
         }
     }
