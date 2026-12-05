@@ -244,10 +244,9 @@ final class CanalGameplayHud extends JPanel {
         int resourceTop = 4;
         int resourceSpace = cardTop - resourceTop - 6;
         int resourceHeight = Math.min(ResourceHud.MAX_HEIGHT, resourceSpace);
-        int resourceLeft = Math.max(countryLogo.artworkRight() + pad,
-            Math.min(mapWidth, right - resourceHud.preferredWidth(resourceHeight)));
-        resourceHud.setBounds(resourceLeft, resourceTop + (resourceSpace - resourceHeight) / 2,
-            right - resourceLeft, resourceHeight);
+        int resourceInset = 5;
+        resourceHud.setBounds(mapWidth + resourceInset, resourceTop + (resourceSpace - resourceHeight) / 2,
+            Math.max(0, right - mapWidth - 2 * resourceInset), resourceHeight);
 
         int footerHeight = Math.max(44, height * 83 / CanalMapArt.HEIGHT);
         int footerTop = height - footerHeight;

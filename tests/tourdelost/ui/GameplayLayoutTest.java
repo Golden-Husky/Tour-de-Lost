@@ -279,7 +279,7 @@ public final class GameplayLayoutTest {
                 && logo.getVisibleRect().equals(new Rectangle(logo.getSize()))
                 && logo.getX() + logo.getWidth() <= map.getWidth(),
             "Country logo is missing or clipped above the map in " + id);
-        checkResourceHud(logo, id);
+        checkResourceHud(objective.getParent(), id);
         var title = objective.getParent().getComponent(0);
         require(title instanceof JLabel label && level.name().equals(label.getText())
                 && label.getVisibleRect().equals(new Rectangle(label.getSize()))
@@ -309,8 +309,8 @@ public final class GameplayLayoutTest {
         }
     }
 
-    private static void checkResourceHud(CountryWordmark countryLogo, String id) {
-        var resources = descendants(countryLogo.getParent()).filter(ResourceHud.class::isInstance)
+    private static void checkResourceHud(Container sidebar, String id) {
+        var resources = descendants(sidebar.getParent()).filter(ResourceHud.class::isInstance)
             .map(ResourceHud.class::cast).findFirst().orElseThrow();
         String expected = switch (id) {
             case "L01", "L04", "L05" -> "bolt";
@@ -329,19 +329,24 @@ public final class GameplayLayoutTest {
         if (resources.isVisible()) {
             var grid = resources.gridFor(resources.getWidth(), resources.getHeight());
             require(!resources.isOpaque() && resources.getBorder() == null
-                    && resources.getX() > countryLogo.artworkRight()
+                    && resources.getX() >= sidebar.getX()
+                    && resources.getX() + resources.getWidth() <= sidebar.getX() + sidebar.getWidth()
+                    && resources.getY() + resources.getHeight() <= sidebar.getY()
                     && resources.getVisibleRect().equals(new Rectangle(resources.getSize()))
                     && resources.getToolTipText() == null && resources.getComponentCount() == 0
                     && !resources.getAccessibleContext().getAccessibleDescription().isBlank(),
-                "The icon-only counter is missing, clipped, or overlaps the country logo in " + id);
-            require(resources.capacity() > 0 && grid.size() >= 28
+                "The icon-only counter is missing, clipped, or outside the sidebar in " + id);
+            require(resources.capacity() > 0 && grid.size() > 0
                     && grid.height() <= resources.getHeight() && grid.rows() <= 2,
-                "The resource icons are too small or use more than two rows in " + id);
+                "The resource icons do not fit within two rows in " + id);
             if (resources.capacity() <= 4) {
                 require(grid.rows() == 1 && grid.size() == 44, "A small budget should use full-size icons in " + id);
             }
-            if (id.equals("L05")) {
-                require(grid.rows() == 2, "The 22-unit power budget should use two rows");
+            if (resources.capacity() > 12) {
+                require(grid.rows() == 2 && grid.size() <= 24,
+                    "Large budgets need two compact rows in " + id);
+            } else if (resources.capacity() > 8) {
+                require(grid.size() <= 30, "Medium budgets need smaller icons in " + id);
             }
         }
     }

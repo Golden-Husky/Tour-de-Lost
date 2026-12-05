@@ -60,18 +60,13 @@ final class ResourceHud extends JPanel {
     int capacity() { return capacity; }
     String assetName() { return asset == null ? "" : asset.fileName; }
 
-    int preferredWidth(int availableHeight) {
-        int columns = Math.ceilDiv(iconCount(), 2);
-        int size = Math.min(ICON_SIZE, (availableHeight - GAP) / 2);
-        return columns > 0 ? span(columns, size) : 0;
-    }
-
     IconGrid gridFor(int width, int height) {
         int count = iconCount();
         if (count == 0) return new IconGrid(0, 0, 0);
-        int rows = count == 1 || span(count, ICON_SIZE) <= width ? 1 : 2;
+        int targetSize = count > 12 ? 24 : count > 8 ? 30 : ICON_SIZE;
+        int rows = count == 1 || span(count, targetSize) <= width ? 1 : 2;
         int columns = Math.ceilDiv(count, rows);
-        int size = Math.min(ICON_SIZE, Math.min((width - GAP * (columns - 1)) / columns,
+        int size = Math.min(targetSize, Math.min((width - GAP * (columns - 1)) / columns,
             (height - GAP * (rows - 1)) / rows));
         return new IconGrid(columns, rows, Math.max(0, size));
     }
