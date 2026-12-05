@@ -104,20 +104,20 @@ public final class RoadSearch {
         Set<String> visited = new LinkedHashSet<>();
         List<Step> steps = new ArrayList<>();
         exploreDepth(graph, start, visited, steps);
-        return new Lesson(graph, "DFS", "สำรวจจากปลายสายลงไปให้สุดกิ่ง แล้วถอยกลับตามถนนที่เข้ามา "
-            + "จดจุดที่ตรวจแล้วเพื่อไม่ให้เดินวน", steps);
+        return new Lesson(graph, "DFS", "DFS ย่อจาก Depth-First Search เหมือนลากสายไปให้สุดทางก่อนสำรวจทางแยกอื่น "
+            + "จำอาคารที่ตรวจแล้วเพื่อไม่ให้วน และถอยตามสายเมื่อปลายสายไปต่อไม่ได้", steps);
     }
 
     private static void exploreDepth(Graph graph, String node, Set<String> visited, List<Step> steps) {
         visited.add(node);
-        steps.add(new Step("ตรวจ " + node, "บันทึกว่าจุดนี้ตรวจแล้ว และค้นเพื่อนบ้านที่ยังไม่เคยตรวจ",
+        steps.add(new Step("ตรวจ " + node, "เติมอาคารนี้ในรายการที่ตรวจแล้ว จากนั้นมองหาถนนไปอาคารที่ยังไม่อยู่ในรายการ",
             "ตรวจแล้ว " + String.join(", ", visited), visited, Set.of()));
         for (Edge road : graph.outgoingEdges(node)) {
             String next = road.fromNodeId().equals(node) ? road.toNodeId() : road.fromNodeId();
             if (road.type() == Edge.Type.ROAD && !visited.contains(next)) {
                 exploreDepth(graph, next, visited, steps);
                 steps.add(new Step("ม้วนสายจาก " + next + " กลับ " + node,
-                    "จบการสำรวจจากเพื่อนบ้านนี้แล้ว กลับมาดูกิ่งอื่นที่ยังไม่ตรวจ",
+                    "ใช้ถนนที่ไฮไลต์ม้วนสายกลับหนึ่งช่วง แล้วดูว่าจากจุดที่กลับมามีทางไปอาคารที่ยังไม่ตรวจอีกไหม",
                     "ตรวจแล้ว " + visited.size() + " จุด", Set.of(next, node), Set.of(road.id())));
             }
         }
