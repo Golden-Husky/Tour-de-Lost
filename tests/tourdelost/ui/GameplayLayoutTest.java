@@ -65,8 +65,10 @@ public final class GameplayLayoutTest {
                     String id = String.format(Locale.ROOT, "L%02d", number);
                     clickMapCard(game, id);
                     checkIntro(game, id);
+                    require(!button(game, "คำใบ้").isVisible(), "Hint appeared before the mission started in " + id);
                     click(game, "เริ่มเกม");
                     checkPlayingObjective(game, id);
+                    checkMissionHints(game, id);
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 }
                 click(game, "กลับหน้าเริ่มเกม");
@@ -74,6 +76,30 @@ public final class GameplayLayoutTest {
                     + size.width + "×" + size.height);
             });
         }
+    }
+
+    private static void checkMissionHints(GameContent game, String id) {
+        var help = button(game, "คำใบ้");
+        require(help.isEnabled() && help.getVisibleRect().equals(new Rectangle(help.getSize())),
+            "Mission hint button is clipped or unavailable in " + id);
+        click(game, "คำใบ้");
+        layout(game);
+        var screen = visibleCard(game);
+        var overlay = descendants(screen).filter(MissionHintPanel.class::isInstance)
+            .map(MissionHintPanel.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
+        var copy = displayedText(overlay, "ข้อความคำใบ้");
+        var hints = MissionHints.forLevel(id);
+        require(copy.getText().equals(hints.first()), "Wrong opening hint in " + id);
+        checkLastLine(copy, id + " opening hint");
+        var hit = SwingUtilities.getDeepestComponentAt(game, 6, game.getHeight() / 2);
+        require(hit == overlay || SwingUtilities.isDescendingFrom(hit, overlay),
+            "Hint did not block map clicks in " + id);
+        click(game, "ขอคำใบ้เพิ่ม");
+        layout(game);
+        require(copy.getText().equals(hints.first() + "\n\n" + hints.more()), "Wrong extra hint in " + id);
+        checkLastLine(copy, id + " extra hint");
+        click(game, "กลับไปเล่น");
+        require(!overlay.isVisible() && help.isEnabled(), "Closing the hint did not restore play in " + id);
     }
 
     private static void checkResultChecklist(Dimension size) {

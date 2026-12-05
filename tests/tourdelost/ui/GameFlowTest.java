@@ -403,6 +403,10 @@ public final class GameFlowTest {
         adjust("B→D เพิ่มน้ำ", 2);
         press("ทดสอบแผนน้ำ");
         expect("น้ำเข้าออกไม่สมดุลที่ D");
+        press("คำใบ้");
+        press("ขอคำใบ้เพิ่ม");
+        press("กลับไปเล่น");
+        expect("ตำแหน่ง: B", "น้ำถึง T 5 / 7", "B→D · 3 / 3");
         walk("D");
         adjust("C→D ลดน้ำ", 2);
         walk("C");
@@ -896,6 +900,7 @@ public final class GameFlowTest {
 
     private void checkResult(boolean success) {
         Component modal = visibleResult().orElseThrow(() -> new AssertionError("Missing mission result modal"));
+        noButton("คำใบ้");
         layout(content);
         var labels = components(modal).filter(JLabel.class::isInstance).map(JLabel.class::cast).toList();
         require(labels.stream().anyMatch(label -> (success ? "Success" : "Fail")
