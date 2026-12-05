@@ -197,10 +197,13 @@ final class LessonExpectations {
             String mappedFrom = assigned.get(from);
             String mappedTo = assigned.get(to);
             String mapped = mappedFrom.compareTo(mappedTo) < 0 ? mappedFrom + mappedTo : mappedTo + mappedFrom;
-            String[] highlights = List.of(channel, mapped).stream().distinct()
-                .map(pair -> "data-" + pair.toLowerCase(Locale.ROOT)).toArray(String[]::new);
-            steps.add(step(graph, from + "–" + to + " → " + mappedFrom + "–" + mappedTo,
-                channel + mapped, highlights));
+            String sourceEdge = "data-" + channel.toLowerCase(Locale.ROOT);
+            String targetEdge = "data-" + mapped.toLowerCase(Locale.ROOT);
+            Set<String> alternate = sourceEdge.equals(targetEdge) ? Set.of() : Set.of(sourceEdge);
+            var nodes = (channel + mapped).chars().mapToObj(value -> Character.toString((char) value))
+                .collect(Collectors.toSet());
+            steps.add(new ExpectedStep(graph, from + "–" + to + " → " + mappedFrom + "–" + mappedTo,
+                nodes, Set.of(targetEdge), alternate));
         }
         return steps;
     }

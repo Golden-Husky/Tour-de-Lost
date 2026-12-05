@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
+import tourdelost.lesson.Lesson.RouteComparison;
 import tourdelost.lesson.Lesson.Step;
 import tourdelost.world.Edge;
 import tourdelost.world.WorldLevelMaps.LevelMap;
@@ -81,11 +82,15 @@ public final class ServiceAssignmentMission extends Mission {
             String from = assignment.get(original.fromNodeId());
             String to = assignment.get(original.toNodeId());
             Edge mapped = channel(from, to).orElseThrow();
+            Optional<RouteComparison> originalChannel = original.id().equals(mapped.id())
+                ? Optional.empty()
+                : Optional.of(new RouteComparison("เส้นเหลืองประ · สายเดิม " + original.fromNodeId()
+                    + "–" + original.toNodeId(), Set.of(original.id())));
             steps.add(new Step("ตรวจช่อง " + original.fromNodeId() + "–" + original.toNodeId(),
                 "ตามหาผู้รับงานของทั้งสองปลาย แล้วดูว่ามีสายจริงระหว่างผู้รับงาน " + from + " กับ " + to + " หรือไม่",
                 original.fromNodeId() + "–" + original.toNodeId() + " → " + from + "–" + to,
                 Set.copyOf(List.of(original.fromNodeId(), original.toNodeId(), from, to)),
-                Set.copyOf(List.of(original.id(), mapped.id()))));
+                Set.of(mapped.id()), Optional.empty(), originalChannel));
         }
         return new Lesson(map.graph(), "Endomorphism Animator",
             "Endomorphism คือการจับคู่จุดกับจุดในแผนที่เดิมโดยรักษาเส้นเชื่อม ทุกสถานีคู่ที่เคยติดต่อกัน "
