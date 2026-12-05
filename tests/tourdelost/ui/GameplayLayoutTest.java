@@ -225,6 +225,19 @@ public final class GameplayLayoutTest {
         var map = mapOf(card);
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
+        var logo = descendants(map.getParent()).filter(CountryWordmark.class::isInstance)
+            .map(CountryWordmark.class::cast).findFirst().orElseThrow();
+        require(level.country().equals(logo.getText()) && !logo.isOpaque()
+                && logo.getWidth() > 0 && logo.getHeight() > 0
+                && logo.getVisibleRect().equals(new Rectangle(logo.getSize()))
+                && logo.getX() + logo.getWidth() <= map.getWidth(),
+            "Country logo is missing or clipped above the map in " + id);
+        var title = objective.getParent().getComponent(0);
+        require(title instanceof JLabel label && level.name().equals(label.getText())
+                && label.getVisibleRect().equals(new Rectangle(label.getSize()))
+                && label.getPreferredSize().width <= label.getWidth() && label.getY() < objective.getY(),
+            "Mission title must fit at the top of the sidebar in " + id);
+
         var objectiveBounds = SwingUtilities.convertRectangle(objective.getParent(), objective.getBounds(), card);
         var mapBounds = SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), card);
         require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);

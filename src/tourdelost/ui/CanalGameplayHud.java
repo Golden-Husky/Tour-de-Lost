@@ -41,17 +41,15 @@ final class CanalGameplayHud extends JPanel {
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
-    private final Card title = new Card(PAPER);
+    private final CountryWordmark countryLogo;
     private final Card energyCard = new Card(PAPER);
     private final Card mission = new Card(PAPER);
     private final MissionChecklist checklist = new MissionChecklist();
     private final JPanel footer = new JPanel(new GridBagLayout());
     private final Card routeChip = new Card(TEAL);
-    private final JLabel level = label("", 15);
-    private final JLabel levelName = label("", 27);
     private final JLabel energy = centered("", 19);
     private final PixelHearts resourceHearts = new PixelHearts();
-    private final JLabel heading = label("ภารกิจ", 25);
+    private final JLabel missionTitle = label("", 25);
     private final JLabel objectiveHeading = label("เป้าหมาย", 15);
     private final JLabel position = label("", 15);
     private final JTextArea objective = readOnlyText("เป้าหมาย");
@@ -84,10 +82,8 @@ final class CanalGameplayHud extends JPanel {
         setAlignmentX(CENTER_ALIGNMENT);
         setAlignmentY(CENTER_ALIGNMENT);
 
-        title.setLayout(new BorderLayout());
-        title.setBorder(BorderFactory.createEmptyBorder(4, 14, 4, 14));
-        title.add(level, BorderLayout.NORTH);
-        title.add(levelName, BorderLayout.CENTER);
+        String country = tourdelost.game.Levels.find(levelId).orElseThrow().country();
+        countryLogo = new CountryWordmark(country, CityTheme.forLevel(levelId));
         fillCard(energyCard, energy);
         resourceHearts.setBorder(BorderFactory.createEmptyBorder(2, 12, 10, 12));
         energyCard.add(resourceHearts, BorderLayout.SOUTH);
@@ -97,7 +93,7 @@ final class CanalGameplayHud extends JPanel {
             deliver.getAccessibleContext().setAccessibleName("ส่งอาหาร");
         }
 
-        mission.add(heading);
+        mission.add(missionTitle);
         mission.add(objectiveHeading);
         mission.add(objective);
         mission.add(position);
@@ -124,7 +120,7 @@ final class CanalGameplayHud extends JPanel {
         footerCell.gridx = 2;
         footer.add(spentEnergy, footerCell);
         add(back);
-        add(title);
+        add(countryLogo);
         add(energyCard);
         add(mission);
         add(footer);
@@ -151,8 +147,7 @@ final class CanalGameplayHud extends JPanel {
     }
 
     void update(GameplayViewState state, List<MoveRecord> travelHistory) {
-        level.setText(state.levelTitle());
-        levelName.setText(state.objective().lines().findFirst().orElseThrow());
+        missionTitle.setText(state.objective().lines().findFirst().orElseThrow());
         String instructions = state.objectiveInstructions();
         if (!objective.getText().equals(instructions)) {
             objective.setText(instructions);
@@ -241,11 +236,8 @@ final class CanalGameplayHud extends JPanel {
         int heartHeight = resourceHearts.isVisible() ? resourceHearts.getPreferredSize().height : 0;
         int headerHeight = Math.max(Math.max(58, height / 9), heartHeight + 26);
         back.setBounds(pad, pad + 2, backWidth, headerHeight);
-        title.setBounds(2 * pad + backWidth, pad, right - backWidth - energyWidth - 3 * pad, headerHeight);
-        int titleSize = 27;
-        while (titleSize > 17 && levelName.getFontMetrics(UiFonts.create(Font.BOLD, titleSize))
-                .stringWidth(levelName.getText()) > title.getWidth() - 28) titleSize--;
-        levelName.setFont(UiFonts.create(Font.BOLD, titleSize));
+        int logoLeft = back.getX() + back.getWidth() + pad;
+        countryLogo.setBounds(logoLeft, pad - 3, Math.max(0, mapWidth - logoLeft - pad), headerHeight + 8);
         energyCard.setBounds(right - energyWidth, pad, energyWidth, headerHeight);
         int resourceFontSize = headerHeight - heartHeight < 30 ? 17 : 19;
         Font resourceFont = UiFonts.create(Font.BOLD, resourceFontSize);
@@ -266,7 +258,12 @@ final class CanalGameplayHud extends JPanel {
         boolean compactChecklist = missionDetails == null && cardHeight < 415;
         objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compactChecklist ? 18 : 14));
         status.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compactChecklist ? 16 : 14));
-        heading.setBounds(inset, compactChecklist ? 6 : 10, contentWidth, 32);
+        int titleSize = compactChecklist ? 20 : 25;
+        missionTitle.setFont(UiFonts.create(Font.BOLD, titleSize));
+        while (titleSize > 1 && missionTitle.getPreferredSize().width > contentWidth) {
+            missionTitle.setFont(UiFonts.create(Font.BOLD, --titleSize));
+        }
+        missionTitle.setBounds(inset, compactChecklist ? 6 : 10, contentWidth, 32);
         objectiveHeading.setBounds(inset, compactChecklist ? 36 : 43, contentWidth, 22);
         int objectiveY = compactChecklist ? 56 : 65;
         var objectiveView = objective.getUI().getRootView(objective);
