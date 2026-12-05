@@ -34,12 +34,13 @@ public final class PipeNetwork {
         var cut = graph.edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE)
             .filter(edge -> flow.reachable().contains(edge.fromNodeId()) && !flow.reachable().contains(edge.toNodeId()))
             .toList();
-        steps.add(new Step("แยกฝั่งที่น้ำยังเดินทางถึง", "เมื่อเพิ่มน้ำไม่ได้แล้ว ไล่จากต้นทางตามกราฟส่วนเหลือ",
+        steps.add(new Step("แยกฝั่งที่น้ำยังเดินทางถึง", "เริ่มที่ S แล้วตามจุดที่ยังปรับน้ำต่อได้ จุดที่ไฮไลต์อยู่ฝั่ง S เมื่อเพิ่มน้ำไม่ได้แล้ว T จะอยู่อีกฝั่ง",
             String.join(", ", flow.reachable().stream().sorted().toList()), flow.reachable(), Set.of()));
-        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ผลรวมความจุของท่อข้ามฝั่งเท่ากับปริมาณน้ำสูงสุด",
+        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ปิดเฉพาะท่อที่พาน้ำออกจากฝั่ง S ไปอีกฝั่ง ยอดความจุที่ปิดเท่ากับยอดน้ำสูงสุด จึงไม่มีแผนตัดที่ปิดความจุรวมน้อยกว่านี้",
             String.join(" + ", cut.stream().map(edge -> Integer.toString(edge.capacity().orElseThrow())).toList())
                 + " = " + flow.total(), flow.reachable(), Set.copyOf(cut.stream().map(Edge::id).toList())));
-        return new Lesson(graph, "Minimum Cut", "หาเครือข่ายท่อที่ตัดต้นทางออกจากปลายทางด้วยความจุรวมน้อยที่สุด", steps);
+        return new Lesson(graph, "Minimum Cut", "Minimum Cut คือการแบ่งจุดเป็นสองฝั่งให้ S กับ T อยู่คนละฝั่ง แล้วหาชุดท่อที่ต้องปิดโดยบวกความจุให้น้อยที่สุด "
+            + "การสาธิตเริ่มจากหายอดน้ำสูงสุดเพื่อช่วยบอกว่าควรแบ่งสองฝั่งตรงไหน", steps);
     }
 
     private static FlowRun augment(Graph graph, String source, String sink, Map<String, Integer> initial) {
