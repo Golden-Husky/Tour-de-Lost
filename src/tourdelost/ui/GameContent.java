@@ -193,16 +193,23 @@ final class GameContent extends JPanel {
             }
             var steps = lesson.steps().stream().map(step -> new LessonViewState.LessonStep(
                 step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges(), step.diagram())).toList();
+            boolean hasNextLevel = Levels.nextAfter(level.id()).isPresent();
+            String finishLabel = hasNextLevel ? "ไปยังด่านถัดไป" : gameplayBackLabel();
+            Runnable finishAction = hasNextLevel ? this::openNextLevel : this::leaveGameplay;
             lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
                 new LessonViewState(level.title(),
-                lesson.algorithm(), lesson.overview(), steps, "ใช้ปุ่มด้านล่างเพื่อดูแต่ละขั้น"),
+                lesson.algorithm(), lesson.overview(), steps),
                 step -> { }, () -> {
                     showScreen(ScreenId.GAMEPLAY);
                     gameplayPanel.focusResult();
-                });
+                }, finishLabel, finishAction);
             add(lessonPanel, ScreenId.LESSON.name());
             showScreen(ScreenId.LESSON);
         });
+    }
+
+    private String gameplayBackLabel() {
+        return gameplayBackScreen == ScreenId.LEVEL_SELECT ? "กลับไปเลือกด่าน" : "กลับหน้าหลัก";
     }
 
     private void showTitle() {

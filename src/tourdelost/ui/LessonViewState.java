@@ -11,8 +11,7 @@ record LessonViewState(
     String levelTitle,
     String algorithmName,
     String overview,
-    List<LessonStep> steps,
-    String statusMessage
+    List<LessonStep> steps
 ) {
     LessonViewState {
         levelTitle = requireText(levelTitle, "levelTitle");
@@ -23,7 +22,6 @@ record LessonViewState(
         if (steps.isEmpty()) {
             throw new IllegalArgumentException("steps must not be empty.");
         }
-        statusMessage = requireText(statusMessage, "statusMessage");
     }
 
     private static String requireText(String value, String fieldName) {
