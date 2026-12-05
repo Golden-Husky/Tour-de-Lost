@@ -68,7 +68,7 @@ final class GameContent extends JPanel {
         audio.play(AudioPlayback.Cue.ACTION);
         switch (action) {
             case START_GAME -> {
-                var first = Levels.first();
+                var first = Levels.firstUnfinished(levelProgress::isComplete);
                 if (first.isPresent()) {
                     openLevel(first.get(), ScreenId.TITLE);
                 } else {
