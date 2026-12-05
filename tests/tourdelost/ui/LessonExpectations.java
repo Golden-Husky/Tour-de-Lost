@@ -22,14 +22,20 @@ final class LessonExpectations {
     static List<ExpectedStep> delivery() {
         var graph = levelMap("L01").graph();
         return List.of(
-            step(graph, "S → S = 0", "S"),
-            step(graph, "S → B = 2", "B", "road-sb"),
-            step(graph, "S → A = 3", "A", "road-sa"),
-            step(graph, "S → C = 4", "C", "road-bc"),
-            step(graph, "S → H = 8", "H", "road-ah"),
-            step(graph, "H → H = 0", "H"),
+            step(graph, "เริ่ม S  →  ตรวจยา H  →  ส่งยา T", "HT"),
+            step(graph, "S → A = 3", "SA", "road-sa"),
+            new ExpectedStep(graph, "ถึง B ใช้ 2", Set.of("B"), Set.of("road-sb"), Set.of("road-sa")),
+            step(graph, "2 + 2 = 4", "C", "road-sb", "road-bc"),
+            new ExpectedStep(graph, "ถึง A ใช้ 3", Set.of("A"), Set.of("road-sa"), Set.of("road-sb", "road-bc")),
+            step(graph, "3 + 5 = 8", "H", "road-sa", "road-ah"),
+            new ExpectedStep(graph, "ผ่าน B  ·  2 + 2 = 4", Set.of("C"),
+                Set.of("road-sb", "road-bc"), Set.of("road-sa", "road-ac")),
+            new ExpectedStep(graph, "แวะตรวจยาที่ H ก่อน", Set.of("H"), Set.of(),
+                Set.of("road-sb", "road-bc", "road-ct")),
+            step(graph, "3 + 5 = 8", "H", "road-sa", "road-ah"),
+            step(graph, "ช่วงแรก 8 หน่วย  ·  ช่วงใหม่ 0 หน่วย", "H"),
             step(graph, "H → T = 2", "T", "road-ht"),
-            step(graph, "8 + 2 = 10 หน่วย", "SHT"));
+            step(graph, "8 + 2 = 10 หน่วย", "SAHT", "road-sa", "road-ah", "road-ht"));
     }
 
     static List<ExpectedStep> foodDelivery() {
@@ -230,5 +236,10 @@ final class LessonExpectations {
         return WorldLevelMaps.find(id).orElseThrow();
     }
 
-    record ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges) { }
+    record ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges,
+                        Set<String> alternateEdges) {
+        ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges) {
+            this(graph, calculation, nodes, edges, Set.of());
+        }
+    }
 }

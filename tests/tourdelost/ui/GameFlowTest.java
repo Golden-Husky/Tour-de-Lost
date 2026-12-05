@@ -810,7 +810,7 @@ public final class GameFlowTest {
         checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         noButton(finishLabel);
         require(button("ขั้นถัดไป").isEnabled(), "Replaying should restore the next-step action");
-        press("กลับไปดูผล");
+        press("กลับไปดูผลภารกิจ");
         checkResult(true);
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
@@ -830,7 +830,7 @@ public final class GameFlowTest {
             var status = components(current()).filter(JLabel.class::isInstance).map(JLabel.class::cast)
                 .filter(label -> "ขั้นสุดท้ายของบทเรียน".equals(label.getText())).findFirst().orElseThrow();
             var insets = status.getInsets();
-            require(status.getFontMetrics(status.getFont()).stringWidth(status.getText())
+            require(!status.isVisible() || status.getFontMetrics(status.getFont()).stringWidth(status.getText())
                     <= status.getWidth() - insets.left - insets.right,
                 "Clipped lesson finish status at " + size);
         }
@@ -886,8 +886,11 @@ public final class GameFlowTest {
             context + " expected calculation " + expected.calculation() + " in " + screenText());
         var reference = GraphMapPanel.createLessonMap(expected.graph());
         reference.useTheme(expectedTheme);
+        if (expectedTheme.equals(CityTheme.forLevel("L01"))) {
+            reference.useRouteLessonStyle();
+        }
         reference.setSize(map.getSize());
-        reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
+        reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges(), expected.alternateEdges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
 

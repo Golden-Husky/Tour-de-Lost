@@ -21,6 +21,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.QuadCurve2D;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.Serial;
 import java.util.Collection;
@@ -33,6 +34,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import tourdelost.game.mission.Mission.EdgeNote;
@@ -53,6 +55,10 @@ final class GraphMapPanel extends JPanel {
     private static final long WALK_FRAME_DURATION_NANOS = 140_000_000L;
     private static final int CHARACTER_WIDTH = 118;
     private static final int CHARACTER_HEIGHT = 132;
+    static final Color LESSON_ROUTE = new Color(7, 126, 104);
+    static final Color LESSON_ALTERNATIVE = new Color(166, 102, 0);
+    static final Color LESSON_MINT = new Color(209, 247, 233);
+    static final Color LESSON_GOLD = new Color(255, 238, 182);
 
     private transient Graph graph;
     private transient CityTheme theme = CityTheme.MENU;
@@ -72,6 +78,8 @@ final class GraphMapPanel extends JPanel {
     private String selectedNodeId;
     private transient Set<String> markedNodeIds = Set.of();
     private transient Set<String> markedEdgeIds = Set.of();
+    private transient Set<String> comparisonEdgeIds = Set.of();
+    private boolean routeLessonStyle;
     private transient List<Edge> candidateRoads = List.of();
     private transient Map<String, EdgeNote> edgeNotes = Map.of();
     private transient CanalMapArt canalArt;
@@ -154,6 +162,15 @@ final class GraphMapPanel extends JPanel {
     }
 
     void updateLessonDiagram(Graph diagram, Set<String> nodeIds, Set<String> edgeIds) {
+        updateLessonDiagram(diagram, nodeIds, edgeIds, Set.of());
+    }
+
+    void useRouteLessonStyle() {
+        routeLessonStyle = true;
+    }
+
+    void updateLessonDiagram(Graph diagram, Set<String> nodeIds, Set<String> edgeIds,
+        Set<String> alternateIds) {
         if (displayMode != DisplayMode.LESSON) {
             throw new IllegalStateException("Lesson highlights require lesson display mode.");
         }
@@ -161,19 +178,21 @@ final class GraphMapPanel extends JPanel {
         Objects.requireNonNull(edgeIds, "edgeIds");
         Set<String> copiedNodeIds = Set.copyOf(nodeIds);
         Set<String> copiedEdgeIds = Set.copyOf(edgeIds);
+        Set<String> copiedAlternateIds = Set.copyOf(alternateIds);
         for (String nodeId : copiedNodeIds) {
             if (diagram.findNode(nodeId).isEmpty()) {
                 throw new IllegalArgumentException("Unknown node: " + nodeId);
             }
         }
-        for (String edgeId : copiedEdgeIds) {
+        Stream.concat(copiedEdgeIds.stream(), copiedAlternateIds.stream()).forEach(edgeId -> {
             if (diagram.findEdge(edgeId).isEmpty()) {
                 throw new IllegalArgumentException("Unknown edge: " + edgeId);
             }
-        }
+        });
         graph = diagram;
         markedNodeIds = copiedNodeIds;
         markedEdgeIds = copiedEdgeIds;
+        comparisonEdgeIds = copiedAlternateIds;
         repaint();
     }
 
@@ -348,8 +367,8 @@ final class GraphMapPanel extends JPanel {
                 getWidth(),
                 getHeight(),
                 MAP_HORIZONTAL_PADDING,
-                mapTopPadding(getHeight()),
-                mapBottomPadding(getHeight())
+                routeLessonStyle ? 84 : mapTopPadding(getHeight()),
+                routeLessonStyle ? 42 : mapBottomPadding(getHeight())
             );
             updateNodeCenters(projection);
             paintCandidateRoads(copy);
@@ -388,10 +407,46 @@ final class GraphMapPanel extends JPanel {
     private void paintMapBackground(Graphics2D graphics) {
         graphics.setColor(theme.map());
         graphics.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 34, 34);
-        graphics.setColor(new Color(11, 40, 67, 175));
-        graphics.setStroke(new BasicStroke(3.0f));
-        graphics.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 34, 34);
+        if (routeLessonStyle) {
+            Graphics2D grid = (Graphics2D) graphics.create();
+            try {
+                grid.clip(new RoundRectangle2D.Double(1, 1, getWidth() - 2, getHeight() - 2, 34, 34));
+                paintGrid(grid);
+            } finally {
+                grid.dispose();
+            }
+            paintMapBorder(graphics, new Color(11, 40, 67), 4.0f);
+            paintLessonMapHeading(graphics);
+        } else {
+            paintMapBorder(graphics, new Color(11, 40, 67, 175), 3.0f);
+            paintGrid(graphics);
+            double scale = getHeight() < 330 ? 0.72 : 0.92;
+            CityLandmarks.paint(graphics, theme, 16, getHeight() - (int) (94 * scale), scale);
+        }
+    }
 
+    private void paintMapBorder(Graphics2D graphics, Color color, float width) {
+        graphics.setColor(color);
+        graphics.setStroke(new BasicStroke(width));
+        graphics.drawRoundRect(2, 2, getWidth() - 5, getHeight() - 5, 34, 34);
+    }
+
+    private void paintLessonMapHeading(Graphics2D graphics) {
+        String caption = "แผนที่ด่าน 1";
+        int center = getWidth() / 2;
+        graphics.setFont(UiFonts.create(Font.BOLD, 18));
+        FontMetrics metrics = graphics.getFontMetrics();
+        int width = metrics.stringWidth(caption);
+        graphics.setColor(LESSON_GOLD);
+        graphics.fillRoundRect(center - width / 2 - 16, 15, width + 32, 37, 23, 23);
+        graphics.setColor(LESSON_ALTERNATIVE);
+        graphics.setStroke(new BasicStroke(2.0f));
+        graphics.drawRoundRect(center - width / 2 - 16, 15, width + 32, 37, 23, 23);
+        graphics.setColor(new Color(11, 40, 67));
+        graphics.drawString(caption, center - width / 2, 34 + (metrics.getAscent() - metrics.getDescent()) / 2);
+    }
+
+    private void paintGrid(Graphics2D graphics) {
         graphics.setColor(new Color(11, 40, 67, 18));
         graphics.setStroke(new BasicStroke(1.0f));
         int gridSpacing = 42;
@@ -401,8 +456,6 @@ final class GraphMapPanel extends JPanel {
         for (int y = gridSpacing; y < getHeight(); y += gridSpacing) {
             graphics.drawLine(0, y, getWidth(), y);
         }
-        double scale = getHeight() < 330 ? 0.72 : 0.92;
-        CityLandmarks.paint(graphics, theme, 16, getHeight() - (int) (94 * scale), scale);
     }
 
     private static int mapTopPadding(int height) {
@@ -473,7 +526,7 @@ final class GraphMapPanel extends JPanel {
     private void paintEdge(Graphics2D graphics, Edge edge, Point2D.Double from, Point2D.Double to,
                            Point2D.Double labelFrom, Point2D.Double labelTo, String label) {
         Shape line = edge.type() == Edge.Type.ROAD ? roadShape(from, to) : new Line2D.Double(from, to);
-        if (markedEdgeIds.contains(edge.id())) {
+        if (!routeLessonStyle && markedEdgeIds.contains(edge.id())) {
             graphics.setColor(new Color(255, 151, 64, 185));
             graphics.setStroke(new BasicStroke(12.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.draw(line);
@@ -485,6 +538,9 @@ final class GraphMapPanel extends JPanel {
         graphics.setColor(color);
         graphics.setStroke(style.stroke());
         graphics.draw(line);
+        if (routeLessonStyle) {
+            paintLessonRoute(graphics, edge.id(), line);
+        }
         if (edge.direction() == Edge.Direction.DIRECTED && !inactive) {
             paintArrowHead(graphics, from, to, color);
         }
@@ -496,6 +552,22 @@ final class GraphMapPanel extends JPanel {
         String text = note == null ? label : note.label();
         if (!text.isEmpty()) {
             paintEdgeLabel(graphics, text, labelFrom, labelTo);
+        }
+    }
+
+    private void paintLessonRoute(Graphics2D graphics, String edgeId, Shape line) {
+        if (markedEdgeIds.contains(edgeId)) {
+            graphics.setColor(LESSON_ROUTE);
+            graphics.setStroke(new BasicStroke(8.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
+        } else if (comparisonEdgeIds.contains(edgeId)) {
+            graphics.setColor(LESSON_GOLD);
+            graphics.setStroke(new BasicStroke(9.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            graphics.draw(line);
+            graphics.setColor(LESSON_ALTERNATIVE);
+            graphics.setStroke(new BasicStroke(7.0f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND,
+                10.0f, new float[] {9.0f, 6.0f}, 0.0f));
+            graphics.draw(line);
         }
     }
 
@@ -607,7 +679,9 @@ final class GraphMapPanel extends JPanel {
             circle.getWidth(),
             circle.getHeight()
         ));
-        graphics.setColor(nodeFillColor(current, selected, lessonHighlighted));
+        graphics.setColor(routeLessonStyle
+            ? (lessonHighlighted ? LESSON_MINT : new Color(255, 250, 237))
+            : nodeFillColor(current, selected, lessonHighlighted));
         graphics.fill(circle);
         graphics.setColor(hovered ? new Color(255, 151, 64) : new Color(11, 40, 67));
         graphics.setStroke(new BasicStroke(hovered ? 4.0f : 3.0f));

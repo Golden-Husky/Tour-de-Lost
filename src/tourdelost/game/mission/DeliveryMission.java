@@ -3,7 +3,6 @@ package tourdelost.game.mission;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import tourdelost.algorithm.RoadSearch;
 import tourdelost.lesson.Lesson;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 
@@ -50,6 +49,6 @@ public final class DeliveryMission extends Mission {
 
     @Override
     public Lesson lesson() {
-        return RoadSearch.deliveryThrough(map.graph(), map.startNodeId(), "H", "T");
+        return DeliveryLesson.create(map.graph());
     }
 }

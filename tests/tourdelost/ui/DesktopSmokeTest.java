@@ -155,6 +155,9 @@ public final class DesktopSmokeTest {
                     walkCanalRoute(game);
                     checkPlayingObjective(game, "L01");
                     snapshot(game, snapshots, "L01-route");
+                    if (snapshots != null) {
+                        captureDeliveryLesson(game, snapshots);
+                    }
                 });
             }
             if (id.equals("L03") || id.equals("L04")) {
@@ -202,6 +205,21 @@ public final class DesktopSmokeTest {
             graphics.dispose();
         }
         return map;
+    }
+
+    private static void captureDeliveryLesson(GameContent game, Path snapshots) {
+        click(game, "ตรวจอุณหภูมิยา");
+        GraphMapPanel map = paintedMap(game);
+        clickMapPoint(game, map, map.nodeCenter("T"));
+        click(game, "ส่งยา");
+        click(game, "เปิดบทเรียน");
+        for (int step = 1; step <= 12; step++) {
+            snapshot(game, snapshots, String.format(Locale.ROOT, "L01-lesson-%02d", step));
+            if (step < 12) {
+                click(game, "แสดงขั้นตอนบทเรียนถัดไป");
+            }
+        }
+        click(game, "กลับไปดูผลภารกิจ");
     }
 
     private static void walkCanalRoute(GameContent game) {

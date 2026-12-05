@@ -37,16 +37,24 @@ final class UiButton extends GameButton {
     }
 
     static UiButton primary(String text, String accessibleName) {
+        return goldButton(text, accessibleName, new Color(232, 170, 20), 1.0f);
+    }
+
+    static UiButton outlinedPrimary(String text, String accessibleName, Color outline) {
+        return goldButton(text, accessibleName, outline, 3.0f);
+    }
+
+    private static UiButton goldButton(String text, String accessibleName, Color outline, float borderWidth) {
         return new UiButton(
             text,
             accessibleName,
             new ButtonPalette(
                 new Color(255, 207, 52),
                 new Color(255, 221, 91),
-                new Color(232, 170, 20),
+                outline,
                 new Color(11, 40, 67),
                 new Color(11, 40, 67),
-                1.0f
+                borderWidth
             )
         );
     }
