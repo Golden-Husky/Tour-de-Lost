@@ -688,8 +688,10 @@ final class PixelMapBackdrop {
     }
 
     private static void paintLegend(Graphics2D scene, String id) {
+        if (id.equals("L01") || id.equals("L02")) {
+            return;
+        }
         String legend = switch (id) {
-            case "L01", "L02" -> "คลิกสถานที่ที่เชื่อมด้วยถนนเพื่อเดิน";
             case "L03" -> "สำรวจด้วยตัวเอง · พื้นที่ยังไม่พบซ่อนอยู่ในหมอก";
             case "L04", "L05" -> "ทางเดินฟรี · เส้นประสีน้ำตาล = สายไฟและงบติดตั้ง";
             case "L06", "L08" -> "ทางเดินฟรี · ลูกศรน้ำแสดงปริมาณ / ความจุท่อ";
