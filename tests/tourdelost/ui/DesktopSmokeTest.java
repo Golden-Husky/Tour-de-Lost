@@ -154,6 +154,7 @@ public final class DesktopSmokeTest {
                 SwingUtilities.invokeAndWait(() -> {
                     walkCanalRoute(game);
                     checkPlayingObjective(game, "L01");
+                    checkChecklistFits(game);
                     snapshot(game, snapshots, "L01-route");
                     if (snapshots != null) {
                         captureDeliveryLesson(game, snapshots);
@@ -209,9 +210,21 @@ public final class DesktopSmokeTest {
 
     private static void captureDeliveryLesson(GameContent game, Path snapshots) {
         click(game, "ตรวจอุณหภูมิยา");
+        snapshot(game, snapshots, "L01-checklist-inspected");
         GraphMapPanel map = paintedMap(game);
         clickMapPoint(game, map, map.nodeCenter("T"));
+        checkChecklistFits(game);
+        clickMapPoint(game, map, map.nodeCenter("D"));
+        snapshot(game, snapshots, "L01-checklist-failed");
+        var resultDetail = descendants(visibleCard(game)).filter(javax.swing.JTextPane.class::isInstance)
+            .map(javax.swing.JTextPane.class::cast)
+            .filter(pane -> "รายละเอียดผลภารกิจ".equals(pane.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        require(resultDetail.getHeight() >= resultDetail.getFontMetrics(resultDetail.getFont()).getHeight(),
+            "The checklist obscured the failure explanation");
+        click(game, "ย้อนขั้นก่อนหน้า");
         click(game, "ส่งยา");
+        snapshot(game, snapshots, "L01-checklist-completed");
         click(game, "เปิดบทเรียน");
         for (int step = 1; step <= 12; step++) {
             snapshot(game, snapshots, String.format(Locale.ROOT, "L01-lesson-%02d", step));
@@ -220,6 +233,15 @@ public final class DesktopSmokeTest {
             }
         }
         click(game, "กลับไปดูผลภารกิจ");
+    }
+
+    private static void checkChecklistFits(GameContent game) {
+        layout(game);
+        var checklist = descendants(visibleCard(game)).filter(MissionChecklist.class::isInstance)
+            .filter(row -> SwingUtilities.getAncestorOfClass(CanalGameplayHud.class, row) != null)
+            .map(MissionChecklist.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
+        require(checklist.getPreferredSize().height <= checklist.getVisibleRect().height,
+            "A mission checklist row is clipped");
     }
 
     private static void walkCanalRoute(GameContent game) {

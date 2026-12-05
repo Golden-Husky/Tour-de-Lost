@@ -37,10 +37,14 @@ final class MissionSummary extends JPanel {
     private static final Color GREEN = new Color(0x227554);
     private static final Color RED = new Color(0xAC4038);
     private static final Color SCRIM = new Color(11, 31, 48, 170);
+    private static final int CARD_WIDTH = 634;
+    private static final int BASE_CARD_HEIGHT = 376;
 
+    private final JPanel card = new ResultCard();
     private final JLabel icon = new JLabel("", SwingConstants.CENTER);
     private final JLabel heading = new CurvedHeading();
     private final JTextPane detail = new JTextPane();
+    private final MissionChecklist checklist = new MissionChecklist();
     private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
     private final UiButton restart = UiButton.primary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton next = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
@@ -57,7 +61,6 @@ final class MissionSummary extends JPanel {
         addMouseListener(new MouseAdapter() { });
         addMouseWheelListener(event -> event.consume());
 
-        JPanel card = new ResultCard();
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         icon.setPreferredSize(new Dimension(70, 90));
@@ -78,6 +81,11 @@ final class MissionSummary extends JPanel {
         detail.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 24));
         detail.getAccessibleContext().setAccessibleName("รายละเอียดผลภารกิจ");
         contents.add(detail, BorderLayout.CENTER);
+        JPanel resultTasks = new JPanel(new BorderLayout());
+        resultTasks.setOpaque(false);
+        resultTasks.setBorder(BorderFactory.createEmptyBorder(0, 36, 0, 36));
+        resultTasks.add(checklist);
+        contents.add(resultTasks, BorderLayout.SOUTH);
         card.add(contents, BorderLayout.CENTER);
 
         back.addActionListener(event -> leave.run());
@@ -109,6 +117,9 @@ final class MissionSummary extends JPanel {
         }
         boolean success = state.lessonAvailable();
         boolean opened = !isVisible();
+        checklist.update(state.missions());
+        checklist.setSize(CARD_WIDTH - 116, checklist.getHeight());
+        card.setPreferredSize(new Dimension(CARD_WIDTH, BASE_CARD_HEIGHT + checklist.getPreferredSize().height + 9));
         heading.setText(success ? "Success" : "Fail");
         heading.setForeground(success ? GREEN : RED);
         icon.setIcon(success ? ResultIcon.SUCCESS : ResultIcon.FAILURE);
@@ -153,7 +164,6 @@ final class MissionSummary extends JPanel {
         private ResultCard() {
             super(new BorderLayout(0, 12));
             setOpaque(false);
-            setPreferredSize(new Dimension(634, 376));
             setBorder(BorderFactory.createEmptyBorder(22, 26, 23, 26));
         }
 

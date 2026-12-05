@@ -156,13 +156,7 @@ final class GameContent extends JPanel {
     }
 
     private GameplayViewState gameplayState() {
-        MissionStatus status = switch (session.status()) {
-            case ACTIVE -> MissionStatus.ACTIVE;
-            case REJECTED, LOST -> MissionStatus.FAILED;
-            case WON -> MissionStatus.COMPLETED;
-        };
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
-        var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
         actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
@@ -172,9 +166,59 @@ final class GameContent extends JPanel {
             case LOST -> MissionOutcome.FAILURE;
             case ACTIVE, REJECTED -> MissionOutcome.IN_PROGRESS;
         };
+        var checklist = missionChecklist(actions, outcome);
+        String message = session.message();
+        if (level.id().equals("L01") && checklist.get(1).status() == MissionStatus.LOCKED
+                && actions.removeIf(action -> action.id().equals("deliver"))) {
+            if (session.status() == Status.ACTIVE) {
+                message = "ต้องตรวจอุณหภูมิที่ H ก่อนส่งยา";
+            }
+        }
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, progress, actions, session.message(), outcome,
+            session.node(), resources, checklist, session.progress(), actions, message, outcome,
             outcome == MissionOutcome.SUCCESS && Levels.nextAfter(level.id()).isPresent());
+    }
+
+    private List<MissionItem> missionChecklist(List<ActionItem> actions, MissionOutcome outcome) {
+        MissionStatus unfinished = outcome == MissionOutcome.FAILURE ? MissionStatus.FAILED : MissionStatus.PENDING;
+        MissionStatus goal = outcome == MissionOutcome.SUCCESS ? MissionStatus.COMPLETED : unfinished;
+        return switch (level.id()) {
+            case "L01" -> {
+                boolean inspected = session.mapMarks().nodes().contains("H");
+                yield List.of(
+                    new MissionItem("ตรวจอุณหภูมิยาที่ H", inspected ? MissionStatus.COMPLETED
+                        : actionStatus(actions, "inspect", unfinished)),
+                    new MissionItem("ส่งยาที่โรงพยาบาล T", goal == MissionStatus.PENDING
+                        ? inspected ? actionStatus(actions, "deliver", goal) : MissionStatus.LOCKED
+                        : goal));
+            }
+            case "L02" -> List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล T",
+                goal == MissionStatus.PENDING ? actionStatus(actions, "deliver", goal) : goal));
+            case "L03" -> {
+                boolean surveyed = session.mapMarks().nodes().size() == level.map().graph().nodes().size();
+                yield List.of(new MissionItem("สำรวจให้ครบทุกอาคาร", surveyed ? MissionStatus.COMPLETED : unfinished),
+                    new MissionItem("ม้วนสายกลับถึงฐาน S", surveyed || goal == MissionStatus.FAILED
+                        ? goal : MissionStatus.LOCKED));
+            }
+            case "L04" -> List.of(new MissionItem("จ่ายไฟให้ครบทุกอาคาร", goal));
+            case "L05" -> List.of(new MissionItem("เชื่อมไฟทั้งสองเขต", goal));
+            case "L06" -> List.of(new MissionItem("ส่งน้ำ 8 หน่วยถึงถัง T", goal));
+            case "L07" -> List.of(new MissionItem("ปิดเส้นทางน้ำขุ่นถึง T", goal));
+            case "L08" -> List.of(new MissionItem("เพิ่มน้ำที่ T เป็น 7 หน่วย", goal));
+            case "L09" -> List.of(new MissionItem("ทำงานครบและเปิดประตู G", goal));
+            case "L10" -> List.of(new MissionItem("บันทึกและส่งหลักฐานวงรอ", goal));
+            case "L11" -> List.of(new MissionItem("ส่งแผนที่แก้วงรอแล้ว", goal));
+            case "L12" -> List.of(new MissionItem("วางจุดตรวจให้ครอบคลุมทุกถนน", goal));
+            case "L13" -> List.of(new MissionItem("สร้างทางสำรองและส่งผลทดสอบ", goal));
+            case "L14" -> List.of(new MissionItem("ประมวลผลครบในข้อจำกัด", goal));
+            case "L15" -> List.of(new MissionItem("มอบหมายงานให้สายสื่อสารครบ", goal));
+            default -> List.of(new MissionItem(level.name(), goal));
+        };
+    }
+
+    private static MissionStatus actionStatus(List<ActionItem> actions, String id, MissionStatus fallback) {
+        return actions.stream().anyMatch(action -> action.id().equals(id)
+            && action.availability() == ActionAvailability.AVAILABLE) ? MissionStatus.ACTIVE : fallback;
     }
 
     private void openNextLevel() {

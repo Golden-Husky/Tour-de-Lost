@@ -71,7 +71,7 @@ public final class CountryMapArtTest {
                 }
                 var state = new GameplayViewState(level.title(), level.story(), level.name()+"\n"+level.objective(),
                     session.node(), session.resources().stream().map(r -> new GameplayViewState.ResourceItem(r.label(),r.value())).toList(),
-                    session.progress().stream().map(p -> new GameplayViewState.MissionItem(p, GameplayViewState.MissionStatus.ACTIVE)).toList(),
+                    java.util.List.of(), session.progress(),
                     session.actions().stream().map(a -> new GameplayViewState.ActionItem(a.id(),a.label(),a.enabled()
                         ? GameplayViewState.ActionAvailability.AVAILABLE : GameplayViewState.ActionAvailability.DISABLED)).toList(),
                     session.message(), GameplayViewState.MissionOutcome.IN_PROGRESS, false);

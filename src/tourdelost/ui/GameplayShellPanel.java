@@ -56,6 +56,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel resourceListPanel;
     private final JPanel resourceSection;
     private final JPanel missionListPanel;
+    private final MissionChecklist checklist = new MissionChecklist();
     private final JPanel actionListPanel;
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
@@ -180,10 +181,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         restartButton.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
         resourceSection.setVisible(!illustratedDetails && !state.resources().isEmpty());
         populateResources(state.resources());
-        populateMissions(state.missions());
+        checklist.update(state.missions());
+        populateProgress(state.progress());
         updateActions(state);
         if (canalHud != null) {
-            canalHud.update(state, marks.nodes(), travelHistory);
+            canalHud.update(state, travelHistory);
         }
         statusLabel.setText(state.statusMessage());
         statusLabel.setToolTipText(state.statusMessage());
@@ -280,6 +282,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.add(storySection);
         sidebar.add(resourceSection);
         sidebar.add(actionSection);
+        sidebar.add(checklist);
+        sidebar.add(Box.createVerticalStrut(10));
         sidebar.add(createSectionTitle("ความคืบหน้า"));
         sidebar.add(Box.createVerticalStrut(8));
         sidebar.add(missionListPanel);
@@ -332,13 +336,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         refreshList(resourceListPanel);
     }
 
-    private void populateMissions(List<GameplayViewState.MissionItem> missions) {
+    private void populateProgress(List<String> progress) {
         missionListPanel.removeAll();
-        for (GameplayViewState.MissionItem mission : missions) {
+        for (String detail : progress) {
             JTextArea row = new SidebarText("");
             row.setFont(UiFonts.create(Font.BOLD, 18));
-            row.setText(wrapThaiText(row, mission.description()));
-            row.setForeground(missionColor(mission.status()));
+            row.setText(wrapThaiText(row, detail));
+            row.setForeground(new Color(49, 61, 70));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
             row.setAlignmentX(LEFT_ALIGNMENT);
             missionListPanel.add(row);
@@ -414,15 +418,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         label.setForeground(new Color(49, 61, 70));
         label.setFont(UiFonts.create(Font.BOLD, 15));
         return label;
-    }
-
-    private static Color missionColor(GameplayViewState.MissionStatus status) {
-        return switch (status) {
-            case PENDING -> new Color(101, 109, 115);
-            case ACTIVE -> new Color(49, 61, 70);
-            case COMPLETED -> GREEN;
-            case FAILED -> new Color(174, 55, 42);
-        };
     }
 
     private static void refreshList(JPanel panel) {

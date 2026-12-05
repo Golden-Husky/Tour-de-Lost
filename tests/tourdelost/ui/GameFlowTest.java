@@ -219,6 +219,7 @@ public final class GameFlowTest {
         require(components(current()).filter(MissionBriefing.class::isInstance).noneMatch(Component::isVisible),
             "Starting should dismiss the mission briefing");
         expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
+        expectChecklist("รอดำเนินการ", "ล็อก");
 
         GraphMapPanel map = clickMap("A");
         clickMap("B");
@@ -231,9 +232,10 @@ public final class GameFlowTest {
         move("T");
         expect("ไม่มีถนนตรง", "ตำแหน่ง: S", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
         require(visibleResult().isEmpty(), "A rejected move opened the result modal");
+        expectChecklist("รอดำเนินการ", "ล็อก");
         walk("B", "C", "T");
         expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
-        press("ส่งยา");
+        noButton("ส่งยา");
         expect("ต้องตรวจอุณหภูมิ");
         noButton("เปิดบทเรียน");
 
@@ -241,16 +243,25 @@ public final class GameFlowTest {
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         checkResult(false);
+        expectChecklist("ทำต่อไม่ได้", "ทำต่อไม่ได้");
         noButton("เปิดบทเรียน");
         noButton("ด่านถัดไป");
 
         press("เริ่มใหม่");
         walk("A", "H");
         expect("เดินแล้ว S → A → H", "ใช้พลังงาน 8 หน่วย");
+        expectChecklist("พร้อมทำ", "ล็อก");
         press("ตรวจอุณหภูมิยา");
+        expectChecklist("สำเร็จ", "รอดำเนินการ");
         move("T");
         expect("1 / 11");
+        expectChecklist("สำเร็จ", "พร้อมทำ");
+        move("D");
+        expectChecklist("สำเร็จ", "ทำต่อไม่ได้");
+        press("ย้อนขั้นก่อนหน้า");
+        expectChecklist("สำเร็จ", "พร้อมทำ");
         press("ส่งยา");
+        expectChecklist("สำเร็จ", "สำเร็จ");
         wins("Dijkstra", LessonExpectations.delivery());
         require(button("ด่านถัดไป").isEnabled(), "Returning from the lesson must retain the next level action");
         press("เริ่มใหม่");
@@ -284,6 +295,17 @@ public final class GameFlowTest {
         expect("ตำแหน่ง: S");
         press("ย้อนกลับจากคำแนะนำภารกิจ");
         require(current() instanceof LevelSelectPanel, "Continuing from the selector should return to the selector");
+    }
+
+    private void expectChecklist(String... statuses) {
+        Component root = visibleResult().orElseGet(this::current);
+        var checklist = components(root).filter(MissionChecklist.class::isInstance)
+            .filter(row -> root instanceof MissionSummary
+                || SwingUtilities.getAncestorOfClass(MissionSummary.class, row) == null)
+            .filter(Component::isVisible).findFirst().orElseThrow();
+        var actual = components(checklist).filter(JTextArea.class::isInstance)
+            .map(row -> row.getAccessibleContext().getAccessibleDescription()).toList();
+        require(actual.equals(List.of(statuses)), "Unexpected checklist states: " + actual);
     }
 
     private void checkL04() {
