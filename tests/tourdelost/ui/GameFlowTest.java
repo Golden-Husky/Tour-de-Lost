@@ -90,30 +90,30 @@ public final class GameFlowTest {
 
     private void checkReturnToPrevious() {
         start("L01");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled before a completed step");
         move("A");
-        expectHearts(8);
+        expectResourceCount(8);
         GraphMapPanel map = clickMap("H");
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo enabled while moving");
         map.finishCharacterAnimation();
         press("ตรวจอุณหภูมิยา");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: H", "3 / 11");
-        expectHearts(3);
+        expectResourceCount(3);
         require(button("ตรวจอุณหภูมิยา").isEnabled(), "Undo must restore inspection activity");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: A", "8 / 11");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: S", "11 / 11");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Undo history should be empty");
         move("B"); move("C");
         press("ย้อนขั้นก่อนหน้า");
         expect("ตำแหน่ง: B", "9 / 11", "เดินแล้ว S → B");
         press("ส่งคำสั่งเริ่มด่านใหม่");
         expect("11 / 11");
-        expectHearts(11);
+        expectResourceCount(11);
         require(!button("ย้อนขั้นก่อนหน้า").isEnabled(), "Restart must clear undo history");
         move("A"); move("H"); press("ตรวจอุณหภูมิยา"); move("T"); press("ส่งยา");
         press("ย้อนขั้นก่อนหน้า");
@@ -129,15 +129,15 @@ public final class GameFlowTest {
         System.out.println("PASS undo restores energy, route history, inspection, win/loss state; blocks pending moves and resets");
     }
 
-    private void expectHearts(int remaining) {
-        expectHearts(remaining, 11);
+    private void expectResourceCount(int remaining) {
+        expectResourceCount(remaining, 11);
     }
 
-    private void expectHearts(int remaining, int capacity) {
-        PixelHearts hearts = components(current()).filter(PixelHearts.class::isInstance)
-            .map(PixelHearts.class::cast).findFirst().orElseThrow();
-        require(hearts.isVisible() && hearts.remaining() == remaining && hearts.capacity() == capacity,
-            "Heart gauge does not match remaining resource");
+    private void expectResourceCount(int remaining, int capacity) {
+        ResourceHud resource = components(current()).filter(ResourceHud.class::isInstance)
+            .map(ResourceHud.class::cast).findFirst().orElseThrow();
+        require(resource.isVisible() && resource.remaining() == remaining && resource.capacity() == capacity,
+            "Resource counter does not match remaining budget");
     }
 
     private static void checkRealAnimation() throws Exception {
@@ -219,6 +219,7 @@ public final class GameFlowTest {
         require(components(current()).filter(MissionBriefing.class::isInstance).noneMatch(Component::isVisible),
             "Starting should dismiss the mission briefing");
         expect("เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
+        expectChecklist("รอดำเนินการ", "ล็อก");
 
         GraphMapPanel map = clickMap("A");
         clickMap("B");
@@ -230,27 +231,40 @@ public final class GameFlowTest {
 
         move("T");
         expect("ไม่มีถนนตรง", "ตำแหน่ง: S", "เริ่มที่ S", "ใช้พลังงาน 0 หน่วย");
+        expectMapWarning("ไม่มีถนนตรง");
         require(visibleResult().isEmpty(), "A rejected move opened the result modal");
+        expectChecklist("รอดำเนินการ", "ล็อก");
         walk("B", "C", "T");
         expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
-        press("ส่งยา");
-        expect("ต้องตรวจอุณหภูมิ");
+        noButton("ส่งยา");
+        expectMapWarning("แวะตรวจอุณหภูมิยาที่ศูนย์ตรวจยาก่อนส่งยา");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");
+        require(components(current()).filter(MapWarning.class::isInstance).noneMatch(Component::isVisible),
+            "Restart left the previous warning over the map");
         walk("A", "S", "B", "C");
         expect("ไม่สำเร็จ", "1 / 11", "เดินแล้ว S → A → S → B → C");
         checkResult(false);
+        expectChecklist("ทำต่อไม่ได้", "ทำต่อไม่ได้");
         noButton("เปิดบทเรียน");
         noButton("ด่านถัดไป");
 
         press("เริ่มใหม่");
         walk("A", "H");
         expect("เดินแล้ว S → A → H", "ใช้พลังงาน 8 หน่วย");
+        expectChecklist("พร้อมทำ", "ล็อก");
         press("ตรวจอุณหภูมิยา");
+        expectChecklist("สำเร็จ", "รอดำเนินการ");
         move("T");
         expect("1 / 11");
+        expectChecklist("สำเร็จ", "พร้อมทำ");
+        move("D");
+        expectChecklist("สำเร็จ", "ทำต่อไม่ได้");
+        press("ย้อนขั้นก่อนหน้า");
+        expectChecklist("สำเร็จ", "พร้อมทำ");
         press("ส่งยา");
+        expectChecklist("สำเร็จ", "สำเร็จ");
         wins("Dijkstra", LessonExpectations.delivery());
         require(button("ด่านถัดไป").isEnabled(), "Returning from the lesson must retain the next level action");
         press("เริ่มใหม่");
@@ -268,7 +282,7 @@ public final class GameFlowTest {
 
     private void checkL02() {
         start("L02");
-        expectHearts(3, 3);
+        expectResourceCount(3, 3);
         walk("A", "S", "C");
         expect("0 / 3", "ไม่สำเร็จ");
         noButton("เปิดบทเรียน");
@@ -284,6 +298,17 @@ public final class GameFlowTest {
         expect("ตำแหน่ง: S");
         press("ย้อนกลับจากคำแนะนำภารกิจ");
         require(current() instanceof LevelSelectPanel, "Continuing from the selector should return to the selector");
+    }
+
+    private void expectChecklist(String... statuses) {
+        Component root = visibleResult().orElseGet(this::current);
+        var checklist = components(root).filter(MissionChecklist.class::isInstance)
+            .filter(row -> root instanceof MissionSummary
+                || SwingUtilities.getAncestorOfClass(MissionSummary.class, row) == null)
+            .filter(Component::isVisible).findFirst().orElseThrow();
+        var actual = components(checklist).filter(JTextArea.class::isInstance)
+            .map(row -> row.getAccessibleContext().getAccessibleDescription()).toList();
+        require(actual.equals(List.of(statuses)), "Unexpected checklist states: " + actual);
     }
 
     private void checkL04() {
@@ -355,6 +380,7 @@ public final class GameFlowTest {
         press("ปิด A→C");
         press("ทดสอบวาล์ว");
         expect("น้ำยังไหลถึง T");
+        expectMapWarning("น้ำยังไหลถึง T");
         noButton("เปิดบทเรียน");
         walk("C");
         press("ปิด D→C");
@@ -869,8 +895,10 @@ public final class GameFlowTest {
             && label.getHeight() >= label.getIcon().getIconHeight()), "Missing or clipped result icon");
         var detail = components(modal).filter(JTextPane.class::isInstance).map(JTextPane.class::cast)
             .findFirst().orElseThrow();
-        require(!detail.getText().isBlank() && detail.getWidth() > 0 && detail.getHeight() >= 48,
+        require(!detail.getText().isBlank() && detail.getWidth() > 0
+                && detail.getVisibleRect().equals(new Rectangle(detail.getSize())),
             "Missing or clipped result details");
+        GameplayLayoutTest.checkLastLine(detail, "mission result");
         require(SwingUtilities.isDescendingFrom(button("เริ่มใหม่"), modal), "Retry must be inside the result modal");
         if (success) {
             require(SwingUtilities.isDescendingFrom(button("เปิดบทเรียน"), modal),
@@ -1023,8 +1051,25 @@ public final class GameFlowTest {
         return components(current()).map(component -> switch (component) {
             case JLabel label -> label.getText();
             case JTextArea area -> area.getText();
+            case ResourceHud hud -> hud.getAccessibleContext().getAccessibleDescription();
             default -> "";
         }).toList();
+    }
+
+    private void expectMapWarning(String message) {
+        layout(content);
+        var warning = components(current()).filter(MapWarning.class::isInstance).map(MapWarning.class::cast)
+            .filter(Component::isVisible).findFirst().orElseThrow(() -> new AssertionError("Missing map warning"));
+        var text = components(warning).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .findFirst().orElseThrow();
+        require(text.getText().contains(message) && text.getHeight() >= text.getFontMetrics(text.getFont()).getHeight(),
+            "Missing or clipped warning text: " + message);
+        require(components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> "สถานะภารกิจ".equals(area.getAccessibleContext().getAccessibleName()))
+            .noneMatch(area -> area.getText().contains(message)), "Warning was duplicated in the mission sidebar");
+        var center = SwingUtilities.convertPoint(warning, warning.getWidth() / 2, warning.getHeight() / 2, content);
+        require(SwingUtilities.getDeepestComponentAt(content, center.x, center.y) instanceof GraphMapPanel,
+            "The warning intercepted the map pointer");
     }
 
     private void expect(String... expected) {

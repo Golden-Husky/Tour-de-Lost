@@ -37,7 +37,7 @@ public final class DeliveryMission extends Mission {
             }));
             case "T" -> List.of(new Action("deliver", "ส่งยา", () -> inspected
                 ? MissionResult.won("สำเร็จ · ส่งยาที่ผ่านการตรวจแล้ว")
-                : MissionResult.rejected("ยังส่งยาไม่ได้ · ต้องตรวจอุณหภูมิที่ H ก่อน")));
+                : MissionResult.rejected("แวะตรวจอุณหภูมิยาที่ศูนย์ตรวจยาก่อนส่งยา")));
             default -> List.of();
         };
     }

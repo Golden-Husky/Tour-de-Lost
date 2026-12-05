@@ -2,7 +2,6 @@ package tourdelost.ui;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Line2D;
@@ -35,8 +34,6 @@ final class PixelMapBackdrop {
         var image = CACHE.computeIfAbsent(levelId, id -> render(id, landmarks));
         scene.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         scene.drawImage(image.image(), 0, 0, WIDTH * SCALE, HEIGHT * SCALE, null);
-
-        paintLegend(scene, levelId);
     }
 
     static java.awt.Rectangle activityBounds(String id, int width, int height) {
@@ -687,22 +684,4 @@ final class PixelMapBackdrop {
         scene.fillOval(x-width/4,y-2,width-4,4);
     }
 
-    private static void paintLegend(Graphics2D scene, String id) {
-        String legend = switch (id) {
-            case "L01", "L02" -> "คลิกสถานที่ที่เชื่อมด้วยถนนเพื่อเดิน";
-            case "L03" -> "สำรวจด้วยตัวเอง · พื้นที่ยังไม่พบซ่อนอยู่ในหมอก";
-            case "L04", "L05" -> "ทางเดินฟรี · เส้นประสีน้ำตาล = สายไฟและงบติดตั้ง";
-            case "L06", "L08" -> "ทางเดินฟรี · ลูกศรน้ำแสดงปริมาณ / ความจุท่อ";
-            case "L07" -> "ทางเดินฟรี · ลูกศรสีน้ำเงิน = ท่อส่งน้ำ";
-            case "L09", "L10", "L11" -> "ทางเดินฟรี · ลูกศรสีส้ม = เงื่อนไขงาน";
-            case "L12" -> "ถนนทุกเส้นต้องมีจุดตรวจที่ปลายอย่างน้อยหนึ่งด้าน";
-            case "L13" -> "เส้นประม่วง = แนวถนนที่อนุญาตให้สร้าง";
-            default -> "ทางเดินฟรี · เส้นสีม่วง = ช่องข้อมูล";
-        };
-        scene.setColor(new Color(0xfff5df));
-        scene.fillRect(28,127,650,25);
-        scene.setColor(CanalMapArt.INK);
-        scene.setFont(UiFonts.create(Font.BOLD,16));
-        scene.drawString(legend,38,145);
-    }
 }

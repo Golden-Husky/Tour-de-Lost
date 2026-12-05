@@ -11,8 +11,10 @@ record GameplayViewState(
     String currentNodeId,
     List<ResourceItem> resources,
     List<MissionItem> missions,
+    List<String> progress,
     List<ActionItem> actions,
     String statusMessage,
+    boolean actionRejected,
     MissionOutcome outcome,
     boolean nextLevelAvailable
 ) {
@@ -23,6 +25,7 @@ record GameplayViewState(
         currentNodeId = requireText(currentNodeId, "currentNodeId");
         resources = copyItems(resources, "resources");
         missions = copyItems(missions, "missions");
+        progress = copyItems(progress, "progress");
         actions = copyItems(actions, "actions");
         statusMessage = requireText(statusMessage, "statusMessage");
         Objects.requireNonNull(outcome, "outcome");
@@ -30,6 +33,10 @@ record GameplayViewState(
 
     boolean lessonAvailable() {
         return outcome == MissionOutcome.SUCCESS;
+    }
+
+    String hudStatusMessage() {
+        return actionRejected ? "" : statusMessage;
     }
 
     String objectiveInstructions() {
@@ -77,6 +84,7 @@ record GameplayViewState(
 
     enum MissionStatus {
         PENDING,
+        LOCKED,
         ACTIVE,
         COMPLETED,
         FAILED

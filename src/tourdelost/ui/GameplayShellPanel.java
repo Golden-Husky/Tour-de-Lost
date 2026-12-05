@@ -25,8 +25,8 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 import javax.swing.JTextArea;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import tourdelost.game.Levels;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
@@ -56,6 +56,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JPanel resourceListPanel;
     private final JPanel resourceSection;
     private final JPanel missionListPanel;
+    private final MissionChecklist checklist = new MissionChecklist();
     private final JPanel actionListPanel;
     private final JPanel actionSection;
     private final GraphMapPanel graphMapPanel;
@@ -90,11 +91,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
+        Map<String, String> placeNames = Levels.find(levelId).orElseThrow().places();
         summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction,
             () -> activitySelectedAction.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         add(summary);
         briefing = new MissionBriefing(
-            () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
+            () -> activitySelectedAction.accept(START_ACTION_ID), backAction, placeNames.values());
         add(briefing);
 
         JPanel standardHud = new JPanel(new BorderLayout(16, 16));
@@ -114,7 +116,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         graphMapPanel.useTheme(theme);
         illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
-        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
+        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId, placeNames);
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -132,15 +134,15 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         missionListPanel = createVerticalListPanel();
         actionListPanel = createVerticalListPanel();
         actionSection = createVerticalListPanel();
-        actionSection.add(createSectionTitle("กิจกรรม"));
-        actionSection.add(Box.createVerticalStrut(8));
+        actionSection.getAccessibleContext().setAccessibleName("กิจกรรม");
+        actionSection.add(Box.createVerticalStrut(6));
         actionSection.add(actionListPanel);
-        actionSection.add(Box.createVerticalStrut(12));
+        actionSection.add(Box.createVerticalStrut(9));
 
         JPanel content = new JPanel(new BorderLayout(16, 0));
         content.setOpaque(false);
         content.add(createMapColumn(), BorderLayout.CENTER);
-        hudSidebar = createHudSidebar();
+        hudSidebar = createHudSidebar(levelId);
         content.add(createHudColumn(), BorderLayout.EAST);
         if (illustratedDetails) {
             canalHud.showMissionDetails(hudSidebar);
@@ -180,13 +182,14 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         restartButton.setVisible(state.outcome() == GameplayViewState.MissionOutcome.IN_PROGRESS);
         resourceSection.setVisible(!illustratedDetails && !state.resources().isEmpty());
         populateResources(state.resources());
-        populateMissions(state.missions());
+        checklist.update(state.missions());
+        populateProgress(state.progress());
         updateActions(state);
         if (canalHud != null) {
-            canalHud.update(state, marks.nodes(), travelHistory);
+            canalHud.update(state, travelHistory);
         }
-        statusLabel.setText(state.statusMessage());
-        statusLabel.setToolTipText(state.statusMessage());
+        statusLabel.setText(state.hudStatusMessage());
+        statusLabel.setToolTipText(state.hudStatusMessage());
         boolean resultWasVisible = summary.isVisible();
         summary.update(state);
         if (resultWasVisible && !summary.isVisible()) {
@@ -198,9 +201,18 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void deactivate() {
+        clearWarning();
         briefing.dismiss();
         summary.setVisible(false);
         graphMapPanel.cancelCharacterAnimation();
+    }
+
+    void warn(String message) {
+        canalHud.warn(message);
+    }
+
+    void clearWarning() {
+        canalHud.clearWarning();
     }
 
     void focusResult() {
@@ -271,7 +283,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return column;
     }
 
-    private JScrollPane createHudSidebar() {
+    private JScrollPane createHudSidebar(String levelId) {
         JPanel sidebar = new HudSidebarPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
         sidebar.setBackground(CREAM);
@@ -279,17 +291,37 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         sidebar.add(storySection);
         sidebar.add(resourceSection);
+        sidebar.add(checklist);
         sidebar.add(actionSection);
+        sidebar.add(Box.createVerticalStrut(14));
+        String mapGuide = mapGuide(levelId);
+        if (!mapGuide.isEmpty()) {
+            sidebar.add(createSectionTitle("อ่านแผนที่"));
+            sidebar.add(Box.createVerticalStrut(4));
+            JTextArea guide = createTextArea("คำอธิบายแผนที่");
+            guide.setFont(UiFonts.create(Font.PLAIN, 14));
+            guide.setText(mapGuide);
+            sidebar.add(guide);
+            sidebar.add(Box.createVerticalStrut(12));
+        }
         sidebar.add(createSectionTitle("ความคืบหน้า"));
-        sidebar.add(Box.createVerticalStrut(8));
+        sidebar.add(Box.createVerticalStrut(4));
         sidebar.add(missionListPanel);
 
-        JScrollPane scrollPane = new JScrollPane(sidebar);
-        scrollPane.getViewport().setBackground(CREAM);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
-        return scrollPane;
+        return new MissionScrollPane(sidebar);
+    }
+
+    private static String mapGuide(String levelId) {
+        return switch (levelId) {
+            case "L03" -> "หมอกจะบังอาคารที่ยังไม่ได้สำรวจ";
+            case "L04", "L05" -> "เดินฟรีตามถนน เส้นประสีน้ำตาลคือสายไฟ ตัวเลขคือค่าติดตั้ง";
+            case "L06", "L08" -> "ลูกศรสีน้ำเงินบอกทางน้ำ ตัวเลขคือปริมาณน้ำที่ตั้งไว้ / ความจุท่อ";
+            case "L07" -> "ลูกศรสีน้ำเงินบอกว่าน้ำไหลไปทางไหน";
+            case "L09", "L10", "L11" -> "เดินตามถนน ลูกศรสีส้มแสดงว่างานไหนต้องทำก่อน";
+            case "L13" -> "สร้างถนนได้ตามแนวเส้นประสีม่วง";
+            case "L14", "L15" -> "เส้นสีม่วงคือสายที่ใช้ส่งข้อมูล";
+            default -> "";
+        };
     }
 
     private static JTextArea createTextArea(String accessibleName) {
@@ -310,7 +342,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private static JLabel createSectionTitle(String text) {
         JLabel label = new JLabel(text);
         label.setForeground(NAVY);
-        label.setFont(UiFonts.create(Font.BOLD, 19));
+        label.setFont(UiFonts.create(Font.BOLD, 16));
         label.setAlignmentX(LEFT_ALIGNMENT);
         return label;
     }
@@ -332,13 +364,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         refreshList(resourceListPanel);
     }
 
-    private void populateMissions(List<GameplayViewState.MissionItem> missions) {
+    private void populateProgress(List<String> progress) {
         missionListPanel.removeAll();
-        for (GameplayViewState.MissionItem mission : missions) {
+        for (String detail : progress) {
             JTextArea row = new SidebarText("");
-            row.setFont(UiFonts.create(Font.BOLD, 18));
-            row.setText(wrapThaiText(row, mission.description()));
-            row.setForeground(missionColor(mission.status()));
+            row.setFont(UiFonts.create(Font.PLAIN, 15));
+            row.setText(wrapThaiText(row, detail));
+            row.setForeground(new Color(49, 61, 70));
             row.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
             row.setAlignmentX(LEFT_ALIGNMENT);
             missionListPanel.add(row);
@@ -416,15 +448,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         return label;
     }
 
-    private static Color missionColor(GameplayViewState.MissionStatus status) {
-        return switch (status) {
-            case PENDING -> new Color(101, 109, 115);
-            case ACTIVE -> new Color(49, 61, 70);
-            case COMPLETED -> GREEN;
-            case FAILED -> new Color(174, 55, 42);
-        };
-    }
-
     private static void refreshList(JPanel panel) {
         panel.revalidate();
         panel.repaint();
@@ -472,6 +495,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     }
 
     void animateMove(String from, String to, Runnable completion) {
+        clearWarning();
         if (canalHud != null) {
             canalHud.beginWalk(to);
             populateActions(List.of());

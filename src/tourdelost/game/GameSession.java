@@ -19,6 +19,7 @@ import tourdelost.world.Player;
 public final class GameSession {
     public static final String START_ACTION_ID = "start";
     public static final String UNDO_ACTION_ID = "undo";
+    public static final String WALK_HINT = "คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน";
 
     private final Level level;
     private Player player;
@@ -52,7 +53,7 @@ public final class GameSession {
 
     private MissionResult startAttempt() {
         started = true;
-        return MissionResult.active("คลิกจุดที่เชื่อมด้วยถนนเพื่อเดิน");
+        return MissionResult.active(WALK_HINT);
     }
 
     public Optional<Move> requestMove(String to) {
@@ -198,6 +199,10 @@ public final class GameSession {
 
     public MissionResult.Status status() {
         return result.status();
+    }
+
+    public MissionResult result() {
+        return result;
     }
 
     public String message() {

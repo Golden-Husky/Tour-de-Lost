@@ -9,7 +9,9 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.geom.AffineTransform;
@@ -25,7 +27,9 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
+import javax.swing.text.View;
 
+import static tourdelost.game.GameSession.UNDO_ACTION_ID;
 import static tourdelost.ui.GameplayViewState.MissionOutcome.IN_PROGRESS;
 
 /** Result overlay displayed only once the current attempt has ended. */
@@ -36,19 +40,36 @@ final class MissionSummary extends JPanel {
     private static final Color PAPER = new Color(0xFFFAED);
     private static final Color GREEN = new Color(0x227554);
     private static final Color RED = new Color(0xAC4038);
+    private static final Color DIVIDER = new Color(0xE4D9C1);
     private static final Color SCRIM = new Color(11, 31, 48, 170);
+    private static final int CARD_WIDTH = 634;
+    private static final int CARD_PADDING = 26;
+    private static final int BODY_INSET = 36;
+    private static final int BASE_CARD_HEIGHT = 376;
+    private static final String RESTART_LABEL = "เริ่มใหม่";
+    private static final String RESTART_ACTION_NAME = "ส่งคำสั่งเริ่มด่านใหม่";
 
+    private final JPanel card = new ResultCard();
     private final JLabel icon = new JLabel("", SwingConstants.CENTER);
     private final JLabel heading = new CurvedHeading();
     private final JTextPane detail = new JTextPane();
-    private final UiButton lesson = UiButton.success("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
-    private final UiButton restart = UiButton.primary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
-    private final UiButton next = UiButton.primary("ด่านถัดไป", "ด่านถัดไป");
-    private final UiButton back = UiButton.secondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
-    private final UiButton undo = UiButton.secondary("ย้อนขั้น", "ย้อนขั้นก่อนหน้า");
+    private final MissionChecklist checklist = new MissionChecklist();
+    private final UiButton primary = UiButton.primary(RESTART_LABEL, RESTART_ACTION_NAME);
+    private final UiButton lesson = UiButton.secondary("เปิดบทเรียน", "เปิดบทเรียนหลังผ่านด่าน");
+    private final UiButton restart = UiButton.quiet(RESTART_LABEL, RESTART_ACTION_NAME);
+    private final UiButton back = UiButton.quiet("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า");
+    private final UiButton undo = UiButton.quiet("ย้อนขั้น", "ย้อนขั้นก่อนหน้า");
+    private final Runnable openLesson;
+    private final Runnable nextLevel;
+    private final Runnable retry;
+    private Runnable primaryAction;
 
     MissionSummary(Runnable openLesson, Runnable nextLevel, Runnable retry, Runnable leave, Runnable undoStep) {
         super(new GridBagLayout());
+        this.openLesson = openLesson;
+        this.nextLevel = nextLevel;
+        this.retry = retry;
+        primaryAction = retry;
         setOpaque(false);
         setVisible(false);
         setFocusCycleRoot(true);
@@ -57,7 +78,6 @@ final class MissionSummary extends JPanel {
         addMouseListener(new MouseAdapter() { });
         addMouseWheelListener(event -> event.consume());
 
-        JPanel card = new ResultCard();
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         icon.setPreferredSize(new Dimension(70, 90));
@@ -77,27 +97,57 @@ final class MissionSummary extends JPanel {
         detail.setFocusable(false);
         detail.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 24));
         detail.getAccessibleContext().setAccessibleName("รายละเอียดผลภารกิจ");
-        contents.add(detail, BorderLayout.CENTER);
+        JPanel body = new JPanel(new BorderLayout());
+        body.setOpaque(false);
+        body.add(detail, BorderLayout.NORTH);
+        JPanel resultTasks = new JPanel(new GridBagLayout());
+        resultTasks.setOpaque(false);
+        resultTasks.setBorder(BorderFactory.createEmptyBorder(0, BODY_INSET, 0, BODY_INSET));
+        var taskSlot = new GridBagConstraints();
+        taskSlot.weightx = 1;
+        taskSlot.fill = GridBagConstraints.HORIZONTAL;
+        resultTasks.add(checklist, taskSlot);
+        body.add(resultTasks, BorderLayout.CENTER);
+        contents.add(body, BorderLayout.CENTER);
         card.add(contents, BorderLayout.CENTER);
 
         back.addActionListener(event -> leave.run());
         undo.addActionListener(event -> undoStep.run());
         restart.addActionListener(event -> retry.run());
         lesson.addActionListener(event -> openLesson.run());
-        next.addActionListener(event -> nextLevel.run());
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
-        footer.setOpaque(false);
-        footer.add(back);
-        footer.add(restart);
-        footer.add(lesson);
-        footer.add(next);
-        JPanel undoRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
-        undoRow.setOpaque(false);
-        undoRow.add(undo);
-        JPanel controls = new JPanel(new BorderLayout(0, 8));
+        primary.addActionListener(event -> primaryAction.run());
+        JPanel mainActions = new JPanel(new GridBagLayout());
+        mainActions.setOpaque(false);
+        primary.setPreferredSize(new Dimension(150, 52));
+        lesson.setPreferredSize(primary.getPreferredSize());
+        var slot = new GridBagConstraints();
+        slot.fill = GridBagConstraints.HORIZONTAL;
+        slot.weightx = 1;
+        slot.gridx = 0;
+        slot.insets = new Insets(0, 0, 0, 10);
+        mainActions.add(lesson, slot);
+        slot.gridx = 1;
+        slot.insets = new Insets(0, 0, 0, 0);
+        mainActions.add(primary, slot);
+
+        JPanel utilityActions = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        utilityActions.setOpaque(false);
+        utilityActions.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(1, 0, 0, 0, DIVIDER),
+            BorderFactory.createEmptyBorder(5, 0, 0, 0)));
+        for (UiButton action : new UiButton[] {back, undo, restart}) {
+            action.setPreferredSize(new Dimension(112, 35));
+            action.setFont(UiFonts.create(Font.BOLD, 15));
+            utilityActions.add(action);
+        }
+        for (UiButton action : new UiButton[] {primary, lesson, back, undo, restart}) {
+            action.setFocusPainted(true);
+        }
+        JPanel controls = new JPanel(new BorderLayout(0, 10));
         controls.setOpaque(false);
-        controls.add(undoRow, BorderLayout.NORTH);
-        controls.add(footer, BorderLayout.SOUTH);
+        controls.setBorder(BorderFactory.createEmptyBorder(0, BODY_INSET, 0, BODY_INSET));
+        controls.add(mainActions, BorderLayout.CENTER);
+        controls.add(utilityActions, BorderLayout.SOUTH);
         card.add(controls, BorderLayout.SOUTH);
         add(card);
     }
@@ -109,6 +159,9 @@ final class MissionSummary extends JPanel {
         }
         boolean success = state.lessonAvailable();
         boolean opened = !isVisible();
+        checklist.update(state.missions());
+        checklist.setSize(CARD_WIDTH - 2 * (CARD_PADDING + BODY_INSET), checklist.getHeight());
+        card.setPreferredSize(new Dimension(CARD_WIDTH, BASE_CARD_HEIGHT + checklist.getPreferredSize().height + 9));
         heading.setText(success ? "Success" : "Fail");
         heading.setForeground(success ? GREEN : RED);
         icon.setIcon(success ? ResultIcon.SUCCESS : ResultIcon.FAILURE);
@@ -116,15 +169,23 @@ final class MissionSummary extends JPanel {
         var alignment = new SimpleAttributeSet();
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
         detail.setParagraphAttributes(alignment, false);
-        lesson.setVisible(success);
-        next.setVisible(state.nextLevelAvailable());
-        undo.setEnabled(state.actions().stream().anyMatch(action ->
-            action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
-                && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
-        undo.setPreferredSize(new Dimension(162, 40));
-        var buttonSize = new Dimension(next.isVisible() ? 132 : 162, 56);
-        for (UiButton action : new UiButton[] {back, restart, lesson, next}) {
-            action.setPreferredSize(buttonSize);
+        int detailWidth = CARD_WIDTH - 2 * CARD_PADDING;
+        var detailInsets = detail.getInsets();
+        var detailView = detail.getUI().getRootView(detail);
+        detailView.setSize(detailWidth - detailInsets.left - detailInsets.right, Integer.MAX_VALUE);
+        int detailHeight = (int) Math.ceil(detailView.getPreferredSpan(View.Y_AXIS));
+        detail.setPreferredSize(new Dimension(detailWidth, detailHeight + detailInsets.top + detailInsets.bottom + 1));
+        boolean hasNext = success && state.nextLevelAvailable();
+        lesson.setVisible(hasNext);
+        restart.setVisible(success);
+        undo.setVisible(state.actions().stream().anyMatch(action -> action.id().equals(UNDO_ACTION_ID)
+            && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE));
+        if (hasNext) {
+            setPrimary("ด่านถัดไป", "ด่านถัดไป", nextLevel);
+        } else if (success) {
+            setPrimary(lesson.getText(), lesson.getAccessibleContext().getAccessibleName(), openLesson);
+        } else {
+            setPrimary(RESTART_LABEL, RESTART_ACTION_NAME, retry);
         }
         setVisible(true);
         if (opened) {
@@ -132,10 +193,16 @@ final class MissionSummary extends JPanel {
         }
     }
 
+    private void setPrimary(String label, String accessibleName, Runnable action) {
+        primary.setText(label);
+        primary.getAccessibleContext().setAccessibleName(accessibleName);
+        primaryAction = action;
+    }
+
     void focusAction() {
         SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
-                (lesson.isVisible() ? lesson : restart).requestFocusInWindow();
+                primary.requestFocusInWindow();
             }
         });
     }
@@ -151,10 +218,9 @@ final class MissionSummary extends JPanel {
         private static final long serialVersionUID = 1L;
 
         private ResultCard() {
-            super(new BorderLayout(0, 12));
+            super(new BorderLayout());
             setOpaque(false);
-            setPreferredSize(new Dimension(634, 376));
-            setBorder(BorderFactory.createEmptyBorder(22, 26, 23, 26));
+            setBorder(BorderFactory.createEmptyBorder(22, CARD_PADDING, 23, CARD_PADDING));
         }
 
         @Override

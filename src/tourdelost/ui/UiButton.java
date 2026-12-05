@@ -70,6 +70,13 @@ final class UiButton extends GameButton {
         return creamButton(text, accessibleName, new Color(219, 205, 179), 1.0f);
     }
 
+    static UiButton quiet(String text, String accessibleName) {
+        Color transparent = new Color(0, 0, 0, 0);
+        return new UiButton(text, accessibleName, new ButtonPalette(
+            transparent, new Color(0xF1EADB), transparent, new Color(0x415464), new Color(0x6B7378), 0.0f
+        ));
+    }
+
     static UiButton outlinedSecondary(String text, String accessibleName, Color outline) {
         return creamButton(text, accessibleName, outline, 3.0f);
     }
@@ -111,18 +118,29 @@ final class UiButton extends GameButton {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int pressOffset = getModel().isPressed() ? 2 : 0;
             Color fill = getModel().isRollover() ? palette.hover() : palette.fill();
-            copy.setColor(new Color(17, 31, 45, 65));
-            copy.fillRoundRect(2, 5 + pressOffset, getWidth() - 4, getHeight() - 7,
-                ARC_SIZE, ARC_SIZE);
+            boolean framed = palette.borderWidth() > 0;
+            if (framed) {
+                copy.setColor(new Color(17, 31, 45, 65));
+                copy.fillRoundRect(2, 5 + pressOffset, getWidth() - 4, getHeight() - 7,
+                    ARC_SIZE, ARC_SIZE);
+            }
             copy.setColor(fill);
             copy.fillRoundRect(1, 1 + pressOffset, getWidth() - 3, getHeight() - 7,
                 ARC_SIZE, ARC_SIZE);
-            copy.setColor(palette.border());
-            copy.setStroke(new BasicStroke(palette.borderWidth()));
-            int borderInset = Math.round(palette.borderWidth() / 2.0f);
-            copy.drawRoundRect(borderInset, borderInset + pressOffset,
-                getWidth() - 1 - 2 * borderInset, getHeight() - 5 - 2 * borderInset,
-                ARC_SIZE, ARC_SIZE);
+            if (framed) {
+                copy.setColor(palette.border());
+                copy.setStroke(new BasicStroke(palette.borderWidth()));
+                int borderInset = Math.round(palette.borderWidth() / 2.0f);
+                copy.drawRoundRect(borderInset, borderInset + pressOffset,
+                    getWidth() - 1 - 2 * borderInset, getHeight() - 5 - 2 * borderInset,
+                    ARC_SIZE, ARC_SIZE);
+            }
+            if (isFocusPainted() && hasFocus()) {
+                copy.setColor(palette.text());
+                copy.setStroke(new BasicStroke(2.0f));
+                copy.drawRoundRect(4, 4 + pressOffset, getWidth() - 9, getHeight() - 13,
+                    ARC_SIZE - 6, ARC_SIZE - 6);
+            }
             paintText(copy, pressOffset);
         } finally {
             copy.dispose();

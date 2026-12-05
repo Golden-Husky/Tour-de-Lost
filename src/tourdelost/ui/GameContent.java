@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import tourdelost.game.GameSession;
 import tourdelost.game.Level;
 import tourdelost.game.Levels;
+import tourdelost.game.mission.MissionResult;
 import tourdelost.game.mission.MissionResult.Status;
 import tourdelost.ui.GameplayViewState.ActionAvailability;
 import tourdelost.ui.GameplayViewState.ActionItem;
@@ -98,21 +99,22 @@ final class GameContent extends JPanel {
         if (session.isMoving()) {
             return;
         }
+        var previous = session.result();
         var move = session.requestMove(node);
         if (move.isEmpty()) {
-            if (session.status() == Status.REJECTED) {
-                audio.play(AudioPlayback.Cue.REJECTED);
-            }
-            refreshGameplay();
+            finishCommand(previous, AudioPlayback.Cue.STEP);
             return;
         }
         var approved = move.get();
         var activeSession = session;
         gameplayPanel.animateMove(approved.from(), approved.to(), () -> {
             if (session == activeSession) {
+                var beforeMove = session.result();
                 session.completeMove(approved);
-                playOutcome(AudioPlayback.Cue.STEP);
-                refreshGameplay();
+                if (finishCommand(beforeMove, AudioPlayback.Cue.STEP)
+                        && session.status() == Status.ACTIVE && deliveryNeedsInspection()) {
+                    gameplayPanel.warn("แวะตรวจอุณหภูมิยาที่ศูนย์ตรวจยาก่อนส่งยา");
+                }
             }
         });
     }
@@ -120,14 +122,36 @@ final class GameContent extends JPanel {
     private void perform(String id) {
         if (id.equals(GameSession.UNDO_ACTION_ID)) {
             if (session.undo()) {
+                gameplayPanel.clearWarning();
                 audio.play(AudioPlayback.Cue.ACTION);
                 refreshGameplay();
             }
             return;
         }
+        var previous = session.result();
         session.perform(id);
-        playOutcome(AudioPlayback.Cue.ACTION);
+        finishCommand(previous, AudioPlayback.Cue.ACTION);
+    }
+
+    private boolean finishCommand(MissionResult previous, AudioPlayback.Cue cue) {
+        boolean changed = session.result() != previous;
+        if (changed) {
+            playOutcome(cue);
+        }
         refreshGameplay();
+        if (changed) {
+            if (session.status() == Status.REJECTED) {
+                gameplayPanel.warn(session.message());
+            } else {
+                gameplayPanel.clearWarning();
+            }
+        }
+        return changed;
+    }
+
+    private boolean deliveryNeedsInspection() {
+        return level.id().equals("L01") && session.node().equals("T")
+            && !session.mapMarks().nodes().contains("H");
     }
 
     private void playOutcome(AudioPlayback.Cue activity) {
@@ -139,6 +163,7 @@ final class GameContent extends JPanel {
     }
 
     private void restart() {
+        gameplayPanel.clearWarning();
         session.restart();
         refreshGameplay();
     }
@@ -156,13 +181,7 @@ final class GameContent extends JPanel {
     }
 
     private GameplayViewState gameplayState() {
-        MissionStatus status = switch (session.status()) {
-            case ACTIVE -> MissionStatus.ACTIVE;
-            case REJECTED, LOST -> MissionStatus.FAILED;
-            case WON -> MissionStatus.COMPLETED;
-        };
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
-        var progress = session.progress().stream().map(p -> new MissionItem(p, status)).toList();
         var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
         actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
@@ -172,9 +191,56 @@ final class GameContent extends JPanel {
             case LOST -> MissionOutcome.FAILURE;
             case ACTIVE, REJECTED -> MissionOutcome.IN_PROGRESS;
         };
+        var checklist = missionChecklist(actions, outcome);
+        if (deliveryNeedsInspection()) {
+            actions.removeIf(action -> action.id().equals("deliver"));
+        }
         return new GameplayViewState(level.title(), level.story(), level.name() + "\n" + level.objective(),
-            session.node(), resources, progress, actions, session.message(), outcome,
+            session.node(), resources, checklist, session.progress(), actions, session.message(),
+            session.status() == Status.REJECTED, outcome,
             outcome == MissionOutcome.SUCCESS && Levels.nextAfter(level.id()).isPresent());
+    }
+
+    private List<MissionItem> missionChecklist(List<ActionItem> actions, MissionOutcome outcome) {
+        MissionStatus unfinished = outcome == MissionOutcome.FAILURE ? MissionStatus.FAILED : MissionStatus.PENDING;
+        MissionStatus goal = outcome == MissionOutcome.SUCCESS ? MissionStatus.COMPLETED : unfinished;
+        return switch (level.id()) {
+            case "L01" -> {
+                boolean inspected = session.mapMarks().nodes().contains("H");
+                yield List.of(
+                    new MissionItem("ตรวจยาที่ศูนย์ตรวจยา", inspected ? MissionStatus.COMPLETED
+                        : actionStatus(actions, "inspect", unfinished)),
+                    new MissionItem("ส่งยาที่โรงพยาบาล", goal == MissionStatus.PENDING
+                        ? inspected ? actionStatus(actions, "deliver", goal) : MissionStatus.LOCKED
+                        : goal));
+            }
+            case "L02" -> List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล",
+                goal == MissionStatus.PENDING ? actionStatus(actions, "deliver", goal) : goal));
+            case "L03" -> {
+                boolean surveyed = session.mapMarks().nodes().size() == level.map().graph().nodes().size();
+                yield List.of(new MissionItem("สำรวจให้ครบทุกอาคาร", surveyed ? MissionStatus.COMPLETED : unfinished),
+                    new MissionItem("ม้วนสายกลับฐานกู้ภัย", surveyed || goal == MissionStatus.FAILED
+                        ? goal : MissionStatus.LOCKED));
+            }
+            case "L04" -> List.of(new MissionItem("จ่ายไฟให้ครบทุกอาคาร", goal));
+            case "L05" -> List.of(new MissionItem("เชื่อมไฟทั้งสองเขต", goal));
+            case "L06" -> List.of(new MissionItem("ส่งน้ำ 8 หน่วยถึงถังน้ำกลางเมือง", goal));
+            case "L07" -> List.of(new MissionItem("กันน้ำขุ่นจากถังน้ำเขตที่พัก", goal));
+            case "L08" -> List.of(new MissionItem("ส่งน้ำ 7 หน่วยถึงแปลงเกษตรรวม", goal));
+            case "L09" -> List.of(new MissionItem("ทำงานครบแล้วเปิดประตูท่าเรือ", goal));
+            case "L10" -> List.of(new MissionItem("บันทึกและส่งหลักฐานวงรอ", goal));
+            case "L11" -> List.of(new MissionItem("ส่งแผนที่แก้วงรอแล้ว", goal));
+            case "L12" -> List.of(new MissionItem("วางจุดตรวจให้ครอบคลุมทุกถนน", goal));
+            case "L13" -> List.of(new MissionItem("สร้างทางสำรองและส่งผลทดสอบ", goal));
+            case "L14" -> List.of(new MissionItem("ประมวลผลครบในข้อจำกัด", goal));
+            case "L15" -> List.of(new MissionItem("มอบหมายงานให้สายสื่อสารครบ", goal));
+            default -> List.of(new MissionItem(level.name(), goal));
+        };
+    }
+
+    private static MissionStatus actionStatus(List<ActionItem> actions, String id, MissionStatus fallback) {
+        return actions.stream().anyMatch(action -> action.id().equals(id)
+            && action.availability() == ActionAvailability.AVAILABLE) ? MissionStatus.ACTIVE : fallback;
     }
 
     private void openNextLevel() {

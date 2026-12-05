@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -148,12 +149,18 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
                 checkPlayingObjective(game, id);
+                if (id.equals("L05")) {
+                    var action = button(game, "ต่อสาย A–B (2)");
+                    require(action.getVisibleRect().equals(new Rectangle(action.getSize())),
+                        "Germany's longer objective clips the first power action");
+                }
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
             if (id.equals("L01")) {
                 SwingUtilities.invokeAndWait(() -> {
                     walkCanalRoute(game);
                     checkPlayingObjective(game, "L01");
+                    checkChecklistFits(game);
                     snapshot(game, snapshots, "L01-route");
                     if (snapshots != null) {
                         captureDeliveryLesson(game, snapshots);
@@ -174,6 +181,7 @@ public final class DesktopSmokeTest {
                             require(button.getVisibleRect().equals(new Rectangle(button.getSize())),
                                 "L04 starting action is clipped: " + action);
                         }
+                        checkMissionScroll(game, snapshots);
                         click(game, "ต่อสายไป B (3)");
                     }
                     checkPlayingObjective(game, id);
@@ -209,9 +217,21 @@ public final class DesktopSmokeTest {
 
     private static void captureDeliveryLesson(GameContent game, Path snapshots) {
         click(game, "ตรวจอุณหภูมิยา");
+        snapshot(game, snapshots, "L01-checklist-inspected");
         GraphMapPanel map = paintedMap(game);
         clickMapPoint(game, map, map.nodeCenter("T"));
+        checkChecklistFits(game);
+        clickMapPoint(game, map, map.nodeCenter("D"));
+        snapshot(game, snapshots, "L01-checklist-failed");
+        var resultDetail = descendants(visibleCard(game)).filter(javax.swing.JTextPane.class::isInstance)
+            .map(javax.swing.JTextPane.class::cast)
+            .filter(pane -> "รายละเอียดผลภารกิจ".equals(pane.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        require(resultDetail.getHeight() >= resultDetail.getFontMetrics(resultDetail.getFont()).getHeight(),
+            "The checklist obscured the failure explanation");
+        click(game, "ย้อนขั้นก่อนหน้า");
         click(game, "ส่งยา");
+        snapshot(game, snapshots, "L01-checklist-completed");
         click(game, "เปิดบทเรียน");
         for (int step = 1; step <= 12; step++) {
             snapshot(game, snapshots, String.format(Locale.ROOT, "L01-lesson-%02d", step));
@@ -220,6 +240,40 @@ public final class DesktopSmokeTest {
             }
         }
         click(game, "กลับไปดูผลภารกิจ");
+    }
+
+    private static void checkChecklistFits(GameContent game) {
+        layout(game);
+        var checklist = descendants(visibleCard(game)).filter(MissionChecklist.class::isInstance)
+            .filter(row -> SwingUtilities.getAncestorOfClass(CanalGameplayHud.class, row) != null)
+            .map(MissionChecklist.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
+        require(checklist.getPreferredSize().height <= checklist.getVisibleRect().height,
+            "A mission checklist row is clipped");
+    }
+
+    private static void checkMissionScroll(GameContent game, Path snapshots) {
+        var scroll = descendants(visibleCard(game)).filter(MissionScrollPane.class::isInstance)
+            .map(MissionScrollPane.class::cast).filter(Component::isVisible).findFirst().orElseThrow();
+        var bar = scroll.getVerticalScrollBar();
+        if (!bar.isVisible()) {
+            return;
+        }
+        require(bar.getWidth() == 12, "The mission scrollbar does not use the slim game track");
+        int start = bar.getValue();
+        scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
+            0, 12, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 1));
+        require(bar.getValue() > start, "Mouse wheel did not scroll mission content");
+        checkPlayingObjective(game, "L04");
+        var guide = descendants(scroll).filter(javax.swing.JTextArea.class::isInstance)
+            .map(javax.swing.JTextArea.class::cast)
+            .filter(text -> "คำอธิบายแผนที่".equals(text.getAccessibleContext().getAccessibleName()))
+            .findFirst().orElseThrow();
+        guide.scrollRectToVisible(new Rectangle(guide.getSize()));
+        require(guide.getVisibleRect().equals(new Rectangle(guide.getSize())),
+            "The map guide is clipped when scrolled into view");
+        snapshot(game, snapshots, "L04-map-guide");
+        bar.setValue(start);
+        layout(game);
     }
 
     private static void walkCanalRoute(GameContent game) {

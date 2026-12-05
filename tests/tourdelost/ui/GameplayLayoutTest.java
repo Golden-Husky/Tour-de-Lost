@@ -7,20 +7,25 @@ import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.JTextComponent;
+import javax.swing.text.StyleConstants;
 import tourdelost.game.Levels;
+import tourdelost.ui.GameplayViewState.MissionItem;
+import tourdelost.ui.GameplayViewState.MissionOutcome;
+import tourdelost.ui.GameplayViewState.MissionStatus;
 
 /** Checks the production Swing screen without depending on a desktop window. */
 public final class GameplayLayoutTest {
@@ -42,6 +47,7 @@ public final class GameplayLayoutTest {
             SwingUtilities.invokeAndWait(() -> game.setSize(size));
             checkGuideSlides(game);
             SwingUtilities.invokeAndWait(() -> {
+                checkResultChecklist(size);
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
                 var map = mapOf(visibleCard(game));
@@ -68,6 +74,45 @@ public final class GameplayLayoutTest {
                     + size.width + "×" + size.height);
             });
         }
+    }
+
+    private static void checkResultChecklist(Dimension size) {
+        Runnable idle = () -> { };
+        var result = new MissionSummary(idle, idle, idle, idle, idle);
+        result.setSize(size);
+        checkResultChecklist(result, MissionOutcome.SUCCESS, "ส่งอาหารทันเปิดเทศกาล",
+            List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล", MissionStatus.COMPLETED)));
+        var delivery = List.of(new MissionItem("ตรวจยาที่ศูนย์ตรวจยา", MissionStatus.COMPLETED),
+            new MissionItem("ส่งยาที่โรงพยาบาล", MissionStatus.COMPLETED));
+        checkResultChecklist(result, MissionOutcome.SUCCESS, "ส่งยาที่ผ่านการตรวจแล้ว", delivery);
+        checkResultChecklist(result, MissionOutcome.FAILURE,
+            "พลังงานเดินทางหมด\nให้ย้อนขั้นหรือลองใหม่",
+            List.of(delivery.getFirst(), new MissionItem("ส่งยาที่โรงพยาบาล", MissionStatus.FAILED)));
+    }
+
+    private static void checkResultChecklist(MissionSummary result, MissionOutcome outcome, String message,
+                                             List<MissionItem> tasks) {
+        result.update(new GameplayViewState("ด่านทดสอบ", "", "โจทย์", "T", List.of(), tasks,
+            List.of(), List.of(), message, false, outcome, outcome == MissionOutcome.SUCCESS));
+        layout(result);
+        var detail = displayedText(result, "รายละเอียดผลภารกิจ");
+        var checklist = descendants(result).filter(MissionChecklist.class::isInstance)
+            .map(MissionChecklist.class::cast).findFirst().orElseThrow();
+        var primary = descendants(result).filter(UiButton.class::isInstance).map(UiButton.class::cast)
+            .filter(Component::isVisible)
+            .filter(button -> button.getText().equals(outcome == MissionOutcome.SUCCESS ? "ด่านถัดไป" : "เริ่มใหม่"))
+            .findFirst().orElseThrow();
+        Rectangle detailBounds = SwingUtilities.convertRectangle(detail.getParent(), detail.getBounds(), result);
+        Rectangle taskBounds = SwingUtilities.convertRectangle(checklist.getParent(), checklist.getBounds(), result);
+        Rectangle primaryBounds = SwingUtilities.convertRectangle(primary.getParent(), primary.getBounds(), result);
+        double center = (detailBounds.getMaxY() + primaryBounds.getMinY()) / 2;
+        require(Math.abs(taskBounds.getCenterY() - center) <= 1
+                && Math.abs(taskBounds.getCenterX() - result.getWidth() / 2.0) <= 1
+                && taskBounds.getMinY() >= detailBounds.getMaxY()
+                && taskBounds.getMaxY() <= primaryBounds.getMinY()
+                && checklist.getVisibleRect().height == checklist.getPreferredSize().height,
+            "The " + tasks.size() + " result tasks are not centered or are clipped at " + result.getSize());
+        checkLastLine(detail, outcome.toString());
     }
 
     static void checkGuideSlides(GameContent game) throws Exception {
@@ -179,6 +224,7 @@ public final class GameplayLayoutTest {
             "Skipping the story should show it in full before advancing: " + id);
         layout(game);
         checkBriefingFits(briefing, id + " story at " + game.getSize());
+        checkPlaceNames(briefing, level);
         click(game, "ต่อไป");
         require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && button(game, "ข้ามแอนิเมชัน") == advance,
             "The shared button should offer Skip while the objective is typing: " + id);
@@ -188,6 +234,7 @@ public final class GameplayLayoutTest {
                 && !briefingHasTitle(modal, "เรื่องราว"),
             "Skipping did not replace the story with only the objective: " + id);
         checkBriefingFits(briefing, id + " objective at " + game.getSize());
+        checkPlaceNames(briefing, level);
         var start = button(game, "เริ่มเกม");
         require(start == advance && advanceBounds.equals(start.getBounds()),
             "The shared button moved before Start: " + id);
@@ -225,6 +272,20 @@ public final class GameplayLayoutTest {
         var map = mapOf(card);
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
+        var logo = descendants(map.getParent()).filter(CountryWordmark.class::isInstance)
+            .map(CountryWordmark.class::cast).findFirst().orElseThrow();
+        require(level.country().equals(logo.getText()) && !logo.isOpaque()
+                && logo.getWidth() > 0 && logo.getHeight() > 0
+                && logo.getVisibleRect().equals(new Rectangle(logo.getSize()))
+                && logo.getX() + logo.getWidth() <= map.getWidth(),
+            "Country logo is missing or clipped above the map in " + id);
+        checkResourceHud(objective.getParent(), id);
+        var title = objective.getParent().getComponent(0);
+        require(title instanceof JLabel label && level.name().equals(label.getText())
+                && label.getVisibleRect().equals(new Rectangle(label.getSize()))
+                && label.getPreferredSize().width <= label.getWidth() && label.getY() < objective.getY(),
+            "Mission title must fit at the top of the sidebar in " + id);
+
         var objectiveBounds = SwingUtilities.convertRectangle(objective.getParent(), objective.getBounds(), card);
         var mapBounds = SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), card);
         require(compactText(objective.getText()).contains(compactText(level.objective())), "Wrong objective for " + id);
@@ -233,6 +294,76 @@ public final class GameplayLayoutTest {
                 && SwingUtilities.getAncestorOfClass(JViewport.class, objective) == null,
             "Objective must stay visible beside the map at " + game.getSize() + " in " + id);
         checkLastLine(objective, id);
+        require(objective instanceof JTextPane, "The pinned objective should support bold place names");
+        checkPlaceNames((JTextPane) objective, level);
+        var guide = descendants(card).filter(JTextComponent.class::isInstance).map(JTextComponent.class::cast)
+            .filter(text -> "คำอธิบายแผนที่".equals(text.getAccessibleContext().getAccessibleName())).findFirst();
+        if (id.equals("L01") || id.equals("L02") || id.equals("L12")) {
+            require(guide.isEmpty(), "Redundant map guide in " + id);
+        } else {
+            var text = guide.orElseThrow(() -> new AssertionError("Missing sidebar map guide in " + id));
+            var guideBounds = SwingUtilities.convertRectangle(text.getParent(), text.getBounds(), card);
+            require(!text.getText().isBlank() && guideBounds.x >= mapBounds.x + mapBounds.width
+                    && SwingUtilities.getAncestorOfClass(MissionScrollPane.class, text) != null,
+                "Map guide must be in the right sidebar in " + id);
+        }
+    }
+
+    private static void checkResourceHud(Container sidebar, String id) {
+        var resources = descendants(sidebar.getParent()).filter(ResourceHud.class::isInstance)
+            .map(ResourceHud.class::cast).findFirst().orElseThrow();
+        String expected = switch (id) {
+            case "L01", "L04", "L05" -> "bolt";
+            case "L02" -> "road";
+            case "L03", "L09" -> "checklist";
+            case "L06", "L08" -> "water";
+            case "L07" -> "valve";
+            case "L11" -> "fuse";
+            case "L12" -> "checkpoint";
+            case "L13" -> "toolbox";
+            case "L14" -> "connection";
+            default -> "";
+        };
+        require(resources.assetName().equals(expected) && resources.isVisible() == !expected.isEmpty(),
+            "Wrong resource icon or visibility in " + id);
+        if (resources.isVisible()) {
+            var grid = resources.gridFor(resources.getWidth(), resources.getHeight());
+            require(!resources.isOpaque() && resources.getBorder() == null
+                    && resources.getX() >= sidebar.getX()
+                    && resources.getX() + resources.getWidth() <= sidebar.getX() + sidebar.getWidth()
+                    && resources.getY() + resources.getHeight() <= sidebar.getY()
+                    && resources.getVisibleRect().equals(new Rectangle(resources.getSize()))
+                    && resources.getToolTipText() == null && resources.getComponentCount() == 0
+                    && !resources.getAccessibleContext().getAccessibleDescription().isBlank(),
+                "The icon-only counter is missing, clipped, or outside the sidebar in " + id);
+            require(resources.capacity() > 0 && grid.size() > 0
+                    && grid.height() <= resources.getHeight() && grid.rows() <= 2,
+                "The resource icons do not fit within two rows in " + id);
+            if (resources.capacity() <= 4) {
+                require(grid.rows() == 1 && grid.size() == 44, "A small budget should use full-size icons in " + id);
+            }
+            if (resources.capacity() > 12) {
+                require(grid.rows() == 2 && grid.size() <= 24,
+                    "Large budgets need two compact rows in " + id);
+            } else if (resources.capacity() > 8) {
+                require(grid.size() <= 30, "Medium budgets need smaller icons in " + id);
+            }
+        }
+    }
+
+    private static void checkPlaceNames(JTextPane pane, tourdelost.game.Level level) {
+        String text = briefingText(pane);
+        require(!java.util.regex.Pattern.compile("[A-Za-z]").matcher(text).find(),
+            "Mission copy still includes Latin letters: " + level.id());
+        var document = pane.getStyledDocument();
+        for (String name : level.places().values()) {
+            for (int start = text.indexOf(name); start >= 0; start = text.indexOf(name, start + name.length())) {
+                for (int index = start; index < start + name.length(); index++) {
+                    require(StyleConstants.isBold(document.getCharacterElement(index).getAttributes()),
+                        "Place name is not bold: " + level.id() + " " + name);
+                }
+            }
+        }
     }
 
     private static void checkBriefingFits(JTextPane briefing, String context) {
@@ -260,7 +391,7 @@ public final class GameplayLayoutTest {
             .map(javax.swing.JLabel.class::cast).anyMatch(label -> title.equals(label.getText()));
     }
 
-    private static void checkLastLine(JTextArea area, String id) {
+    static void checkLastLine(JTextComponent area, String id) {
         try {
             var lastCaret = area.modelToView2D(area.getDocument().getLength());
             // Swing can round the fractional caret and the text view height differently.
@@ -272,8 +403,8 @@ public final class GameplayLayoutTest {
         }
     }
 
-    private static JTextArea displayedText(Component card, String name) {
-        return descendants(card).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+    private static JTextComponent displayedText(Component card, String name) {
+        return descendants(card).filter(JTextComponent.class::isInstance).map(JTextComponent.class::cast)
             .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
             .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
     }
