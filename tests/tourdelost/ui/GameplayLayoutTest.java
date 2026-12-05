@@ -298,6 +298,28 @@ public final class GameplayLayoutTest {
         var map = mapOf(card);
         var objective = displayedText(card, "เป้าหมาย");
         var level = Levels.find(id).orElseThrow();
+        switch (id) {
+            case "L05" -> {
+                var action = button(game, "ต่อสาย (2) สถานีจ่ายไฟ – ศาลากลาง");
+                require(action.getHeight() > 0 && action.getVisibleRect().equals(new Rectangle(action.getSize())),
+                    "Germany's first named power action is clipped at " + game.getSize());
+                var mission = level.mission().apply(level.map());
+                var metrics = action.getFontMetrics(action.getFont().deriveFont(14f));
+                for (String node : level.places().keySet()) {
+                    for (var option : mission.actions(node)) {
+                        String route = option.label().lines().skip(1).findFirst().orElseThrow();
+                        require(metrics.stringWidth(route) <= action.getWidth() - 16,
+                            "Germany's power action route is too wide at " + game.getSize() + ": " + route);
+                    }
+                }
+            }
+            case "L06" -> checkGroupedControls(game, id, "ทดสอบแผนน้ำ", "โรงผลิตน้ำ ไป ปั๊มเหนือ", "เพิ่ม", "ลด");
+            case "L07" -> checkGroupedControls(game, id, "ทดสอบวาล์ว", "โรงผลิตน้ำ ไป ปั๊มเหนือ", "ปิดวาล์ว", "เปิดวาล์ว");
+            case "L08" -> checkGroupedControls(game, id, "ทดสอบแผนน้ำ", "อ่างเก็บน้ำ ไป ปั๊มเหนือ", "เพิ่ม", "ลด");
+            case "L11" -> checkGroupedControls(game, id, "ส่งแผนซ่อม", "สำนักงานใบอนุญาต ไป ฝ่ายประปา", "ปลดฟิวส์", "กู้คืน");
+            case "L12" -> checkGroupedControls(game, id, "ส่งแผนจุดตรวจ", "จุดตรวจที่ ตลาดชุมชน", "ตั้ง", "ถอน");
+            default -> { }
+        }
         var logo = descendants(map.getParent()).filter(CountryWordmark.class::isInstance)
             .map(CountryWordmark.class::cast).findFirst().orElseThrow();
         require(level.country().equals(logo.getText()) && !logo.isOpaque()
@@ -333,6 +355,29 @@ public final class GameplayLayoutTest {
                     && SwingUtilities.getAncestorOfClass(MissionScrollPane.class, text) != null,
                 "Map guide must be in the right sidebar in " + id);
         }
+    }
+
+    private static void checkGroupedControls(GameContent game, String id, String submitLabel, String title,
+                                             String leftLabel, String rightLabel) {
+        var submit = button(game, submitLabel);
+        var left = button(game, title + " · " + leftLabel);
+        var right = button(game, title + " · " + rightLabel);
+        var details = (MissionScrollPane) SwingUtilities.getAncestorOfClass(MissionScrollPane.class, left);
+        require(submit.getHeight() > 0 && submit.getVisibleRect().equals(new Rectangle(submit.getSize()))
+                && SwingUtilities.getAncestorOfClass(JViewport.class, submit) == null
+                && submit.getY() + submit.getHeight() <= details.getY(),
+            "Submit button must stay above the scrolling controls in " + id);
+        require(left.getParent() == right.getParent() && left.getY() == right.getY()
+                && left.getX() + left.getWidth() < right.getX()
+                && right.getX() + right.getWidth() <= right.getParent().getWidth(),
+            "Both buttons must fit side by side in " + id);
+        var heading = descendants(details).filter(JTextComponent.class::isInstance).map(JTextComponent.class::cast)
+            .filter(text -> title.equals(text.getText())).findFirst().orElseThrow();
+        checkLastLine(heading, id + " control heading");
+        require(details.getHeight() > 0, "No space to show grouped controls in " + id + " at " + game.getSize());
+        require(left.getHeight() > 0 && left.getVisibleRect().equals(new Rectangle(left.getSize()))
+                && right.getVisibleRect().equals(new Rectangle(right.getSize())),
+            "The first control group must be fully visible without scrolling in " + id);
     }
 
     private static void checkResourceHud(Container sidebar, String id) {

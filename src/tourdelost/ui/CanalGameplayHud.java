@@ -33,6 +33,7 @@ import static tourdelost.game.GameSession.WALK_HINT;
 
 /** โครงหน้าภารกิจของด่านที่ใช้ฉากเต็มขอบ */
 final class CanalGameplayHud extends JPanel {
+    static final String SUBMIT_ACTION_ID = "submit";
     @Serial
     private static final long serialVersionUID = 1L;
     private final transient CanalMapArt art;
@@ -45,6 +46,7 @@ final class CanalGameplayHud extends JPanel {
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
     private final UiButton inspect = UiButton.primary("ตรวจอุณหภูมิยา", "ตรวจอุณหภูมิยา");
     private final UiButton deliver = UiButton.primary("ส่งยา", "ส่งยา");
+    private final UiButton pinnedSubmit = UiButton.primary("", "");
     private final CountryWordmark countryLogo;
     private final ResourceHud resourceHud;
     private final Card mission = new Card(PAPER);
@@ -131,6 +133,10 @@ final class CanalGameplayHud extends JPanel {
         mission.add(checklistScroll);
         mission.add(inspect);
         mission.add(deliver);
+        pinnedSubmit.setVisible(false);
+        pinnedSubmit.setFocusPainted(true);
+        mission.add(pinnedSubmit);
+        pinnedSubmit.addActionListener(event -> action.accept(SUBMIT_ACTION_ID));
         mission.add(restart);
         footer.setBackground(INK);
         footer.setBorder(BorderFactory.createMatteBorder(2, 0, 0, 0, PAPER));
@@ -226,7 +232,17 @@ final class CanalGameplayHud extends JPanel {
         undoStep.setEnabled(false);
         inspect.setVisible(false);
         deliver.setVisible(false);
+        pinnedSubmit.setEnabled(false);
         showStatus("กำลังเดินไป " + node);
+    }
+
+    void showPinnedSubmit(GameplayViewState.ActionItem action) {
+        pinnedSubmit.setVisible(action != null);
+        if (action != null) {
+            pinnedSubmit.setText(action.label());
+            pinnedSubmit.getAccessibleContext().setAccessibleName(action.label());
+            pinnedSubmit.setEnabled(action.availability() == GameplayViewState.ActionAvailability.AVAILABLE);
+        }
     }
 
     void showHintButton(boolean available) {
@@ -293,6 +309,8 @@ final class CanalGameplayHud extends JPanel {
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
         boolean compact = cardHeight < 415;
+        boolean compactControls = compact && pinnedSubmit.isVisible();
+        boolean compactObjective = compactControls || (compact && levelId.equals("L05"));
         objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 17 : 14));
         status.setFont(UiFonts.create(Font.PLAIN, compact ? 13 : 14));
         position.setFont(UiFonts.create(Font.BOLD, compact ? 14 : 15));
@@ -309,8 +327,9 @@ final class CanalGameplayHud extends JPanel {
             missionTitle.setFont(UiFonts.create(Font.BOLD, --titleSize));
         }
         missionTitle.setBounds(inset, compact ? 6 : 10, contentWidth, 32);
+        objectiveHeading.setVisible(!compactObjective);
         objectiveHeading.setBounds(inset, compact ? 36 : 43, contentWidth, 22);
-        int objectiveY = compact ? 56 : 71;
+        int objectiveY = compactObjective ? 38 : compact ? 56 : 71;
         var objectiveView = objective.getUI().getRootView(objective);
         var textInsets = objective.getInsets();
         objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);
@@ -332,11 +351,18 @@ final class CanalGameplayHud extends JPanel {
         statusView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
         boolean actionVisible = inspect.isVisible() || deliver.isVisible();
         boolean compactWithLongObjective = compact && missionDetails != null && objectiveHeight > 115;
-        int statusHeight = status.isVisible() && !(compactWithLongObjective && WALK_HINT.equals(status.getText()))
+        boolean hideWalkHint = WALK_HINT.equals(status.getText())
+            && (compactWithLongObjective || compactControls);
+        int statusHeight = status.isVisible() && !hideWalkHint
             ? Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)),
                 17, 36)
             : 0;
         int statusY = positionY + (compact ? 19 : 23);
+        if (pinnedSubmit.isVisible()) {
+            int submitHeight = compact ? 32 : 38;
+            pinnedSubmit.setBounds(inset, statusY + 3, contentWidth, submitHeight);
+            statusY += submitHeight + (compactControls ? 3 : 6);
+        }
         status.setBounds(inset, statusY, contentWidth, statusHeight);
         int stepY = statusY + statusHeight + (compact ? 5 : 11);
         int restartY = cardHeight - (compact ? 50 : 53);

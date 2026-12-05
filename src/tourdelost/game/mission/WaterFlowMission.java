@@ -11,15 +11,23 @@ import tourdelost.world.Edge;
 import tourdelost.world.WorldLevelMaps.LevelMap;
 
 public final class WaterFlowMission extends Mission {
+    public enum PipeControls { EITHER_END, OUTGOING_ONLY }
+
     private final List<Edge> pipes;
     private final Map<String, Integer> flow = new LinkedHashMap<>();
     private final int target;
     private final Map<String, Integer> initial;
+    private final PipeControls pipeControls;
 
     public WaterFlowMission(LevelMap map, int target, Map<String, Integer> initial) {
+        this(map, target, initial, PipeControls.EITHER_END);
+    }
+
+    public WaterFlowMission(LevelMap map, int target, Map<String, Integer> initial, PipeControls pipeControls) {
         super(map);
         this.initial = Map.copyOf(initial);
         this.target = target;
+        this.pipeControls = pipeControls;
         pipes = map.graph().edges().stream().filter(edge -> edge.type() == Edge.Type.PIPE).toList();
         pipes.forEach(pipe -> flow.put(pipe.id(), initial.getOrDefault(pipe.id(), 0)));
     }
@@ -45,16 +53,34 @@ public final class WaterFlowMission extends Mission {
     public List<Action> actions(String node) {
         List<Action> actions = new ArrayList<>();
         actions.add(new Action("submit", "ทดสอบแผนน้ำ", this::submit));
+        boolean outgoingOnly = pipeControls == PipeControls.OUTGOING_ONLY;
         for (Edge pipe : pipes) {
-            if (pipe.fromNodeId().equals(node) || pipe.toNodeId().equals(node)) {
+            if (pipe.fromNodeId().equals(node) || (!outgoingOnly && pipe.toNodeId().equals(node))) {
                 int amount = flow.get(pipe.id());
-                actions.add(new Action(pipe.id() + "+", label(pipe) + " เพิ่มน้ำ", amount < pipe.capacity().orElseThrow(),
-                    () -> adjust(pipe, 1)));
+                var group = new ControlGroup(pipe, List.of("เพิ่ม", "ลด"));
+                actions.add(new Action(pipe.id() + "+", label(pipe) + " เพิ่มน้ำ",
+                    outgoingOnly || amount < pipe.capacity().orElseThrow(), () -> increase(pipe),
+                    new Control(group, "เพิ่ม")));
                 actions.add(new Action(pipe.id() + "-", label(pipe) + " ลดน้ำ", amount > 0,
-                    () -> adjust(pipe, -1)));
+                    () -> adjust(pipe, -1), new Control(group, "ลด")));
             }
         }
         return actions;
+    }
+
+    private MissionResult increase(Edge pipe) {
+        String source = pipe.fromNodeId();
+        if (pipeControls == PipeControls.OUTGOING_ONLY && !source.equals(map.startNodeId())
+            && balances().get(source) <= 0) {
+            int received = pipes.stream().filter(incoming -> incoming.toNodeId().equals(source))
+                .mapToInt(incoming -> flow.get(incoming.id())).sum();
+            return MissionResult.rejected("เพิ่มน้ำไม่ได้ จุดนี้รับน้ำมา " + received
+                + " หน่วย ส่งน้ำออกรวมได้ไม่เกิน " + received + " หน่วย");
+        }
+        if (flow.get(pipe.id()) >= pipe.capacity().orElseThrow()) {
+            return MissionResult.rejected("เพิ่มน้ำไม่ได้ ท่อนี้เต็มแล้ว");
+        }
+        return adjust(pipe, 1);
     }
 
     private MissionResult adjust(Edge pipe, int delta) {

@@ -183,7 +183,7 @@ final class GameContent extends JPanel {
     private GameplayViewState gameplayState() {
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
         var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
-            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED)).toList());
+            a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED, a.control())).toList());
         actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
             session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));
         MissionOutcome outcome = switch (session.status()) {

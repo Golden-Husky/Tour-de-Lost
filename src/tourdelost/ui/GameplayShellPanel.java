@@ -11,6 +11,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.io.Serial;
 import java.text.BreakIterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,11 +28,13 @@ import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
 import tourdelost.game.Levels;
+import tourdelost.game.mission.Mission.ControlGroup;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
 
 import static tourdelost.game.GameSession.START_ACTION_ID;
+import static tourdelost.ui.CanalGameplayHud.SUBMIT_ACTION_ID;
 
 /** โครง HUD ที่รับข้อมูลมาแสดงโดยไม่เปลี่ยนสถานะหรือกติกาเกม */
 final class GameplayShellPanel extends ScreenBackgroundPanel {
@@ -66,6 +69,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final MissionSummary summary;
     private final CanalGameplayHud canalHud;
     private final boolean illustratedDetails;
+    private final boolean groupedControls;
+    private final Map<String, String> placeNames;
 
     GameplayShellPanel(
         String levelId,
@@ -92,7 +97,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
-        Map<String, String> placeNames = Levels.find(levelId).orElseThrow().places();
+        placeNames = Levels.find(levelId).orElseThrow().places();
+        groupedControls = switch (levelId) {
+            case "L06", "L07", "L08", "L11", "L12" -> true;
+            default -> false;
+        };
         summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction,
             () -> activitySelectedAction.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         add(summary);
@@ -303,8 +312,13 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         sidebar.add(storySection);
         sidebar.add(resourceSection);
-        sidebar.add(checklist);
+        if (!groupedControls) {
+            sidebar.add(checklist);
+        }
         sidebar.add(actionSection);
+        if (groupedControls) {
+            sidebar.add(checklist);
+        }
         sidebar.add(Box.createVerticalStrut(14));
         String mapGuide = mapGuide(levelId);
         if (!mapGuide.isEmpty()) {
@@ -404,8 +418,69 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             }
         }
         storySection.setVisible(awaitingStart && !state.story().isBlank());
-        populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)
-            && !action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)).toList());
+        if (groupedControls) {
+            canalHud.showPinnedSubmit(actions.stream().filter(action -> action.id().equals(SUBMIT_ACTION_ID))
+                .findFirst().orElse(null));
+            populateGroupedActions(actions);
+        } else {
+            populateActions(actions.stream().filter(action -> !action.id().equals(START_ACTION_ID)
+                && !action.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)).toList());
+        }
+    }
+
+    private void populateGroupedActions(List<GameplayViewState.ActionItem> actions) {
+        Map<ControlGroup, Map<String, GameplayViewState.ActionItem>> groups = new LinkedHashMap<>();
+        for (var action : actions) {
+            var control = action.control();
+            if (control != null) {
+                groups.computeIfAbsent(control.group(), group -> new LinkedHashMap<>()).put(control.button(), action);
+            }
+        }
+        actionListPanel.removeAll();
+        groups.forEach((group, choices) -> {
+            String title = group.prefix() + placeNames.get(group.fromNode());
+            if (!group.toNode().isEmpty()) {
+                title += " ไป " + placeNames.get(group.toNode());
+            }
+            JTextArea heading = new SidebarText(title);
+            heading.setFont(UiFonts.create(Font.BOLD, 16));
+            heading.setForeground(NAVY);
+            actionListPanel.add(heading);
+            actionListPanel.add(Box.createVerticalStrut(3));
+
+            JPanel buttons = new JPanel();
+            buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
+            buttons.setOpaque(false);
+            buttons.setAlignmentX(LEFT_ALIGNMENT);
+            buttons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+            for (String label : group.buttons()) {
+                if (buttons.getComponentCount() > 0) {
+                    buttons.add(Box.createHorizontalStrut(8));
+                }
+                buttons.add(groupedActionButton(label, title, choices.get(label)));
+            }
+            actionListPanel.add(buttons);
+            actionListPanel.add(Box.createVerticalStrut(10));
+        });
+        actionSection.setVisible(!groups.isEmpty());
+        refreshList(actionListPanel);
+    }
+
+    private UiButton groupedActionButton(String text, String title, GameplayViewState.ActionItem action) {
+        UiButton button = UiButton.groupedAction(text, title + " · " + text);
+        button.setFont(UiFonts.create(Font.BOLD, 16));
+        int width = Math.max(88, button.getFontMetrics(button.getFont()).stringWidth(text) + 20);
+        Dimension size = new Dimension(width, 34);
+        button.setMinimumSize(size);
+        button.setPreferredSize(size);
+        button.setMaximumSize(size);
+        button.setMargin(new java.awt.Insets(0, 6, 0, 6));
+        button.setFocusPainted(true);
+        button.setEnabled(action != null && action.availability() == GameplayViewState.ActionAvailability.AVAILABLE);
+        if (action != null) {
+            button.addActionListener(event -> activitySelectedAction.accept(action.id()));
+        }
+        return button;
     }
 
     private void populateActions(List<GameplayViewState.ActionItem> actions) {
@@ -417,11 +492,11 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
                 actionListPanel.add(Box.createVerticalStrut(4));
                 continue;
             }
-            UiButton button = UiButton.primary(action.label(), action.label());
+            UiButton button = UiButton.primary(action.label(), action.label().replace('\n', ' '));
             button.setAlignmentX(LEFT_ALIGNMENT);
             button.setFont(UiFonts.create(Font.BOLD, 18));
             button.setMargin(new java.awt.Insets(5, 12, 5, 12));
-            int height = illustratedDetails ? 34 : 40;
+            int height = action.label().contains("\n") ? 54 : illustratedDetails ? 34 : 40;
             button.setPreferredSize(new Dimension(button.getPreferredSize().width, height));
             button.setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
             button.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -510,6 +585,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         clearWarning();
         if (canalHud != null) {
             canalHud.beginWalk(to);
+            if (groupedControls) {
+                resetSidebarScroll();
+            }
             populateActions(List.of());
         } else {
             populateActions(List.of());
@@ -535,6 +613,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
 
         @Override
         public Dimension getPreferredSize() {
+            if (isPreferredSizeSet()) {
+                return super.getPreferredSize();
+            }
             int scrollbar = javax.swing.UIManager.getInt("ScrollBar.width");
             int width = SIDEBAR_WIDTH - 2 * (SIDEBAR_PADDING + 3) - scrollbar;
             if (getParent() != null && getParent().getWidth() > 0) {
@@ -554,9 +635,43 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         }
     }
 
-    private static final class HudSidebarPanel extends JPanel implements Scrollable {
+    private final class HudSidebarPanel extends JPanel implements Scrollable {
         @Serial
         private static final long serialVersionUID = 1L;
+
+        @Override
+        public void doLayout() {
+            if (groupedControls) {
+                fitGroupedHeadings();
+            }
+            super.doLayout();
+        }
+
+        private void fitGroupedHeadings() {
+            var padding = getInsets();
+            int width = Math.max(1, getWidth() - padding.left - padding.right);
+            boolean changed = false;
+            for (var component : actionListPanel.getComponents()) {
+                if (component instanceof SidebarText heading) {
+                    var view = heading.getUI().getRootView(heading);
+                    var insets = heading.getInsets();
+                    view.setSize(Math.max(1, width - insets.left - insets.right), Integer.MAX_VALUE);
+                    int height = (int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS))
+                        + insets.top + insets.bottom;
+                    Dimension size = new Dimension(width, height);
+                    if (!heading.isPreferredSizeSet() || !size.equals(heading.getPreferredSize())) {
+                        heading.setPreferredSize(size);
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) {
+                ((BoxLayout) actionListPanel.getLayout()).invalidateLayout(actionListPanel);
+                ((BoxLayout) actionSection.getLayout()).invalidateLayout(actionSection);
+                ((BoxLayout) getLayout()).invalidateLayout(this);
+                revalidate();
+            }
+        }
 
         @Override
         public Dimension getPreferredScrollableViewportSize() {

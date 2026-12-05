@@ -83,7 +83,23 @@ public abstract class Mission {
 
     public record TravelBudget(String label, int limit) { }
 
-    public record Action(String id, String label, boolean enabled, Supplier<MissionResult> perform) {
+    public record ControlGroup(String fromNode, String toNode, String prefix, List<String> buttons) {
+        public ControlGroup {
+            buttons = List.copyOf(buttons);
+        }
+
+        public ControlGroup(Edge edge, List<String> buttons) {
+            this(edge.fromNodeId(), edge.toNodeId(), "", buttons);
+        }
+    }
+
+    public record Control(ControlGroup group, String button) { }
+
+    public record Action(String id, String label, boolean enabled, Supplier<MissionResult> perform, Control control) {
+        public Action(String id, String label, boolean enabled, Supplier<MissionResult> perform) {
+            this(id, label, enabled, perform, null);
+        }
+
         public Action(String id, String label, Supplier<MissionResult> perform) {
             this(id, label, true, perform);
         }
