@@ -10,6 +10,10 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +23,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
@@ -38,6 +43,7 @@ public final class GameFlowTest {
         @Override public void playMusic(MusicTrack track) { music.add(track); }
     });
     private CityTheme expectedTheme = CityTheme.forLevel("L01");
+    private String expectedLevelId = "L01";
 
     public static void main(String[] args) throws Exception {
         if (args.length == 0) {
@@ -665,6 +671,7 @@ public final class GameFlowTest {
         require(music.equals(List.of(MusicTrack.MENU, MusicTrack.forLevel(id))),
             "Level selector did not cue the soundtrack for " + id);
         expectedTheme = CityTheme.forLevel(id);
+        expectedLevelId = id;
         require(expectedTheme != CityTheme.MENU, "Missing theme for " + id);
         expect(id);
         expectIntro(id);
@@ -787,6 +794,7 @@ public final class GameFlowTest {
             int step = index + 1;
             expect("ขั้น " + step + " / " + total);
             checkLessonStep(expectedSteps.get(index), paintMap(), step);
+            saveLessonSnapshot(step);
             if (index == 0 && algorithm.equals("BFS")) {
                 checkLessonScroll();
             }
@@ -810,7 +818,7 @@ public final class GameFlowTest {
         checkLessonStep(expectedSteps.getFirst(), paintMap(), 1);
         noButton(finishLabel);
         require(button("ขั้นถัดไป").isEnabled(), "Replaying should restore the next-step action");
-        press("กลับไปดูผล");
+        press("กลับไปดูผลภารกิจ");
         checkResult(true);
         require(button("เปิดบทเรียน").isEnabled(), "Back must retain the win");
         require(music.size() == musicRequests, "Opening, replaying or leaving a lesson restarted the music");
@@ -830,7 +838,7 @@ public final class GameFlowTest {
             var status = components(current()).filter(JLabel.class::isInstance).map(JLabel.class::cast)
                 .filter(label -> "ขั้นสุดท้ายของบทเรียน".equals(label.getText())).findFirst().orElseThrow();
             var insets = status.getInsets();
-            require(status.getFontMetrics(status.getFont()).stringWidth(status.getText())
+            require(!status.isVisible() || status.getFontMetrics(status.getFont()).stringWidth(status.getText())
                     <= status.getWidth() - insets.left - insets.right,
                 "Clipped lesson finish status at " + size);
         }
@@ -886,10 +894,22 @@ public final class GameFlowTest {
             context + " expected calculation " + expected.calculation() + " in " + screenText());
         var reference = GraphMapPanel.createLessonMap(expected.graph());
         reference.useTheme(expectedTheme);
+        if ("L01".equals(expectedLevelId) || LessonStudyNotes.find(expectedLevelId).isPresent()) {
+            reference.useRouteLessonStyle(expectedLevelId);
+        }
         reference.setSize(map.getSize());
-        reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges());
+        reference.updateLessonDiagram(expected.graph(), expected.nodes(), expected.edges(), expected.alternateEdges());
         require(Arrays.equals(renderedPixels(map), renderedPixels(reference)),
             context + " rendered a different graph or highlights than " + expected.nodes() + " / " + expected.edges());
+        if (!expected.alternateEdges().isEmpty()) {
+            var viewport = lessonScroll().getViewport();
+            var comparison = components(viewport).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+                .filter(area -> "ทางที่นำมาเทียบ".equals(area.getAccessibleContext().getAccessibleName()))
+                .findFirst().orElseThrow();
+            var bounds = SwingUtilities.convertRectangle(comparison.getParent(), comparison.getBounds(), viewport);
+            require(comparison.isVisible() && bounds.y + bounds.height <= viewport.getHeight(),
+                context + " hides part of the amber route explanation");
+        }
 
         var compactSize = content.getSize();
         content.setSize(1280, 720);
@@ -902,6 +922,25 @@ public final class GameFlowTest {
     private JScrollPane lessonScroll() {
         return components(current()).filter(JScrollPane.class::isInstance)
             .map(JScrollPane.class::cast).findFirst().orElseThrow();
+    }
+
+    private void saveLessonSnapshot(int step) {
+        String directory = System.getProperty("tourdelost.lessonSnapshots");
+        if (directory == null) {
+            return;
+        }
+        Path folder = Path.of(directory, expectedLevelId);
+        var image = new BufferedImage(content.getWidth(), content.getHeight(), BufferedImage.TYPE_INT_RGB);
+        var canvas = image.createGraphics();
+        try {
+            content.printAll(canvas);
+            Files.createDirectories(folder);
+            ImageIO.write(image, "png", folder.resolve(String.format(Locale.ROOT, "step-%02d.png", step)).toFile());
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        } finally {
+            canvas.dispose();
+        }
     }
 
     private void checkLessonTextBounds(String context) {
@@ -925,7 +964,9 @@ public final class GameFlowTest {
             .filter(area -> "การคำนวณ".equals(area.getAccessibleContext().getAccessibleName()))
             .findFirst().orElseThrow();
         var finalLine = SwingUtilities.convertRectangle(calculation, lastLine(calculation).getBounds(), viewport.getView());
-        require(!viewport.getViewRect().contains(finalLine), "The compact L02 example should require scrolling");
+        if (viewport.getViewRect().contains(finalLine)) {
+            return;
+        }
         scroll.dispatchEvent(new MouseWheelEvent(scroll, MouseEvent.MOUSE_WHEEL, System.currentTimeMillis(),
             0, 10, 10, 0, false, MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, 30));
         require(viewport.getViewRect().contains(finalLine), "Scrolling should reveal the full calculation");

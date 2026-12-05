@@ -4,16 +4,19 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import tourdelost.lesson.Lesson.RouteComparison;
 import tourdelost.world.Graph;
 
 /** ข้อมูลอ่านอย่างเดียวสำหรับแสดงบทเรียนโดยไม่คำนวณอัลกอริทึมใน UI */
 record LessonViewState(
+    String levelId,
     String levelTitle,
     String algorithmName,
     String overview,
     List<LessonStep> steps
 ) {
     LessonViewState {
+        levelId = requireText(levelId, "levelId");
         levelTitle = requireText(levelTitle, "levelTitle");
         algorithmName = requireText(algorithmName, "algorithmName");
         overview = requireText(overview, "overview");
@@ -37,7 +40,8 @@ record LessonViewState(
         String calculation,
         Set<String> highlightedNodeIds,
         Set<String> highlightedEdgeIds,
-        Optional<Graph> diagram
+        Optional<Graph> diagram,
+        Optional<RouteComparison> comparison
     ) {
         LessonStep {
             title = requireText(title, "step title");
@@ -46,6 +50,7 @@ record LessonViewState(
             Objects.requireNonNull(highlightedNodeIds, "highlightedNodeIds");
             Objects.requireNonNull(highlightedEdgeIds, "highlightedEdgeIds");
             Objects.requireNonNull(diagram, "diagram");
+            Objects.requireNonNull(comparison, "comparison");
             highlightedNodeIds = Set.copyOf(highlightedNodeIds);
             highlightedEdgeIds = Set.copyOf(highlightedEdgeIds);
         }

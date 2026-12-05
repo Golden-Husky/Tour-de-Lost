@@ -192,12 +192,13 @@ final class GameContent extends JPanel {
                 remove(lessonPanel);
             }
             var steps = lesson.steps().stream().map(step -> new LessonViewState.LessonStep(
-                step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges(), step.diagram())).toList();
+                step.title(), step.explanation(), step.calculation(), step.nodes(), step.edges(),
+                step.diagram(), step.comparison())).toList();
             boolean hasNextLevel = Levels.nextAfter(level.id()).isPresent();
             String finishLabel = hasNextLevel ? "ไปยังด่านถัดไป" : gameplayBackLabel();
             Runnable finishAction = hasNextLevel ? this::openNextLevel : this::leaveGameplay;
             lessonPanel = new LessonShellPanel(CityTheme.forLevel(level.id()), lesson.graph(),
-                new LessonViewState(level.title(),
+                new LessonViewState(level.id(), level.title(),
                 lesson.algorithm(), lesson.overview(), steps),
                 step -> { }, () -> {
                     showScreen(ScreenId.GAMEPLAY);

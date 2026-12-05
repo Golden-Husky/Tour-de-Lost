@@ -22,14 +22,20 @@ final class LessonExpectations {
     static List<ExpectedStep> delivery() {
         var graph = levelMap("L01").graph();
         return List.of(
-            step(graph, "S → S = 0", "S"),
-            step(graph, "S → B = 2", "B", "road-sb"),
-            step(graph, "S → A = 3", "A", "road-sa"),
-            step(graph, "S → C = 4", "C", "road-bc"),
-            step(graph, "S → H = 8", "H", "road-ah"),
-            step(graph, "H → H = 0", "H"),
+            step(graph, "เริ่ม S  →  ตรวจยา H  →  ส่งยา T", "HT"),
+            step(graph, "S → A = 3", "SA", "road-sa"),
+            new ExpectedStep(graph, "ถึง B ใช้ 2", Set.of("B"), Set.of("road-sb"), Set.of("road-sa")),
+            step(graph, "2 + 2 = 4", "C", "road-sb", "road-bc"),
+            new ExpectedStep(graph, "ถึง A ใช้ 3", Set.of("A"), Set.of("road-sa"), Set.of("road-sb", "road-bc")),
+            step(graph, "3 + 5 = 8", "H", "road-sa", "road-ah"),
+            new ExpectedStep(graph, "ผ่าน B  ·  2 + 2 = 4", Set.of("C"),
+                Set.of("road-sb", "road-bc"), Set.of("road-sa", "road-ac")),
+            new ExpectedStep(graph, "แวะตรวจยาที่ H ก่อน", Set.of("H"), Set.of(),
+                Set.of("road-sb", "road-bc", "road-ct")),
+            step(graph, "3 + 5 = 8", "H", "road-sa", "road-ah"),
+            step(graph, "ช่วงแรก 8 หน่วย  ·  ช่วงใหม่ 0 หน่วย", "H"),
             step(graph, "H → T = 2", "T", "road-ht"),
-            step(graph, "8 + 2 = 10 หน่วย", "SHT"));
+            step(graph, "8 + 2 = 10 หน่วย", "SAHT", "road-sa", "road-ah", "road-ht"));
     }
 
     static List<ExpectedStep> foodDelivery() {
@@ -38,7 +44,8 @@ final class LessonExpectations {
             step(graph, "ระยะ 0 ช่วง · S", "S", "road-sa", "road-sc"),
             step(graph, "ระยะ 1 ช่วง · A, C", "AC", "road-ab", "road-ad"),
             step(graph, "ระยะ 2 ช่วง · B, D", "BD", "road-bt", "road-de"),
-            step(graph, "ระยะ 3 ช่วง · E, T", "ET"));
+            new ExpectedStep(graph, "3 ช่วง · S → A → B → T", Set.of("T"),
+                Set.of("road-sa", "road-ab", "road-bt"), Set.of("road-sc", "road-cd", "road-dt")));
     }
 
     static List<ExpectedStep> fogSurvey() {
@@ -80,8 +87,10 @@ final class LessonExpectations {
             marked(graph, "งบที่ใช้ 8 · เหลือ 4 กลุ่ม", "EF", "power-", "dh ab cd ef"),
             marked(graph, "งบที่ใช้ 11 · เหลือ 3 กลุ่ม", "GH", "power-", "dh ab cd ef gh"),
             marked(graph, "งบที่ใช้ 15 · เหลือ 2 กลุ่ม", "BF", "power-", "dh ab cd ef gh bf"),
-            step(graph, "งบที่ใช้ 15", "CG", "power-cg"),
-            step(graph, "งบที่ใช้ 15", "AE", "power-ae"),
+            new ExpectedStep(graph, "ต่อไว้แล้ว · งบที่ใช้ 15", Set.of("C", "G"),
+                Set.of("power-dh", "power-ab", "power-cd", "power-ef", "power-gh", "power-bf"), Set.of("power-cg")),
+            new ExpectedStep(graph, "ต่อไว้แล้ว · งบที่ใช้ 15", Set.of("A", "E"),
+                Set.of("power-dh", "power-ab", "power-cd", "power-ef", "power-gh", "power-bf"), Set.of("power-ae")),
             marked(graph, "งบที่ใช้ 21 · เหลือ 1 กลุ่ม", "FG", "power-", "dh ab cd ef gh bf fg"));
     }
 
@@ -139,10 +148,12 @@ final class LessonExpectations {
                 flow(graph, "S→B +1, B→D +1, D→E +1, E→T +1 · รวม 3", "SBDET", "sb bd de et"),
                 flow(graph, "S→B +1, B→D +1, D→C +1, C→T +1 · รวม 4", "SBDCT", "sb bd dc ct"),
                 step(graph, "A, B, D, E, S", "ABDES"),
-                flow(graph, "2 + 1 + 1 = 4", "ABDES", "ac dc et"));
+                new ExpectedStep(graph, "2 + 1 + 1 = 4", Set.of("A", "B", "D", "E", "S"), Set.of(),
+                    Set.of("pipe-ac", "pipe-dc", "pipe-et")));
             case "L08" -> List.of(
                 flow(graph, "น้ำถึง T = 5", "ST", "sa sb ac bd ct de et cd"),
-                flow(graph, "S→B +2, B→D +2, C→D −2, C→T +2 · รวม 7", "SBDCT", "sb bd cd ct"),
+                new ExpectedStep(graph, "S→B +2, B→D +2, C→T +2 · รวม 7",
+                    Set.of("S", "B", "D", "C", "T"), Set.of("pipe-sb", "pipe-bd", "pipe-ct"), Set.of("pipe-cd")),
                 step(graph, "ปริมาณสูงสุด = 7 หน่วยต่อรอบ", "ST"));
             default -> throw new IllegalArgumentException(id);
         };
@@ -186,10 +197,13 @@ final class LessonExpectations {
             String mappedFrom = assigned.get(from);
             String mappedTo = assigned.get(to);
             String mapped = mappedFrom.compareTo(mappedTo) < 0 ? mappedFrom + mappedTo : mappedTo + mappedFrom;
-            String[] highlights = List.of(channel, mapped).stream().distinct()
-                .map(pair -> "data-" + pair.toLowerCase(Locale.ROOT)).toArray(String[]::new);
-            steps.add(step(graph, from + "–" + to + " → " + mappedFrom + "–" + mappedTo,
-                channel + mapped, highlights));
+            String sourceEdge = "data-" + channel.toLowerCase(Locale.ROOT);
+            String targetEdge = "data-" + mapped.toLowerCase(Locale.ROOT);
+            Set<String> alternate = sourceEdge.equals(targetEdge) ? Set.of() : Set.of(sourceEdge);
+            var nodes = (channel + mapped).chars().mapToObj(value -> Character.toString((char) value))
+                .collect(Collectors.toSet());
+            steps.add(new ExpectedStep(graph, from + "–" + to + " → " + mappedFrom + "–" + mappedTo,
+                nodes, Set.of(targetEdge), alternate));
         }
         return steps;
     }
@@ -230,5 +244,10 @@ final class LessonExpectations {
         return WorldLevelMaps.find(id).orElseThrow();
     }
 
-    record ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges) { }
+    record ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges,
+                        Set<String> alternateEdges) {
+        ExpectedStep(Graph graph, String calculation, Set<String> nodes, Set<String> edges) {
+            this(graph, calculation, nodes, edges, Set.of());
+        }
+    }
 }

@@ -6,8 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
+import tourdelost.lesson.Lesson.RouteComparison;
 import tourdelost.lesson.Lesson.Step;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
@@ -37,9 +39,12 @@ public final class PipeNetwork {
             .toList();
         steps.add(new Step("แยกฝั่งที่น้ำยังเดินทางถึง", "เริ่มที่ S แล้วตามจุดที่ยังปรับน้ำต่อได้ จุดที่ไฮไลต์อยู่ฝั่ง S เมื่อเพิ่มน้ำไม่ได้แล้ว T จะอยู่อีกฝั่ง",
             String.join(", ", flow.reachable().stream().sorted().toList()), flow.reachable(), Set.of()));
-        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ปิดเฉพาะท่อที่พาน้ำออกจากฝั่ง S ไปอีกฝั่ง ยอดความจุที่ปิดเท่ากับยอดน้ำสูงสุด จึงไม่มีแผนตัดที่ปิดความจุรวมน้อยกว่านี้",
+        steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง",
+            "ปิดท่อที่พาน้ำข้ามออกจากฝั่ง S ยอดที่ปิดเท่ากับยอดน้ำสูงสุด จึงปิดน้อยกว่านี้ไม่ได้",
             String.join(" + ", cut.stream().map(edge -> Integer.toString(edge.capacity().orElseThrow())).toList())
-                + " = " + flow.total(), flow.reachable(), Set.copyOf(cut.stream().map(Edge::id).toList())));
+                + " = " + flow.total(), flow.reachable(), Set.of(), Optional.empty(),
+            Optional.of(new RouteComparison("ปิดท่อเส้นเหลืองประที่ข้ามฝั่ง",
+                Set.copyOf(cut.stream().map(Edge::id).toList())))));
         return new Lesson(graph, "Minimum Cut", "Minimum Cut คือการแบ่งจุดเป็นสองฝั่งให้ S กับ T อยู่คนละฝั่ง แล้วหาชุดท่อที่ต้องปิดโดยบวกความจุให้น้อยที่สุด "
             + "การสาธิตเริ่มจากหายอดน้ำสูงสุดเพื่อช่วยบอกว่าควรแบ่งสองฝั่งตรงไหน", steps);
     }
@@ -69,19 +74,28 @@ public final class PipeNetwork {
             }
             var nodes = new LinkedHashSet<String>();
             var edges = new LinkedHashSet<String>();
+            var reducedPipes = new LinkedHashSet<String>();
             var edits = new ArrayList<String>();
+            var reductions = new ArrayList<String>();
             nodes.add(source);
             for (Residual via : path.reversed()) {
                 flow.merge(via.pipe().id(), via.forward() ? change : -change, Integer::sum);
                 nodes.add(via.to());
-                edges.add(via.pipe().id());
-                edits.add(via.pipe().fromNodeId() + "→" + via.pipe().toNodeId()
+                (via.forward() ? edges : reducedPipes).add(via.pipe().id());
+                (via.forward() ? edits : reductions).add(via.pipe().fromNodeId() + "→" + via.pipe().toNodeId()
                     + (via.forward() ? " +" : " −") + change);
             }
             total += change;
-            steps.add(new Step("เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes),
-                "ปรับทุกช่วงได้เท่าช่วงที่ปรับได้น้อยที่สุด เครื่องหมาย + คือเพิ่มน้ำ ส่วน − คือลดยอดเดิม ท่อจริงยังไหลตามลูกศรเดิม",
-                String.join(", ", edits) + " · รวม " + total, nodes, edges));
+            Optional<RouteComparison> reduction = reducedPipes.isEmpty() ? Optional.empty()
+                : Optional.of(new RouteComparison("ลดน้ำเดิม · " + String.join(", ", reductions),
+                    reducedPipes));
+            String title = reduction.isPresent() ? "เพิ่มทางใหม่ ลดน้ำเดิม"
+                : "เพิ่มน้ำตามเส้นทาง " + String.join(" → ", nodes);
+            String explanation = reduction.isPresent()
+                ? "เขียวคือเพิ่มน้ำ เหลืองคือลดน้ำ ลูกศรยังชี้ทิศน้ำเดิม"
+                : "เพิ่มน้ำได้เท่าท่อที่เหลือที่ว่างน้อยที่สุด เพิ่มเท่ากันทุกช่วงให้น้ำเข้าและออกสมดุล";
+            steps.add(new Step(title, explanation,
+                String.join(", ", edits) + " · รวม " + total, nodes, edges, Optional.empty(), reduction));
         }
     }
 
