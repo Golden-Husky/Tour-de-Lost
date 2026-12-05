@@ -148,6 +148,11 @@ public final class DesktopSmokeTest {
             SwingUtilities.invokeAndWait(() -> {
                 click(game, "เริ่มเกม");
                 checkPlayingObjective(game, id);
+                if (id.equals("L05")) {
+                    var action = button(game, "ต่อสาย A–B (2)");
+                    require(action.getVisibleRect().equals(new Rectangle(action.getSize())),
+                        "Germany's longer objective clips the first power action");
+                }
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
             if (id.equals("L01")) {

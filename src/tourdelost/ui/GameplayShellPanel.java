@@ -27,6 +27,7 @@ import javax.swing.Scrollable;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
+import tourdelost.game.Levels;
 import tourdelost.game.mission.Mission.MapMarks;
 import tourdelost.world.Graph;
 import tourdelost.world.MoveRecord;
@@ -91,11 +92,12 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         Objects.requireNonNull(backAction, "backAction");
 
         setLayout(new OverlayLayout(this));
+        Map<String, String> placeNames = Levels.find(levelId).orElseThrow().places();
         summary = new MissionSummary(lessonAction, nextLevelAction, restartAction, backAction,
             () -> activitySelectedAction.accept(tourdelost.game.GameSession.UNDO_ACTION_ID));
         add(summary);
         briefing = new MissionBriefing(
-            () -> activitySelectedAction.accept(START_ACTION_ID), backAction);
+            () -> activitySelectedAction.accept(START_ACTION_ID), backAction, placeNames.values());
         add(briefing);
 
         JPanel standardHud = new JPanel(new BorderLayout(16, 16));
@@ -115,7 +117,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         graphMapPanel.useTheme(theme);
         illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
-        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId);
+        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId, placeNames);
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();

@@ -237,7 +237,7 @@ public final class GameFlowTest {
         walk("B", "C", "T");
         expect("3 / 11", "เดินแล้ว S → B → C → T", "ใช้พลังงาน 8 หน่วย");
         noButton("ส่งยา");
-        expectMapWarning("ต้องตรวจอุณหภูมิที่ H ก่อน");
+        expectMapWarning("แวะตรวจอุณหภูมิยาที่ศูนย์ตรวจยาก่อนส่งยา");
         noButton("เปิดบทเรียน");
 
         press("เริ่มใหม่");

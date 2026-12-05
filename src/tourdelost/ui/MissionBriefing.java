@@ -10,6 +10,8 @@ import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.io.Serial;
 import java.text.BreakIterator;
+import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
@@ -20,7 +22,6 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import javax.swing.text.BadLocationException;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
 
@@ -42,13 +43,15 @@ final class MissionBriefing extends JPanel {
     private final UiButton advance = UiButton.success(SKIP_LABEL, SKIP_LABEL);
     private final transient BreakIterator characters = BreakIterator.getCharacterInstance(THAI);
     private final transient Timer typing = new Timer(TYPING_INTERVAL_MS, event -> typeNext());
-    private String objective = "";
-    private String pageText = "";
+    private final transient Collection<String> placeNames;
+    private transient MissionCopy objective = MissionCopy.of("", List.of());
+    private transient MissionCopy pageCopy = objective;
     private boolean showingObjective;
     private int shown;
 
-    MissionBriefing(Runnable startMission, Runnable back) {
+    MissionBriefing(Runnable startMission, Runnable back, Collection<String> placeNames) {
         super(new GridBagLayout());
+        this.placeNames = List.copyOf(placeNames);
         setOpaque(false);
         setVisible(false);
         setFocusCycleRoot(true);
@@ -78,7 +81,7 @@ final class MissionBriefing extends JPanel {
         copy.setBorder(BorderFactory.createEmptyBorder());
         copy.getAccessibleContext().setAccessibleName("รายละเอียดภารกิจ");
         JScrollPane scroll = new JScrollPane(copy);
-        scroll.setPreferredSize(new Dimension(580, 118));
+        scroll.setPreferredSize(new Dimension(580, 155));
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
@@ -96,7 +99,7 @@ final class MissionBriefing extends JPanel {
         advance.setPreferredSize(advance.getPreferredSize());
         advance.addActionListener(event -> {
             if (typing.isRunning()) {
-                append(pageText.length());
+                append(pageCopy.text().length());
                 finishTyping();
             } else if (showingObjective) {
                 startMission.run();
@@ -115,12 +118,12 @@ final class MissionBriefing extends JPanel {
 
     void open(GameplayViewState state) {
         String[] task = state.objective().split("\\R", 2);
-        objective = task.length == 2 ? task[1] : task[0];
+        objective = MissionCopy.of(state.objectiveInstructions(), placeNames);
         mapTitle.setText(state.levelTitle());
         missionTitle.setText(task[0]);
         showingObjective = false;
         setVisible(true);
-        showPage("เรื่องราว", state.story());
+        showPage("เรื่องราว", MissionCopy.of(state.story(), placeNames));
         SwingUtilities.invokeLater(() -> {
             if (isShowing()) {
                 advance.requestFocusInWindow();
@@ -149,34 +152,29 @@ final class MissionBriefing extends JPanel {
     private void typeNext() {
         int end = characters.next();
         if (end == BreakIterator.DONE) {
-            end = pageText.length();
+            end = pageCopy.text().length();
         }
         append(end);
-        if (end == pageText.length()) {
+        if (end == pageCopy.text().length()) {
             finishTyping();
         }
     }
 
-    private void showPage(String title, String text) {
+    private void showPage(String title, MissionCopy copyPage) {
         setAdvanceLabel(SKIP_LABEL);
         pageTitle.setText(title);
-        pageText = text;
+        pageCopy = copyPage;
         copy.setText("");
         SimpleAttributeSet alignment = new SimpleAttributeSet();
         StyleConstants.setAlignment(alignment, StyleConstants.ALIGN_CENTER);
         copy.setParagraphAttributes(alignment, false);
-        characters.setText(pageText);
+        characters.setText(pageCopy.text());
         shown = characters.first();
         typing.restart();
     }
 
     private void append(int end) {
-        var document = copy.getStyledDocument();
-        try {
-            document.insertString(document.getLength(), pageText.substring(shown, end), null);
-        } catch (BadLocationException failure) {
-            throw new IllegalStateException(failure);
-        }
+        pageCopy.append(copy, shown, end);
         shown = end;
     }
 

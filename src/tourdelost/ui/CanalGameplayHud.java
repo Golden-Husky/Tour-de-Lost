@@ -14,6 +14,7 @@ import java.awt.RenderingHints;
 import java.io.Serial;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.StringJoiner;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -22,6 +23,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.SwingConstants;
 import tourdelost.world.MoveRecord;
 
@@ -29,6 +31,7 @@ import static tourdelost.ui.CanalMapArt.GOLD;
 import static tourdelost.ui.CanalMapArt.INK;
 import static tourdelost.ui.CanalMapArt.PAPER;
 import static tourdelost.ui.CanalMapArt.TEAL;
+import static tourdelost.game.GameSession.WALK_HINT;
 
 /** โครงหน้าภารกิจของด่านที่ใช้ฉากเต็มขอบ */
 final class CanalGameplayHud extends JPanel {
@@ -36,6 +39,7 @@ final class CanalGameplayHud extends JPanel {
     private static final long serialVersionUID = 1L;
     private final transient CanalMapArt art;
     private final String levelId;
+    private final Map<String, String> placeNames;
     private final UiButton back = UiButton.outlinedSecondary("ย้อนกลับ", "ย้อนกลับไปหน้าก่อนหน้า", INK);
     private final UiButton restart = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final UiButton undoStep = UiButton.secondary("ย้อนขั้นก่อนหน้า", "ย้อนขั้นก่อนหน้า");
@@ -52,7 +56,7 @@ final class CanalGameplayHud extends JPanel {
     private final JLabel missionTitle = label("", 25);
     private final JLabel objectiveHeading = label("เป้าหมาย", 15);
     private final JLabel position = label("", 15);
-    private final JTextArea objective = readOnlyText("เป้าหมาย");
+    private final JTextPane objective = new JTextPane();
     private final JTextArea status = readOnlyText("สถานะภารกิจ");
     private final MapWarning warning = new MapWarning();
     private final JLabel traveledRoute = centered("", 17);
@@ -63,10 +67,18 @@ final class CanalGameplayHud extends JPanel {
     private final javax.swing.Timer sceneryTimer;
 
     CanalGameplayHud(GraphMapPanel map, Consumer<String> action, Runnable restartAction,
-                     Runnable backAction, String levelId) {
+                     Runnable backAction, String levelId, Map<String, String> placeNames) {
         super(null);
         this.map = map;
         this.levelId = levelId;
+        this.placeNames = placeNames;
+        objective.setOpaque(false);
+        objective.setEditable(false);
+        objective.setFocusable(false);
+        objective.setLocale(Locale.forLanguageTag("th-TH"));
+        objective.setForeground(INK);
+        objective.setBorder(BorderFactory.createEmptyBorder());
+        objective.getAccessibleContext().setAccessibleName("เป้าหมาย");
         art = CanalMapArt.forLevel(levelId);
         sceneryTimer = new javax.swing.Timer(180, event -> {
             sceneryFrame = (sceneryFrame + 1) % 120;
@@ -150,7 +162,8 @@ final class CanalGameplayHud extends JPanel {
         missionTitle.setText(state.objective().lines().findFirst().orElseThrow());
         String instructions = state.objectiveInstructions();
         if (!objective.getText().equals(instructions)) {
-            objective.setText(instructions);
+            objective.setText("");
+            MissionCopy.of(instructions, placeNames.values()).append(objective, 0, instructions.length());
             mission.revalidate();
         }
         energy.setText(state.resources().stream().findFirst()
@@ -160,7 +173,7 @@ final class CanalGameplayHud extends JPanel {
         resourceHearts.setResource(resource.map(GameplayViewState.ResourceItem::label).orElse(""),
             resource.map(GameplayViewState.ResourceItem::displayValue).orElse(""));
         position.setText("ตำแหน่ง: " + state.currentNodeId() + " · "
-            + tourdelost.game.Levels.find(levelId).orElseThrow().places().getOrDefault(state.currentNodeId(), ""));
+            + placeNames.getOrDefault(state.currentNodeId(), ""));
         position.setToolTipText(position.getText());
         undoStep.setEnabled(state.actions().stream().anyMatch(item ->
             item.id().equals(tourdelost.game.GameSession.UNDO_ACTION_ID)
@@ -255,17 +268,17 @@ final class CanalGameplayHud extends JPanel {
         mission.setBounds(mapWidth, cardTop, cardWidth, cardHeight);
         int inset = 14;
         int contentWidth = cardWidth - 2 * inset;
-        boolean compactChecklist = missionDetails == null && cardHeight < 415;
-        objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compactChecklist ? 18 : 14));
-        status.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compactChecklist ? 16 : 14));
-        int titleSize = compactChecklist ? 20 : 25;
+        boolean compact = cardHeight < 415;
+        objective.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 18 : 14));
+        status.setFont(UiFonts.create(Font.PLAIN, contentWidth >= 290 && !compact ? 16 : 14));
+        int titleSize = compact ? 20 : 25;
         missionTitle.setFont(UiFonts.create(Font.BOLD, titleSize));
         while (titleSize > 1 && missionTitle.getPreferredSize().width > contentWidth) {
             missionTitle.setFont(UiFonts.create(Font.BOLD, --titleSize));
         }
-        missionTitle.setBounds(inset, compactChecklist ? 6 : 10, contentWidth, 32);
-        objectiveHeading.setBounds(inset, compactChecklist ? 36 : 43, contentWidth, 22);
-        int objectiveY = compactChecklist ? 56 : 65;
+        missionTitle.setBounds(inset, compact ? 6 : 10, contentWidth, 32);
+        objectiveHeading.setBounds(inset, compact ? 36 : 43, contentWidth, 22);
+        int objectiveY = compact ? 56 : 65;
         var objectiveView = objective.getUI().getRootView(objective);
         var textInsets = objective.getInsets();
         objectiveView.setSize(Math.max(1, contentWidth - textInsets.left - textInsets.right), Integer.MAX_VALUE);
@@ -281,19 +294,20 @@ final class CanalGameplayHud extends JPanel {
         } catch (javax.swing.text.BadLocationException failure) {
             throw new IllegalStateException("Cannot measure mission objective", failure);
         }
-        int positionY = objectiveY + objectiveHeight + (compactChecklist ? 4 : 7);
+        int positionY = objectiveY + objectiveHeight + (compact ? 4 : 7);
         position.setBounds(inset, positionY, contentWidth, 23);
         var statusView = status.getUI().getRootView(status);
         statusView.setSize(Math.max(1, contentWidth), Integer.MAX_VALUE);
         boolean actionVisible = inspect.isVisible() || deliver.isVisible();
-        int statusHeight = status.isVisible()
+        boolean compactWithLongObjective = compact && missionDetails != null && objectiveHeight > 115;
+        int statusHeight = status.isVisible() && !(compactWithLongObjective && WALK_HINT.equals(status.getText()))
             ? Math.clamp((int) Math.ceil(statusView.getPreferredSpan(javax.swing.text.View.Y_AXIS)),
-                19, compactChecklist && actionVisible ? 19 : 36)
+                19, compact && actionVisible ? 19 : 36)
             : 0;
         status.setBounds(inset, positionY + 24, contentWidth, statusHeight);
         int stepY = positionY + 27 + statusHeight;
-        int restartY = cardHeight - (compactChecklist ? 50 : 53);
-        int actionHeight = contentWidth < 290 || compactChecklist ? 32 : 44;
+        int restartY = cardHeight - (compact ? 50 : 53);
+        int actionHeight = contentWidth < 290 || compact ? 32 : 44;
         int actionY = restartY - actionHeight - 6;
         if (missionDetails != null) {
             missionDetails.setBounds(inset, stepY, contentWidth, Math.max(0, restartY - 8 - stepY));
@@ -307,7 +321,7 @@ final class CanalGameplayHud extends JPanel {
         deliver.setBounds(inset, actionY, contentWidth, actionHeight);
         int controlWidth = (contentWidth - 8) / 2;
         undoStep.setText(contentWidth < 280 ? "ย้อนขั้น" : "ย้อนขั้นก่อนหน้า");
-        int controlHeight = compactChecklist ? 40 : 44;
+        int controlHeight = compact ? 40 : 44;
         undoStep.setBounds(inset, restartY, controlWidth, controlHeight);
         restart.setBounds(inset + controlWidth + 8, restartY, contentWidth - controlWidth - 8, controlHeight);
 

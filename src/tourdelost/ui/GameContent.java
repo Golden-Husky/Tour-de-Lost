@@ -113,7 +113,7 @@ final class GameContent extends JPanel {
                 session.completeMove(approved);
                 if (finishCommand(beforeMove, AudioPlayback.Cue.STEP)
                         && session.status() == Status.ACTIVE && deliveryNeedsInspection()) {
-                    gameplayPanel.warn("ยังส่งยาไม่ได้ · ต้องตรวจอุณหภูมิที่ H ก่อน");
+                    gameplayPanel.warn("แวะตรวจอุณหภูมิยาที่ศูนย์ตรวจยาก่อนส่งยา");
                 }
             }
         });
@@ -208,26 +208,26 @@ final class GameContent extends JPanel {
             case "L01" -> {
                 boolean inspected = session.mapMarks().nodes().contains("H");
                 yield List.of(
-                    new MissionItem("ตรวจอุณหภูมิยาที่ H", inspected ? MissionStatus.COMPLETED
+                    new MissionItem("ตรวจยาที่ศูนย์ตรวจยา", inspected ? MissionStatus.COMPLETED
                         : actionStatus(actions, "inspect", unfinished)),
-                    new MissionItem("ส่งยาที่โรงพยาบาล T", goal == MissionStatus.PENDING
+                    new MissionItem("ส่งยาที่โรงพยาบาล", goal == MissionStatus.PENDING
                         ? inspected ? actionStatus(actions, "deliver", goal) : MissionStatus.LOCKED
                         : goal));
             }
-            case "L02" -> List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล T",
+            case "L02" -> List.of(new MissionItem("ส่งอาหารที่ศูนย์เทศกาล",
                 goal == MissionStatus.PENDING ? actionStatus(actions, "deliver", goal) : goal));
             case "L03" -> {
                 boolean surveyed = session.mapMarks().nodes().size() == level.map().graph().nodes().size();
                 yield List.of(new MissionItem("สำรวจให้ครบทุกอาคาร", surveyed ? MissionStatus.COMPLETED : unfinished),
-                    new MissionItem("ม้วนสายกลับถึงฐาน S", surveyed || goal == MissionStatus.FAILED
+                    new MissionItem("ม้วนสายกลับฐานกู้ภัย", surveyed || goal == MissionStatus.FAILED
                         ? goal : MissionStatus.LOCKED));
             }
             case "L04" -> List.of(new MissionItem("จ่ายไฟให้ครบทุกอาคาร", goal));
             case "L05" -> List.of(new MissionItem("เชื่อมไฟทั้งสองเขต", goal));
-            case "L06" -> List.of(new MissionItem("ส่งน้ำ 8 หน่วยถึงถัง T", goal));
-            case "L07" -> List.of(new MissionItem("ปิดเส้นทางน้ำขุ่นถึง T", goal));
-            case "L08" -> List.of(new MissionItem("เพิ่มน้ำที่ T เป็น 7 หน่วย", goal));
-            case "L09" -> List.of(new MissionItem("ทำงานครบและเปิดประตู G", goal));
+            case "L06" -> List.of(new MissionItem("ส่งน้ำ 8 หน่วยถึงถังน้ำกลางเมือง", goal));
+            case "L07" -> List.of(new MissionItem("กันน้ำขุ่นจากถังน้ำเขตที่พัก", goal));
+            case "L08" -> List.of(new MissionItem("ส่งน้ำ 7 หน่วยถึงแปลงเกษตรรวม", goal));
+            case "L09" -> List.of(new MissionItem("ทำงานครบแล้วเปิดประตูท่าเรือ", goal));
             case "L10" -> List.of(new MissionItem("บันทึกและส่งหลักฐานวงรอ", goal));
             case "L11" -> List.of(new MissionItem("ส่งแผนที่แก้วงรอแล้ว", goal));
             case "L12" -> List.of(new MissionItem("วางจุดตรวจให้ครอบคลุมทุกถนน", goal));

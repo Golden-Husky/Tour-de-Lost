@@ -13,13 +13,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javax.swing.AbstractButton;
 import javax.swing.JLabel;
-import javax.swing.JTextArea;
 import javax.swing.JTextPane;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.ChangeListener;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.JTextComponent;
+import javax.swing.text.StyleConstants;
 import tourdelost.game.Levels;
 
 /** Checks the production Swing screen without depending on a desktop window. */
@@ -179,6 +180,7 @@ public final class GameplayLayoutTest {
             "Skipping the story should show it in full before advancing: " + id);
         layout(game);
         checkBriefingFits(briefing, id + " story at " + game.getSize());
+        checkPlaceNames(briefing, level);
         click(game, "ต่อไป");
         require(briefingHasTitle(modal, "เป้าหมายภารกิจ") && button(game, "ข้ามแอนิเมชัน") == advance,
             "The shared button should offer Skip while the objective is typing: " + id);
@@ -188,6 +190,7 @@ public final class GameplayLayoutTest {
                 && !briefingHasTitle(modal, "เรื่องราว"),
             "Skipping did not replace the story with only the objective: " + id);
         checkBriefingFits(briefing, id + " objective at " + game.getSize());
+        checkPlaceNames(briefing, level);
         var start = button(game, "เริ่มเกม");
         require(start == advance && advanceBounds.equals(start.getBounds()),
             "The shared button moved before Start: " + id);
@@ -246,6 +249,23 @@ public final class GameplayLayoutTest {
                 && SwingUtilities.getAncestorOfClass(JViewport.class, objective) == null,
             "Objective must stay visible beside the map at " + game.getSize() + " in " + id);
         checkLastLine(objective, id);
+        require(objective instanceof JTextPane, "The pinned objective should support bold place names");
+        checkPlaceNames((JTextPane) objective, level);
+    }
+
+    private static void checkPlaceNames(JTextPane pane, tourdelost.game.Level level) {
+        String text = briefingText(pane);
+        require(!java.util.regex.Pattern.compile("[A-Za-z]").matcher(text).find(),
+            "Mission copy still includes Latin letters: " + level.id());
+        var document = pane.getStyledDocument();
+        for (String name : level.places().values()) {
+            for (int start = text.indexOf(name); start >= 0; start = text.indexOf(name, start + name.length())) {
+                for (int index = start; index < start + name.length(); index++) {
+                    require(StyleConstants.isBold(document.getCharacterElement(index).getAttributes()),
+                        "Place name is not bold: " + level.id() + " " + name);
+                }
+            }
+        }
     }
 
     private static void checkBriefingFits(JTextPane briefing, String context) {
@@ -273,7 +293,7 @@ public final class GameplayLayoutTest {
             .map(javax.swing.JLabel.class::cast).anyMatch(label -> title.equals(label.getText()));
     }
 
-    private static void checkLastLine(JTextArea area, String id) {
+    private static void checkLastLine(JTextComponent area, String id) {
         try {
             var lastCaret = area.modelToView2D(area.getDocument().getLength());
             // Swing can round the fractional caret and the text view height differently.
@@ -285,8 +305,8 @@ public final class GameplayLayoutTest {
         }
     }
 
-    private static JTextArea displayedText(Component card, String name) {
-        return descendants(card).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+    private static JTextComponent displayedText(Component card, String name) {
+        return descendants(card).filter(JTextComponent.class::isInstance).map(JTextComponent.class::cast)
             .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName()))
             .findFirst().orElseThrow(() -> new AssertionError("Missing " + name));
     }
