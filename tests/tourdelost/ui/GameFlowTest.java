@@ -813,6 +813,11 @@ public final class GameFlowTest {
         int musicRequests = music.size();
         press("เปิดบทเรียน");
         expect(algorithm);
+        var notes = LessonStudyNotes.find(expectedLevelId).orElseThrow();
+        var overview = lessonNote("ภาพรวมบทเรียน");
+        var takeaway = lessonNote("สรุปบทเรียน");
+        require(overview.isVisible() && overview.getText().equals(notes.introduction()),
+            expectedLevelId + " should open with its own introduction");
         int total = expectedSteps.size();
         require(total >= 2, "Missing worked steps for " + algorithm);
         require(!button("ขั้นก่อนหน้า").isEnabled(), "The first step must not have a predecessor");
@@ -821,6 +826,11 @@ public final class GameFlowTest {
             expect("ขั้น " + step + " / " + total);
             checkLessonStep(expectedSteps.get(index), paintMap(), step);
             saveLessonSnapshot(step);
+            require(takeaway.isVisible() == (step == total),
+                expectedLevelId + " should show its takeaway only on the last step");
+            if (step == total) {
+                require(takeaway.getText().contains(notes.takeaway()), expectedLevelId + " has the wrong takeaway");
+            }
             if (index == 0 && algorithm.equals("BFS")) {
                 checkLessonScroll();
             }
@@ -912,10 +922,8 @@ public final class GameFlowTest {
         String context = expectedTheme + " lesson step " + step;
         require(lessonScroll().getViewport().getViewPosition().equals(new Point()),
             context + " should start at the top of the lesson");
-        var overview = components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
-            .filter(area -> "ภาพรวมบทเรียน".equals(area.getAccessibleContext().getAccessibleName()))
-            .findFirst().orElseThrow();
-        require(overview.isVisible() == (step == 1), context + " should show the overview only on the first step");
+        require(lessonNote("ภาพรวมบทเรียน").isVisible() == (step == 1),
+            context + " should show the overview only on the first step");
         checkLessonTextBounds(context);
         boolean calculationMatches = screenText().contains(expected.calculation());
         require(calculationMatches,
@@ -945,6 +953,11 @@ public final class GameFlowTest {
         checkLessonTextBounds(context);
         content.setSize(compactSize);
         layout(content);
+    }
+
+    private JTextArea lessonNote(String name) {
+        return components(current()).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+            .filter(area -> name.equals(area.getAccessibleContext().getAccessibleName())).findFirst().orElseThrow();
     }
 
     private JScrollPane lessonScroll() {
