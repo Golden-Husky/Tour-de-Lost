@@ -62,6 +62,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final GraphMapPanel graphMapPanel;
     private final UiButton restartButton = UiButton.secondary("เริ่มใหม่", "ส่งคำสั่งเริ่มด่านใหม่");
     private final MissionBriefing briefing;
+    private final MissionHintPanel hintPanel;
     private final MissionSummary summary;
     private final CanalGameplayHud canalHud;
     private final boolean illustratedDetails;
@@ -98,6 +99,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         briefing = new MissionBriefing(
             () -> activitySelectedAction.accept(START_ACTION_ID), backAction, placeNames.values());
         add(briefing);
+        hintPanel = new MissionHintPanel(MissionHints.forLevel(levelId), this::closeHint);
+        add(hintPanel);
 
         JPanel standardHud = new JPanel(new BorderLayout(16, 16));
         standardHud.setOpaque(false);
@@ -116,7 +119,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         );
         graphMapPanel.useTheme(theme);
         illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
-        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction, levelId, placeNames);
+        canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction,
+            hintPanel::open, levelId, placeNames);
 
         storyArea = createTextArea("เรื่องราว");
         storySection = createVerticalListPanel();
@@ -192,6 +196,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setToolTipText(state.hudStatusMessage());
         boolean resultWasVisible = summary.isVisible();
         summary.update(state);
+        canalHud.showHintButton(!briefing.isVisible() && !summary.isVisible());
         if (resultWasVisible && !summary.isVisible()) {
             graphMapPanel.requestFocusInWindow();
         }
@@ -203,9 +208,15 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     void deactivate() {
         clearWarning();
         briefing.dismiss();
+        hintPanel.setVisible(false);
         summary.setVisible(false);
         graphMapPanel.cancelCharacterAnimation();
         graphMapPanel.stopConnectionFeedback();
+    }
+
+    private void closeHint() {
+        hintPanel.setVisible(false);
+        canalHud.focusHintButton();
     }
 
     void warn(String message) {

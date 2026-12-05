@@ -156,6 +156,16 @@ public final class DesktopSmokeTest {
                 }
             });
             SwingUtilities.invokeAndWait(() -> snapshot(game, snapshots, id));
+            if (id.equals("L08")) {
+                SwingUtilities.invokeAndWait(() -> {
+                    click(game, "คำใบ้");
+                    snapshot(game, snapshots, id + "-hint");
+                    click(game, "ขอคำใบ้เพิ่ม");
+                    snapshot(game, snapshots, id + "-extra-hint");
+                    click(game, "กลับไปเล่น");
+                    checkPlayingObjective(game, id);
+                });
+            }
             if (id.equals("L01")) {
                 SwingUtilities.invokeAndWait(() -> {
                     walkCanalRoute(game);
