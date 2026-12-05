@@ -6,8 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import tourdelost.lesson.Lesson;
+import tourdelost.lesson.Lesson.RouteComparison;
 import tourdelost.lesson.Lesson.Step;
 import tourdelost.world.Edge;
 import tourdelost.world.Graph;
@@ -39,7 +41,9 @@ public final class PipeNetwork {
             String.join(", ", flow.reachable().stream().sorted().toList()), flow.reachable(), Set.of()));
         steps.add(new Step("ตัดท่อที่ข้ามออกจากฝั่งต้นทาง", "ปิดเฉพาะท่อที่พาน้ำออกจากฝั่ง S ไปอีกฝั่ง ยอดความจุที่ปิดเท่ากับยอดน้ำสูงสุด จึงไม่มีแผนตัดที่ปิดความจุรวมน้อยกว่านี้",
             String.join(" + ", cut.stream().map(edge -> Integer.toString(edge.capacity().orElseThrow())).toList())
-                + " = " + flow.total(), flow.reachable(), Set.copyOf(cut.stream().map(Edge::id).toList())));
+                + " = " + flow.total(), flow.reachable(), Set.of(), Optional.empty(),
+            Optional.of(new RouteComparison("ปิดท่อเส้นเหลืองประที่ข้ามฝั่ง",
+                Set.copyOf(cut.stream().map(Edge::id).toList())))));
         return new Lesson(graph, "Minimum Cut", "Minimum Cut คือการแบ่งจุดเป็นสองฝั่งให้ S กับ T อยู่คนละฝั่ง แล้วหาชุดท่อที่ต้องปิดโดยบวกความจุให้น้อยที่สุด "
             + "การสาธิตเริ่มจากหายอดน้ำสูงสุดเพื่อช่วยบอกว่าควรแบ่งสองฝั่งตรงไหน", steps);
     }

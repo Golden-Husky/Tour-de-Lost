@@ -148,7 +148,8 @@ final class LessonExpectations {
                 flow(graph, "S→B +1, B→D +1, D→E +1, E→T +1 · รวม 3", "SBDET", "sb bd de et"),
                 flow(graph, "S→B +1, B→D +1, D→C +1, C→T +1 · รวม 4", "SBDCT", "sb bd dc ct"),
                 step(graph, "A, B, D, E, S", "ABDES"),
-                flow(graph, "2 + 1 + 1 = 4", "ABDES", "ac dc et"));
+                new ExpectedStep(graph, "2 + 1 + 1 = 4", Set.of("A", "B", "D", "E", "S"), Set.of(),
+                    Set.of("pipe-ac", "pipe-dc", "pipe-et")));
             case "L08" -> List.of(
                 flow(graph, "น้ำถึง T = 5", "ST", "sa sb ac bd ct de et cd"),
                 flow(graph, "S→B +2, B→D +2, C→D −2, C→T +2 · รวม 7", "SBDCT", "sb bd cd ct"),
