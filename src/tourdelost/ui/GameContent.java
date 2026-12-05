@@ -25,7 +25,9 @@ final class GameContent extends JPanel {
     private final CardLayout screens = new CardLayout();
     private final GamePanel titlePanel;
     private final HowToPlayPanel howToPlayPanel;
+    private final LevelSelectPanel levelSelectPanel;
     private final transient AudioPlayback audio;
+    private final transient LevelProgress levelProgress;
     private GameplayShellPanel gameplayPanel;
     private LessonShellPanel lessonPanel;
     private ScreenId currentScreen;
@@ -39,11 +41,18 @@ final class GameContent extends JPanel {
     }
 
     GameContent(SettingsViewState settings, Predicate<SettingsViewState> saveSettings, AudioPlayback audio) {
+        this(settings, saveSettings, audio, new LevelProgress());
+    }
+
+    GameContent(SettingsViewState settings, Predicate<SettingsViewState> saveSettings, AudioPlayback audio,
+        LevelProgress levelProgress) {
         this.audio = audio;
+        this.levelProgress = levelProgress;
         setLayout(screens);
         titlePanel = new GamePanel(this::handleMenuAction);
         add(titlePanel, ScreenId.TITLE.name());
-        add(new LevelSelectPanel(this::openSelectedLevel, this::showTitle), ScreenId.LEVEL_SELECT.name());
+        levelSelectPanel = new LevelSelectPanel(this::openSelectedLevel, this::showTitle);
+        add(levelSelectPanel, ScreenId.LEVEL_SELECT.name());
         howToPlayPanel = new HowToPlayPanel(this::showTitle);
         add(howToPlayPanel, ScreenId.HOW_TO_PLAY.name());
         add(new SettingsPanel(settings, audio::update, saveSettings, this::showTitle),
@@ -175,6 +184,9 @@ final class GameContent extends JPanel {
     }
 
     private void refreshGameplay() {
+        if (session.status() == Status.WON) {
+            levelProgress.complete(level.id());
+        }
         List<MoveRecord> travelHistory = session.travelHistory();
         gameplayPanel.updateView(session.visibleGraph(), gameplayState(), level.places(), session.mapMarks(),
             travelHistory);
@@ -284,6 +296,9 @@ final class GameContent extends JPanel {
     }
 
     private void showScreen(ScreenId screen) {
+        if (screen == ScreenId.LEVEL_SELECT) {
+            levelSelectPanel.updateCompletion(levelProgress::isComplete);
+        }
         if (currentScreen == ScreenId.TITLE && screen != ScreenId.TITLE) {
             titlePanel.pauseAnimation();
         }
