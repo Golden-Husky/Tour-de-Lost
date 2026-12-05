@@ -52,8 +52,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
     private final JLabel titleLabel;
     private final JLabel currentNodeLabel;
     private final JLabel statusLabel;
-    private final JTextArea storyArea;
-    private final JPanel storySection;
     private final JTextArea objectiveArea;
     private final JScrollPane hudSidebar;
     private final JPanel resourceListPanel;
@@ -129,14 +127,8 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.useTheme(theme);
         illustratedDetails = !levelId.equals("L01") && !levelId.equals("L02");
         canalHud = new CanalGameplayHud(graphMapPanel, activitySelectedAction, restartAction, backAction,
-            hintPanel::open, levelId, placeNames);
+            this::openHint, levelId, placeNames);
 
-        storyArea = createTextArea("เรื่องราว");
-        storySection = createVerticalListPanel();
-        storySection.add(createSectionTitle("เรื่องราว"));
-        storySection.add(Box.createVerticalStrut(8));
-        storySection.add(storyArea);
-        storySection.add(Box.createVerticalStrut(14));
         objectiveArea = createTextArea("เป้าหมาย");
         resourceListPanel = createVerticalListPanel();
         resourceSection = createVerticalListPanel();
@@ -186,8 +178,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             == hudSidebar.getVerticalScrollBar().getMinimum();
         titleLabel.setText(state.levelTitle());
         currentNodeLabel.setText("ตำแหน่ง: " + state.currentNodeId());
-        storyArea.setText(wrapThaiText(storyArea, state.story()));
-        storyArea.setCaretPosition(0);
         objectiveArea.setText(wrapThaiText(objectiveArea, state.objective()));
         objectiveArea.setCaretPosition(0);
         graphMapPanel.updateMap(graph, state.currentNodeId(), places);
@@ -205,7 +195,7 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         statusLabel.setToolTipText(state.hudStatusMessage());
         boolean resultWasVisible = summary.isVisible();
         summary.update(state);
-        canalHud.showHintButton(!briefing.isVisible() && !summary.isVisible());
+        canalHud.showHintButton(!summary.isVisible());
         if (resultWasVisible && !summary.isVisible()) {
             graphMapPanel.requestFocusInWindow();
         }
@@ -223,9 +213,20 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         graphMapPanel.stopConnectionFeedback();
     }
 
+    private void openHint() {
+        if (!briefing.isVisible() && !summary.isVisible()) {
+            hintPanel.open();
+        }
+    }
+
     private void closeHint() {
         hintPanel.setVisible(false);
         canalHud.focusHintButton();
+    }
+
+    void finishBriefing() {
+        briefing.dismiss();
+        graphMapPanel.requestFocusInWindow();
     }
 
     void warn(String message) {
@@ -310,7 +311,6 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
         sidebar.setBackground(CREAM);
         sidebar.setBorder(BorderFactory.createEmptyBorder(12, SIDEBAR_PADDING, 12, SIDEBAR_PADDING));
 
-        sidebar.add(storySection);
         sidebar.add(resourceSection);
         if (!groupedControls) {
             sidebar.add(checklist);
@@ -413,11 +413,9 @@ final class GameplayShellPanel extends ScreenBackgroundPanel {
             if (awaitingStart) {
                 briefing.open(state);
             } else {
-                briefing.dismiss();
-                graphMapPanel.requestFocusInWindow();
+                finishBriefing();
             }
         }
-        storySection.setVisible(awaitingStart && !state.story().isBlank());
         if (groupedControls) {
             canalHud.showPinnedSubmit(actions.stream().filter(action -> action.id().equals(SUBMIT_ACTION_ID))
                 .findFirst().orElse(null));

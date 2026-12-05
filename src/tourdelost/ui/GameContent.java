@@ -139,6 +139,12 @@ final class GameContent extends JPanel {
         }
         var previous = session.result();
         session.perform(id);
+        if (GameSession.START_ACTION_ID.equals(id) && session.result() != previous
+                && session.status() == Status.ACTIVE) {
+            playOutcome(AudioPlayback.Cue.ACTION);
+            gameplayPanel.finishBriefing();
+            return;
+        }
         finishCommand(previous, AudioPlayback.Cue.ACTION);
     }
 
@@ -194,7 +200,7 @@ final class GameContent extends JPanel {
 
     private GameplayViewState gameplayState() {
         var resources = session.resources().stream().map(r -> new ResourceItem(r.label(), r.value())).toList();
-        var actions = new java.util.ArrayList<>(session.actions().stream().map(a -> new ActionItem(a.id(), a.label(),
+        var actions = new java.util.ArrayList<>(session.actionsForDisplay().stream().map(a -> new ActionItem(a.id(), a.label(),
             a.enabled() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED, a.control())).toList());
         actions.add(new ActionItem(GameSession.UNDO_ACTION_ID, "ย้อนขั้นก่อนหน้า",
             session.canUndo() ? ActionAvailability.AVAILABLE : ActionAvailability.DISABLED));

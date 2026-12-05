@@ -9,6 +9,8 @@ import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -55,14 +57,7 @@ public final class GameplayLayoutTest {
                 checkResultChecklist(size);
                 click(game, "เริ่มเกม");
                 checkIntro(game, "L01");
-                var map = mapOf(visibleCard(game));
-                Rectangle briefingMapBounds = SwingUtilities.convertRectangle(
-                    map.getParent(), map.getBounds(), game);
-                click(game, "เริ่มเกม");
-                layout(game);
-                require(map == mapOf(visibleCard(game)) && briefingMapBounds.equals(
-                        SwingUtilities.convertRectangle(map.getParent(), map.getBounds(), game)),
-                    "L01 map changed position or size when dismissing the briefing");
+                startWithMatchingBackdrop(game, "L01");
                 checkPlayingObjective(game, "L01");
                 click(game, "ย้อนกลับไปหน้าก่อนหน้า");
                 click(game, "เลือกด่าน");
@@ -71,8 +66,7 @@ public final class GameplayLayoutTest {
                     String id = String.format(Locale.ROOT, "L%02d", number);
                     clickMapCard(game, id);
                     checkIntro(game, id);
-                    require(!button(game, "คำใบ้").isVisible(), "Hint appeared before the mission started in " + id);
-                    click(game, "เริ่มเกม");
+                    startWithMatchingBackdrop(game, id);
                     checkPlayingObjective(game, id);
                     checkMissionHints(game, id);
                     click(game, "ย้อนกลับไปหน้าก่อนหน้า");
@@ -81,6 +75,33 @@ public final class GameplayLayoutTest {
                 System.out.println("PASS headless guide and gameplay layout for L01–L15 at "
                     + size.width + "×" + size.height);
             });
+        }
+    }
+
+    private static void startWithMatchingBackdrop(GameContent game, String id) {
+        var screen = visibleCard(game);
+        var hud = (CanalGameplayHud) mapOf(screen).getParent();
+        var bulb = button(game, "คำใบ้");
+        require(bulb.isVisible(), "The briefing backdrop should show the hint bulb in " + id);
+        bulb.doClick(0);
+        require(descendants(screen).filter(MissionHintPanel.class::isInstance).noneMatch(Component::isVisible),
+            "The hint opened before the mission started in " + id);
+        int[] before = hudPixels(hud);
+        click(game, "เริ่มเกม");
+        layout(game);
+        int mismatch = Arrays.mismatch(before, hudPixels(hud));
+        require(mismatch < 0, "The briefing backdrop changed after Start in " + id
+            + " at x=" + mismatch % hud.getWidth() + ", y=" + mismatch / hud.getWidth());
+    }
+
+    private static int[] hudPixels(CanalGameplayHud hud) {
+        BufferedImage image = new BufferedImage(hud.getWidth(), hud.getHeight(), BufferedImage.TYPE_INT_RGB);
+        var canvas = image.createGraphics();
+        try {
+            hud.printAll(canvas);
+            return ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+        } finally {
+            canvas.dispose();
         }
     }
 
